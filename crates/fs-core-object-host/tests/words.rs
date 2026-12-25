@@ -189,3 +189,53 @@ async fn a_list_of_an_unknown_kind_is_refused() {
     let r = h.list("Nothing", &Sight::All, None, 10).await;
     assert_eq!(r.map(|_| ()).map_err(|e| e.code()), Err("kind-unknown"));
 }
+
+const SCORED: Table = Table {
+    name: "scored_item",
+    cols: &[
+        Col::req("id", Ref),
+        Col::req("object", Ref),
+        Col::req("title", Text),
+        Col::derived("score", Int, true),
+    ],
+    constraints: &[
+        "PRIMARY KEY (id)",
+        "FOREIGN KEY (object) REFERENCES objects(id) ON DELETE CASCADE",
+    ],
+    indexes: &[],
+};
+
+#[tokio::test]
+async fn a_derived_column_given_by_the_caller_is_refused_and_nothing_is_stored() {
+    let store = Store::open(":memory:", 0).await.unwrap();
+    let domain = Domain::new("scored", "scored", &[SCORED], &[Step::Create(&[SCORED])]);
+    store.register_domain(&domain, 0).await.unwrap();
+    let h = ObjectHost::new(
+        store,
+        vec![KindSpec {
+            kind: "Item",
+            table: &SCORED,
+            title: "title",
+        }],
+    );
+    let refused = h
+        .create(
+            "Item",
+            &fields(&[("title", "x"), ("score", "99")]),
+            &person(1),
+            T0,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), "field-unknown");
+    assert!(
+        h.list("Item", &Sight::All, None, 10)
+            .await
+            .unwrap()
+            .records
+            .is_empty()
+    );
+    h.create("Item", &fields(&[("title", "x")]), &person(1), T0)
+        .await
+        .unwrap();
+}

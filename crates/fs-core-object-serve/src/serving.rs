@@ -36,7 +36,7 @@ pub struct Serving {
     host: ObjectHost,
     runtime: Handle,
     served: Vec<Served>,
-    decide: Box<dyn Decide>,
+    pub(crate) decide: Box<dyn Decide>,
 }
 
 const LIST_DEFAULT: usize = 50;

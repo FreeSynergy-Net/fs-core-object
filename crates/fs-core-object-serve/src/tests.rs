@@ -316,3 +316,26 @@ fn a_create_answers_the_revision_after_it() {
         .unwrap();
     assert_eq!(change.get_revision().unwrap().to_str().unwrap(), "1");
 }
+
+/// A decider that allows nothing: the shape a missing permission store takes, so every create and list is refused (fail closed).
+struct Nothing;
+
+impl Decide for Nothing {
+    fn may(&self, _: &Reference, _: &str, _: &str, _: &str) -> bool {
+        false
+    }
+}
+
+#[test]
+fn a_decider_that_allows_nothing_refuses_every_create_and_list() {
+    let rt = Runtime::new().unwrap();
+    let mut s = serving(&rt);
+    s.decide = Box::new(Nothing);
+    let me = caller(1, Acting::Person);
+    for word in [
+        call("tasks", "create", &[("title", "x"), ("done", "0")]),
+        call("tasks", "list", &[]),
+    ] {
+        assert_eq!(refused(&s.answer(&me, &word)), "word-not-allowed");
+    }
+}
