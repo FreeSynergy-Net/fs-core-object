@@ -1,9 +1,15 @@
 # Checklist fs-core-object
 
 1. [x] Root: model crate `fs-object` moved from fs-kernel-objects main 8b7d535a (only the repository URL and the compiler-message `.stderr` files changed).
-2. [ ] Store crate `fs-objects` moved (needs its value types from the contract crate of fs-core-connector / fs-core-time; no fs-kernel-types).
+2. [x] Store crate `fs-objects`, first slice moved from fs-kernel-objects (v5 layer): typed tables, the registry of domains, the envelope (revision, trash, hold, containment), the typed activity log, the stamp, read and list, the unit of write. Values come from fs-core-value, fs-core-time; the finding type `Problem` is local until fs-core-code holds it.
 3. [ ] Host crate `fs-object-host` moved (sample references d1af34bb, shelf head 9ce0f045); serving layer on the new connector.
 4. [ ] Texts: words, message format, text kind `fs-object-text`.
 5. [ ] Deny row in CI: no `fs-kernel-*` / `fs-lib-*` in the crate tree.
 6. [ ] Cards from the root review: K1 the `.stderr` files of the compile-fail rows are the bytes of the source, pass on the CI toolchain, and are regenerated on the CI toolchain when it changes; K2 `fs-kernel-objects` deletes `crates/fs-object` in the switch wave, no re-export; K3 the crate name `fs-object` is a bare `fs-<name>`: card for the one rename wave of the object repos; K4 pin the release tool's current main in the callers (card at the release tool).
 7. [ ] The program-code check of the release tool calls this repo a program (the prefix `fs-core-` is missing in its naming scheme): card at the release tool.
+8. [ ] On the next touch of crates/fs-object/src/opaque.rs: replace the internal label in line 9 by plain words.
+9. [ ] Store slice left out on purpose (not needed by the first cases), to move on touch: `check` (typed row checks with rules), `feed`, `links`, `translation`, `original` and files, `undo`, `shares`, `slots` (they need the model crate on the new value types), `setting`, encrypted open (`KeyProvider`), existing-file adoption, the v4 bridge (dropped, not moved).
+10. [ ] Date, local date-time, zone and attendee values are not in the log or the column kinds yet (they wait for fs-core-time to hold `Date` and `LocalDateTime`, and for a home of `Zone` and `Attendee`); the column kinds keep `Local` and `Date` as integers.
+11. [ ] The model crate `fs-object` still has its own `ObjectId` and `Revision`: switch it to fs-core-value (needs the serde feature of fs-core-value); then one id type in this repo.
+12. [ ] Collapse the store's own migration history (13 steps of the old kernel) into ONE first step: the new core has no old stores; the tests that pin old step prints go with it.
+13. [ ] `Problem` moves to fs-core-code when it holds the field finding.
