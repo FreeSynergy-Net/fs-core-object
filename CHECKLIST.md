@@ -13,3 +13,7 @@
 14. [ ] The compile-fail rows (`trybuild`) build a project outside the repo: with a dependency on the `freesynergy` registry it needs `CARGO_REGISTRIES_FREESYNERGY_INDEX` (and, until the crates are published, a `[patch]` in the workspace manifest); check that CI gives it.
 12. [ ] Collapse the store's own migration history (13 steps of the old kernel) into ONE first step: the new core has no old stores; the tests that pin old step prints go with it.
 13. [ ] `Problem` moves to fs-core-code when it holds the field finding.
+15. [ ] Before personal data goes into the store: write down the decision for encryption at rest (re-add the encrypted open, or name its replacement); the first slice opens without it.
+16. [ ] One id factory: the model's `new_object_id` and the store's `new_id` become one.
+17. [ ] The first release of the store collapses the 13 old migration steps into one first step; the turso pin stays an exact version as a named exception.
+18. [ ] The old `fs-kernel-objects` stops publishing `fs-objects` and deletes the moved store in its switch wave.
