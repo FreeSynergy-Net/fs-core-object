@@ -11,6 +11,7 @@
 
 mod args;
 mod date_names;
+mod language_live;
 mod locale;
 mod said;
 mod text_id;
@@ -19,6 +20,9 @@ mod words;
 
 pub use args::{Args, Value};
 pub use date_names::{DateNames, Weekday, Width};
+pub use language_live::{
+    Follower, LanguageChoice, LanguageOwner, LanguageWindow, RevisionNotHigher, Shown,
+};
 pub use locale::{Locale, LocaleError};
 pub use said::Said;
 pub use text_id::TextId;
