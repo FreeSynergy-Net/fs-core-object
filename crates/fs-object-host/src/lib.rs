@@ -1,0 +1,21 @@
+//! The object host: the words `create` and `list` for the records of a kind, on the object store.
+//!
+//! A kind is described as data ([`KindSpec`]): its name, the typed table that holds its records and the column that names a record.
+//! `create` checks every field against its column, writes the envelope, the record row and the activity in ONE unit, and says the
+//! id and the revision. `list` pages the live records of a kind by name and shows their fields as text.
+//!
+//! The host knows no wire form and no caller type: the caller (the serving layer) hands in the actor as a [`PersonRef`] and the
+//! time in milliseconds, and turns [`Created`] and [`RecordsPage`] into the answer. Refusals are [`Refusal`] with a stable code.
+//!
+//! Pattern: Facade over the store (one object per host), Value object (`KindSpec`, `Created`, `RecordsPage`).
+
+#![deny(missing_docs)]
+#![warn(clippy::pedantic)]
+#![allow(clippy::missing_errors_doc, clippy::must_use_candidate)]
+
+mod fields;
+mod host;
+mod refusal;
+
+pub use host::{Created, KindSpec, ObjectHost, RecordRow, RecordsPage};
+pub use refusal::Refusal;

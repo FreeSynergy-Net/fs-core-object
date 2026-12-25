@@ -1,0 +1,45 @@
+//! Why a word of the host gave no result: a stable code, never a sentence.
+
+use fs_objects::{Error, Problem};
+
+/// A refusal of a word. The code is the same for the same reason; the fields name where it failed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Refusal {
+    /// The host serves no kind of this name.
+    UnknownKind,
+    /// A field that the kind does not have.
+    UnknownField(String),
+    /// A required field nobody said.
+    MissingField(String),
+    /// The field has a column type the host does not write yet.
+    FieldTypeUnsupported(String),
+    /// A value that does not fit its column; one problem per field.
+    Invalid(Vec<Problem>),
+    /// The store cannot do it now.
+    Unavailable,
+}
+
+impl Refusal {
+    /// The stable code.
+    #[must_use]
+    pub const fn code(&self) -> &'static str {
+        match self {
+            Self::UnknownKind => "kind-unknown",
+            Self::UnknownField(_) => "field-unknown",
+            Self::MissingField(_) => "field-missing",
+            Self::FieldTypeUnsupported(_) => "field-type-unsupported",
+            Self::Invalid(_) => "value-invalid",
+            Self::Unavailable => "store-unavailable",
+        }
+    }
+}
+
+impl From<Error> for Refusal {
+    fn from(e: Error) -> Self {
+        match e {
+            Error::Invalid(problems) => Self::Invalid(problems),
+            _ => Self::Unavailable,
+        }
+    }
+}
