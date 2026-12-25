@@ -79,7 +79,7 @@ fn a_secret_kind_is_refused_loudly_and_the_raw_text_is_nowhere() {
     assert!(!format!("{made}").contains("s3cret-value"));
     assert!(!format!("{made:?}").contains("s3cret-value"));
 
-    let id = fs_object::ObjectId::new();
+    let id = fs_object::new_object_id();
     let revision = fs_object::Revision::first();
     let restored = Object::<Token>::restore_from(id, revision, false, "s3cret-value").unwrap_err();
     assert!(matches!(restored, MakeError::SecretNeedsVault));

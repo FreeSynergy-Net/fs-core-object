@@ -4,7 +4,8 @@
 mod common;
 
 use common::{Digits, NotDigits};
-use fs_object::{MakeError, Object, ObjectId, Refused, Revision, Word, WordError};
+use fs_object::new_object_id;
+use fs_object::{MakeError, Object, Refused, Revision, Word, WordError};
 
 #[test]
 fn make_runs_the_check_and_a_failing_text_makes_no_object() {
@@ -66,24 +67,24 @@ fn serde_goes_through_the_check() {
     assert_eq!(back, object);
 
     let bad = serde_json::json!({
-        "id": ObjectId::new(), "revision": 1, "kind": "digits", "version": 1, "text": "4x"
+        "id": new_object_id(), "revision": 1, "kind": "digits", "version": 1, "text": "4x"
     });
     assert!(serde_json::from_value::<Object<Digits>>(bad).is_err());
 
     let other_kind = serde_json::json!({
-        "id": ObjectId::new(), "revision": 1, "kind": "other", "version": 1, "text": "42"
+        "id": new_object_id(), "revision": 1, "kind": "other", "version": 1, "text": "42"
     });
     assert!(serde_json::from_value::<Object<Digits>>(other_kind).is_err());
 
     let revision_zero = serde_json::json!({
-        "id": ObjectId::new(), "revision": 0, "kind": "digits", "version": 1, "text": "42"
+        "id": new_object_id(), "revision": 0, "kind": "digits", "version": 1, "text": "42"
     });
     assert!(serde_json::from_value::<Object<Digits>>(revision_zero).is_err());
 }
 
 #[test]
 fn restore_from_checks_the_stored_text_again() {
-    let id = ObjectId::new();
+    let id = new_object_id();
     let revision = Revision::from_number(5).unwrap();
     assert!(Object::<Digits>::restore_from(id, revision, false, "9").is_ok());
     assert!(Object::<Digits>::restore_from(id, revision, false, "nine").is_err());

@@ -12,7 +12,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::kind::{CheckToken, Kind};
 use crate::words::{MakeError, Refusal, Refused, Word, WordError, WritePlan};
-use crate::{Marking, ObjectId, Revision};
+use crate::{Marking, ObjectId, Revision, new_object_id};
 
 /// An object after a record word, together with what the word wants written.
 pub struct Planned<K: Kind> {
@@ -106,7 +106,7 @@ impl<K: Kind> Object<K> {
         let value = K::check(&CheckToken::new(), raw)
             .map_err(|why| MakeError::Problem(Refusal::new(why)))?;
         let object = Self {
-            id: ObjectId::new(),
+            id: new_object_id(),
             revision: Revision::first(),
             deleted: false,
             value,

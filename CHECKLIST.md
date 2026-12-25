@@ -7,9 +7,9 @@
 5. [ ] Deny row in CI: no `fs-kernel-*` / `fs-lib-*` in the crate tree.
 6. [ ] Cards from the root review: K1 the `.stderr` files of the compile-fail rows are the bytes of the source, pass on the CI toolchain, and are regenerated on the CI toolchain when it changes; K2 `fs-kernel-objects` deletes `crates/fs-object` in the switch wave, no re-export; K3 the crate name `fs-object` is a bare `fs-<name>`: card for the one rename wave of the object repos; K4 pin the release tool's current main in the callers (card at the release tool).
 7. [ ] The program-code check of the release tool calls this repo a program (the prefix `fs-core-` is missing in its naming scheme): card at the release tool.
-8. [ ] On the next touch of crates/fs-object/src/opaque.rs: replace the internal label in line 9 by plain words.
 9. [ ] Store slice left out on purpose (not needed by the first cases), to move on touch: `check` (typed row checks with rules), `feed`, `links`, `translation`, `original` and files, `undo`, `shares`, `slots` (they need the model crate on the new value types), `setting`, encrypted open (`KeyProvider`), existing-file adoption, the v4 bridge (dropped, not moved).
 10. [ ] Date, local date-time, zone and attendee values are not in the log or the column kinds yet (they wait for fs-core-time to hold `Date` and `LocalDateTime`, and for a home of `Zone` and `Attendee`); the column kinds keep `Local` and `Date` as integers.
-11. [ ] The model crate `fs-object` still has its own `ObjectId` and `Revision`: switch it to fs-core-value (needs the serde feature of fs-core-value); then one id type in this repo.
+11. [x] The model crate `fs-object` uses `ObjectId` and `Revision` of fs-core-value (feature `serde`); its own copies are gone. It keeps `ActivityId` and the small factory `new_object_id`.
+14. [ ] The compile-fail rows (`trybuild`) build a project outside the repo: with a dependency on the `freesynergy` registry it needs `CARGO_REGISTRIES_FREESYNERGY_INDEX` (and, until the crates are published, a `[patch]` in the workspace manifest); check that CI gives it.
 12. [ ] Collapse the store's own migration history (13 steps of the old kernel) into ONE first step: the new core has no old stores; the tests that pin old step prints go with it.
 13. [ ] `Problem` moves to fs-core-code when it holds the field finding.

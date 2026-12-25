@@ -4,8 +4,9 @@
 mod common;
 
 use common::composite_kit::{NAME_SLOT, Name, leaf};
+use fs_object::new_object_id;
 use fs_object::{
-    AiCeiling, CheckToken, Composite, CompositeError, CompositeKind, Declared, Marking, ObjectId,
+    AiCeiling, CheckToken, Composite, CompositeError, CompositeKind, Declared, Marking,
     ReferenceSpec, RowError, Share, Sight, SlotError, SlotRow, SlotRule, SlotSpec, SlotValue,
     Slots, Widens,
 };
@@ -101,7 +102,7 @@ fn ada() -> Slots<Person> {
 
 #[test]
 fn a_reference_is_kept_as_an_id_with_the_kind_and_its_version_and_read_back_equal() {
-    let target = ObjectId::new();
+    let target = new_object_id();
     let mut slots = ada();
     slots.put_ref::<Address>("home", target).unwrap();
     assert_eq!(slots.refs("home"), [target]);
@@ -121,26 +122,26 @@ fn a_reference_is_kept_as_an_id_with_the_kind_and_its_version_and_read_back_equa
 fn a_slot_rule_wider_than_the_target_and_a_second_value_in_a_single_slot_are_refused() {
     let mut slots = ada();
     assert_eq!(
-        slots.put_ref::<Address>("wide", ObjectId::new()).err(),
+        slots.put_ref::<Address>("wide", new_object_id()).err(),
         Some(SlotError::Wider("wide", Widens::Sight))
     );
-    slots.put_ref::<Address>("home", ObjectId::new()).unwrap();
+    slots.put_ref::<Address>("home", new_object_id()).unwrap();
     assert_eq!(
-        slots.put_ref::<Address>("home", ObjectId::new()).err(),
+        slots.put_ref::<Address>("home", new_object_id()).err(),
         Some(SlotError::NotMultiple("home"))
     );
-    slots.put_ref::<Address>("other", ObjectId::new()).unwrap();
-    slots.put_ref::<Address>("other", ObjectId::new()).unwrap();
+    slots.put_ref::<Address>("other", new_object_id()).unwrap();
+    slots.put_ref::<Address>("other", new_object_id()).unwrap();
     assert_eq!(slots.refs("other").len(), 2);
     assert_eq!(
-        slots.put_ref::<Person>("other", ObjectId::new()).err(),
+        slots.put_ref::<Person>("other", new_object_id()).err(),
         Some(SlotError::WrongKind {
             slot: "other",
             expected: "address"
         })
     );
     assert!(matches!(
-        slots.put_ref::<Address>("nobody", ObjectId::new()),
+        slots.put_ref::<Address>("nobody", new_object_id()),
         Err(SlotError::Unknown("nobody"))
     ));
 }
@@ -153,7 +154,7 @@ fn a_stored_row_that_breaks_the_shape_of_a_reference_slot_is_refused() {
         kind_version: 3,
         value,
     };
-    let id = ObjectId::new();
+    let id = new_object_id();
     let refuses = |r: SlotRow| Slots::<Person>::from_rows(&[r], |_| true).err();
     assert!(matches!(
         refuses(row("address", SlotValue::Text("x".to_owned()))),
@@ -194,7 +195,7 @@ fn a_stored_row_that_breaks_the_shape_of_a_reference_slot_is_refused() {
 #[test]
 fn a_composite_with_a_reference_makes_and_a_required_reference_is_checked() {
     let mut slots = ada();
-    slots.put_ref::<Address>("home", ObjectId::new()).unwrap();
+    slots.put_ref::<Address>("home", new_object_id()).unwrap();
     let made = Composite::<Person>::make_from_slots(&slots).unwrap();
     assert_eq!(made.plan.rows().len(), 2);
     assert!(matches!(

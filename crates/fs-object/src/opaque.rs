@@ -6,7 +6,7 @@
 //! (`left_out` is a number, never a name or a value). The kept bytes are never parsed into a field, never searched and never shown (no
 //! `Display`, `Debug` shows counts only); the only way to them is `write_back`, which answers only the SAME typed [`FormatName`] that
 //! read them in. What this type CANNOT prove is that the caller is that format's package and no AI seat: a name is not a proof. The seat
-//! rule (no AI seat ever reaches `write_back`) is the format host's, on its card (PA-5b), not a promise of this value.
+//! rule (no AI seat ever reaches `write_back`) is the format host's, on the format host's list of open rules, not a promise of this value.
 
 use std::fmt;
 

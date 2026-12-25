@@ -6,7 +6,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use crate::ObjectId;
+use crate::{ObjectId, new_object_id};
 
 /// UTC timestamp (stored with microsecond precision).
 pub type Timestamp = DateTime<Utc>;
@@ -82,7 +82,7 @@ impl Envelope {
     pub fn new(object_type: impl Into<String>, name: impl Into<String>) -> Self {
         let now = Utc::now();
         Self {
-            id: ObjectId::new(),
+            id: new_object_id(),
             iri: None,
             object_type: object_type.into(),
             name: name.into(),

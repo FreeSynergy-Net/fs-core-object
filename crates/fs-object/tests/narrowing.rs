@@ -4,10 +4,11 @@
 mod common;
 
 use common::composite_kit::{Contact, NAME_SLOT, PHONE_SLOT};
+use fs_object::new_object_id;
 use fs_object::{
     ActorId, AiCeiling, Authority, CheckToken, Chooser, CompositeKind, Declared, DoorProof, Floor,
-    InPerson, Marking, Narrowing, NarrowingError, NarrowingPoint, NarrowingRegistry, ObjectId,
-    Seat, Sight, SlotSpec, Slots, StoreProof, Widens,
+    InPerson, Marking, Narrowing, NarrowingError, NarrowingPoint, NarrowingRegistry, Seat, Sight,
+    SlotSpec, Slots, StoreProof, Widens,
 };
 
 struct Pointed;
@@ -112,7 +113,7 @@ fn actor() -> ActorId {
 fn person(may_write: bool) -> Seat {
     Seat::person(
         actor(),
-        ObjectId::new(),
+        new_object_id(),
         may_write,
         DoorProof::mint(),
         InPerson::mint(),
@@ -154,7 +155,7 @@ fn install_never_switches_on_and_only_a_proven_authority_does() {
 
 #[test]
 fn an_ai_seat_and_a_person_without_the_write_right_cannot_get_the_authority() {
-    let ai = Seat::ai(actor(), ObjectId::new(), true, DoorProof::mint()).in_run("run-1");
+    let ai = Seat::ai(actor(), new_object_id(), true, DoorProof::mint()).in_run("run-1");
     assert!(matches!(
         Authority::person(&ai),
         Err(NarrowingError::NotAPerson)

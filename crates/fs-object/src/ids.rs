@@ -1,4 +1,4 @@
-//! Newtype identifiers: [`ObjectId`] and [`ActivityId`] (`UUIDv7`, ADR 0027). A refused input is a [`ModelError`](crate::ModelError).
+//! The identifier [`ActivityId`] (`UUIDv7`, ADR 0027) and the factory [`new_object_id`] for the [`ObjectId`] of fs-core-value. A refused input is a [`ModelError`](crate::ModelError).
 //!
 //! Pattern: Newtype — distinct id types so an object id can never be passed where an activity id
 //! is expected; the `uuid_id!` macro keeps both definitions identical.
@@ -8,6 +8,8 @@ use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
+
+use fs_core_value::ObjectId;
 
 use crate::{ModelError, Result};
 
@@ -45,24 +47,19 @@ macro_rules! uuid_id {
 }
 
 uuid_id!(
-    /// Identifier of an object: `UUIDv7` (RFC 9562, ADR 0027).
-    ObjectId
-);
-uuid_id!(
     /// Identifier of an activity-log entry: `UUIDv7`, so id order is log order.
     ActivityId
 );
 
-impl ObjectId {
-    /// A fresh, time-ordered id.
-    pub fn new() -> Self {
-        Self(Uuid::now_v7())
-    }
-}
-impl Default for ObjectId {
-    fn default() -> Self {
-        Self::new()
-    }
+/// A fresh, time-ordered object id (`UUIDv7`, from the clock and the randomness of the process).
+///
+/// The model needs one only to build a new object; the store makes its ids with its own monotonic factory.
+///
+/// # Panics
+/// Never: a `UUIDv7` of the `uuid` crate is always an id of version 7.
+#[must_use]
+pub fn new_object_id() -> ObjectId {
+    ObjectId::from_bytes(*Uuid::now_v7().as_bytes()).expect("a UUIDv7 is a valid object id")
 }
 
 impl ActivityId {

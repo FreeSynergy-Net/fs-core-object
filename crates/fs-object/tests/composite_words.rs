@@ -4,9 +4,9 @@
 mod common;
 
 use common::composite_kit::{Contact, Name, Phone, leaf};
+use fs_object::new_object_id;
 use fs_object::{
-    Composite, CompositeWordError, ObjectId, Refused, RowError, SlotError, SlotRow, SlotValue,
-    Slots, Word,
+    Composite, CompositeWordError, Refused, RowError, SlotError, SlotRow, SlotValue, Slots, Word,
 };
 
 fn ada() -> Slots<Contact> {
@@ -119,7 +119,7 @@ fn a_stored_row_that_breaks_the_shape_of_the_kind_is_refused() {
         kind: "name".to_owned(),
         kind_version: 1,
         value: SlotValue::Ref {
-            id: ObjectId::new(),
+            id: new_object_id(),
             kind: "name".to_owned(),
         },
     }];
@@ -131,7 +131,7 @@ fn a_stored_row_that_breaks_the_shape_of_the_kind_is_refused() {
     let empty = Slots::<Contact>::from_rows(&[], |_| true).unwrap();
     assert!(
         Composite::<Contact>::restore_from(
-            ObjectId::new(),
+            new_object_id(),
             fs_object::Revision::first(),
             false,
             &empty

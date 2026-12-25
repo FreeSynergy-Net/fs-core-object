@@ -40,7 +40,6 @@ mod object;
 mod opaque;
 mod provenance;
 mod reference;
-mod revision;
 mod share;
 mod slots;
 mod words;
@@ -58,7 +57,8 @@ pub use digest::{BadDigest, BlockDigest, BlockDigestError, BlockParts, block_dig
 pub use door::{Acting, DoorProof, InPerson, Seat, StoreProof};
 pub use envelope::{DpvCategory, Envelope, Timestamp};
 pub use error::{ModelError, Result};
-pub use ids::{ActivityId, ObjectId};
+pub use fs_core_value::{ObjectId, Revision};
+pub use ids::{ActivityId, new_object_id};
 pub use kind::{CheckToken, Declared, Kind};
 pub use lens::{Lens, round_trip_holds};
 pub use lift::{Lift, PutBack, PutBackError};
@@ -73,7 +73,6 @@ pub use opaque::{
 };
 pub use provenance::Provenance;
 pub use reference::ReferenceSpec;
-pub use revision::Revision;
 pub use share::{ShareChoices, ShareError, ShareRow, SharedView};
 pub use slots::{RowError, SlotError, SlotRow, SlotValue, Slots};
 pub use words::{MakeError, Refusal, Refused, Word, WordError, WritePlan};

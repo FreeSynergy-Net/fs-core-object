@@ -1,5 +1,5 @@
 // An object cannot be built around `make`: its fields are private (and there is no Default).
-use fs_object::{CheckToken, Declared, Kind, Object, ObjectId, Revision};
+use fs_object::{CheckToken, Declared, Kind, Object, new_object_id, Revision};
 
 struct K;
 impl Declared for K {
@@ -19,7 +19,7 @@ impl Kind for K {
 
 fn main() {
     let _ = Object::<K> {
-        id: ObjectId::new(),
+        id: new_object_id(),
         revision: Revision::first(),
         deleted: false,
         value: String::new(),
