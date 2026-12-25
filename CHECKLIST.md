@@ -11,9 +11,9 @@
 10. [ ] Date, local date-time, zone and attendee values are not in the log or the column kinds yet (they wait for fs-core-time to hold `Date` and `LocalDateTime`, and for a home of `Zone` and `Attendee`); the column kinds keep `Local` and `Date` as integers.
 11. [x] The model crate `fs-object` uses `ObjectId` and `Revision` of fs-core-value (feature `serde`); its own copies are gone. It keeps `ActivityId` and the small factory `new_object_id`.
 14. [ ] The compile-fail rows (`trybuild`) build a project outside the repo: with a dependency on the `freesynergy` registry it needs `CARGO_REGISTRIES_FREESYNERGY_INDEX` (and, until the crates are published, a `[patch]` in the workspace manifest); check that CI gives it.
-12. [ ] Collapse the store's own migration history (13 steps of the old kernel) into ONE first step: the new core has no old stores; the tests that pin old step prints go with it.
+12. [x] The store's own migration history (13 steps of the old kernel) is ONE first step for the tables plus two data steps (the immutable original, the kind words); the tables of the left-out modules (links, translations, parts, share choices) come back with their modules.
 13. [ ] `Problem` moves to fs-core-code when it holds the field finding.
 15. [ ] Before personal data goes into the store: write down the decision for encryption at rest (re-add the encrypted open, or name its replacement); the first slice opens without it.
 16. [ ] One id factory: the model's `new_object_id` and the store's `new_id` become one.
-17. [ ] The first release of the store collapses the 13 old migration steps into one first step; the turso pin stays an exact version as a named exception.
+17. [ ] The turso pin stays an exact version as a named exception.
 18. [ ] The old `fs-kernel-objects` stops publishing `fs-objects` and deletes the moved store in its switch wave.

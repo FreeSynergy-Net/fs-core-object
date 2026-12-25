@@ -4,23 +4,12 @@
 
 use super::spec::{
     Col,
-    Logical::{Bool, Enum, Int, Iri, Real, Ref, Text, Utc},
+    Logical::{Enum, Int, Iri, Real, Ref, Text, Utc},
     Table,
 };
 
 /// The kinds of a person reference (AS2 names).
 pub const ART: &[&str] = fs_core_value::PARTY_KIND_WORDS;
-/// The kinds of an activity.
-pub const KINDS: &[&str] = &[
-    "Create",
-    "Update",
-    "Delete",
-    "Undo",
-    "Invite",
-    "Accept",
-    "TentativeAccept",
-    "Reject",
-];
 /// The kinds of a logged value.
 pub const VALUE_KINDS: &[&str] = &[
     "int", "real", "text", "bool", "utc", "object", "iri", "person",
@@ -65,29 +54,6 @@ pub const OBJECTS: Table = Table {
         "CHECK (rev >= 1)",
     ],
     indexes: &[],
-};
-
-/// The log: one row per action; the changed fields are `activity_change` rows.
-pub const ACTIVITY: Table = Table {
-    name: "activity",
-    cols: &[
-        Col::req("id", Ref),
-        Col::req("kind", Enum(KINDS)),
-        Col::req("object", Ref),
-        Col::req("actor_id", Iri),
-        Col::req("actor_kind", Enum(ART)),
-        Col::opt("actor_frozen_copy", Ref),
-        Col::req("at", Utc),
-        Col::opt("target", Ref),
-        Col::req("synced", Bool),
-        Col::req("redacted", Bool),
-        Col::req("explained", Bool),
-    ],
-    constraints: &[
-        "PRIMARY KEY (id)",
-        "FOREIGN KEY (object) REFERENCES objects(id) ON DELETE CASCADE",
-    ],
-    indexes: &["CREATE INDEX IF NOT EXISTS activity_object ON activity (object, id)"],
 };
 
 macro_rules! side {

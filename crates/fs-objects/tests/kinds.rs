@@ -1,5 +1,4 @@
-//! The activity kinds of v0.0.5 (`Add`, `Remove`, `Join`, `Leave`, `Move`): a word table filled by appended steps, the
-//! log pointing at it, steps 1 to 3 unchanged, and an older log kept when step 7 rebuilds it.
+//! The activity kinds (the thirteen AS2 names): a word table filled by a step, the log pointing at it, and the store's own steps.
 
 mod common;
 
@@ -7,9 +6,7 @@ use common::{actor, count, id, store};
 use fs_objects::envelope::insert;
 use fs_objects::log::{Kind, log};
 use fs_objects::own::steps;
-use fs_objects::tables::{ACTIVITY, ACTIVITY_CHANGE};
-use fs_objects::tables_kind::{ACTIVITY_KINDS, WORDS_AS2, WORDS_OLD, rebuild_activity};
-use fs_objects::{Step, Store};
+use fs_objects::tables_kind::ACTIVITY_KINDS;
 
 const T0: i64 = 1_794_823_200_000;
 const ORPHANS: &str = "SELECT name FROM sqlite_schema WHERE type='index' AND sql IS NULL \
@@ -28,20 +25,6 @@ fn the_kind_words_are_the_thirteen_as2_names_and_round_trip() {
         assert_eq!(Kind::from_word(w).unwrap().word(), w);
     }
     assert!(Kind::from_word("Like").is_err());
-}
-
-#[test]
-fn steps_one_to_three_keep_their_fingerprints_and_the_new_ones_are_appended() {
-    let prints: Vec<String> = steps().iter().map(Step::fingerprint).collect();
-    assert_eq!(prints.len(), 13);
-    assert_eq!(
-        &prints[..3],
-        &[
-            "d3e840810d05e02a36acdca81be5e978c39d7c6017c397aecc70ff19a2bdebfd",
-            "172bae5548ed99c15885807c4d3714df4b5bbdc79db298893c29aca020cad30f",
-            "e85ab7de6c18ec9bc3c3e082be9a5fa2ffc038b6287dc2592bd2313599a387bf"
-        ]
-    );
 }
 
 #[tokio::test]
@@ -84,47 +67,7 @@ async fn a_word_that_is_none_is_refused_by_the_foreign_key() {
 }
 
 #[tokio::test]
-async fn an_older_log_survives_the_rebuild_of_step_seven() {
-    let s = Store::open(":memory:", 0).await.unwrap();
-    let c = s.begin().await.unwrap();
-    // Put the log back into its pre-0.0.5 shape (step 1), with a row and a change in it.
-    c.run("DROP TABLE activity_change").await.unwrap();
-    c.run("DROP TABLE activity").await.unwrap();
-    c.run(&ACTIVITY.ddl()).await.unwrap();
-    c.run(&ACTIVITY_CHANGE.ddl()).await.unwrap();
-    let o = id(T0);
-    insert(&c, o, "Note", "n", &actor(), T0).await.unwrap();
-    let ins = "INSERT INTO activity (id,kind,object,actor_id,actor_kind,at,synced,redacted,explained) \
-        VALUES ('a1','Update',?,'urn:uuid:01927f00-0000-7000-8000-0000000000a1','person',1,0,0,1)";
-    c.exec(ins, vec![fs_objects::codec::id_value(o)])
-        .await
-        .unwrap();
-    c.run("INSERT INTO activity_change (activity,seq,field,value_kind,new_int) VALUES ('a1',0,'f','int',7)")
-        .await
-        .unwrap();
-    rebuild_activity(&c).await.unwrap();
-    let k = c
-        .query("SELECT kind, kind_set FROM activity", Vec::new())
-        .await
-        .unwrap();
-    assert_eq!(k.len(), 1);
-    assert_eq!(fs_objects::codec::get_text(&k[0], 0).unwrap(), "Update");
-    assert_eq!(
-        fs_objects::codec::get_text(&k[0], 1).unwrap(),
-        "activity_kind"
-    );
-    assert_eq!(
-        c.query("SELECT 1 FROM activity_change", Vec::new())
-            .await
-            .unwrap()
-            .len(),
-        1
-    );
-    c.finish(Ok(())).await.unwrap();
-}
-
-#[tokio::test]
-async fn every_autoindex_belongs_to_its_table_fresh_and_after_the_rebuild() {
+async fn every_autoindex_belongs_to_its_table() {
     let s = store(&[]).await;
     assert_eq!(
         s.read()
@@ -135,44 +78,18 @@ async fn every_autoindex_belongs_to_its_table_fresh_and_after_the_rebuild() {
             .len(),
         0
     );
-    let c = s.begin().await.unwrap();
-    c.run("DROP TABLE activity_change").await.unwrap();
-    c.run("DROP TABLE activity").await.unwrap();
-    c.run(&ACTIVITY.ddl()).await.unwrap();
-    c.run(&ACTIVITY_CHANGE.ddl()).await.unwrap();
-    rebuild_activity(&c).await.unwrap();
-    assert_eq!(c.query(ORPHANS, Vec::new()).await.unwrap().len(), 0);
-    c.finish(Ok(())).await.unwrap();
 }
 
-#[tokio::test]
-async fn the_insert_steps_turn_an_own_word_of_the_same_name_into_a_builtin() {
-    // Step 5 (the eight old kinds) and step 6 (the five AS2 kinds) both end in `ON CONFLICT ... SET builtin = 1`.
-    for (sql, code) in [(WORDS_OLD, "Create"), (WORDS_AS2, "Join")] {
-        let s = store(&[]).await;
-        let c = s.begin().await.unwrap();
-        c.run(&format!(
-            "UPDATE fs_word SET builtin = 0 WHERE code = '{code}'"
-        ))
-        .await
-        .unwrap();
-        let r = c
-            .query(
-                &format!("SELECT builtin FROM fs_word WHERE code = '{code}'"),
-                Vec::new(),
-            )
-            .await
-            .unwrap();
-        assert_eq!(fs_objects::codec::get_int(&r[0], 0).unwrap(), 0);
-        c.run(sql).await.unwrap();
-        let r = c
-            .query(
-                &format!("SELECT builtin FROM fs_word WHERE code = '{code}'"),
-                Vec::new(),
-            )
-            .await
-            .unwrap();
-        assert_eq!(fs_objects::codec::get_int(&r[0], 0).unwrap(), 1, "{code}");
-        c.finish(Ok(())).await.unwrap();
-    }
+#[test]
+fn the_own_domain_has_one_step_for_the_tables_and_two_for_data() {
+    let prints: Vec<String> = steps().iter().map(fs_objects::Step::fingerprint).collect();
+    assert_eq!(
+        prints.len(),
+        3,
+        "the tables, the immutable original, the kind words"
+    );
+    let mut sorted = prints.clone();
+    sorted.sort();
+    sorted.dedup();
+    assert_eq!(sorted.len(), 3, "no two steps are the same");
 }

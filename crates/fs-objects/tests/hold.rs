@@ -6,7 +6,7 @@ mod common;
 
 use common::{actor, count, domain, id, store};
 use fs_core_value::{ObjectId, Revision};
-use fs_objects::codec::{get_text, id_value};
+use fs_objects::codec::id_value;
 use fs_objects::envelope::{due, insert, set_trash_days, state, trash, untrash};
 use fs_objects::hold::{
     Restorable, hold, is_held, release, restorable_until, set_trash_auto, trash_auto,
@@ -232,8 +232,7 @@ async fn kept_until_names_the_later_of_period_and_hold_and_nothing_for_a_live_ob
 }
 
 #[tokio::test]
-async fn the_hold_goes_with_the_object_and_the_store_has_the_appended_step_with_the_old_first_print()
- {
+async fn the_hold_goes_with_the_object_and_its_table_is_registered() {
     let s = store(&[]).await;
     let o = trashed(&s).await;
     let c = s.begin().await.unwrap();
@@ -253,14 +252,11 @@ async fn the_hold_goes_with_the_object_and_the_store_has_the_appended_step_with_
         )
         .await
         .unwrap();
-    let prints: Vec<String> = rows.iter().map(|r| get_text(r, 0).unwrap()).collect();
     assert_eq!(
-        prints.len(),
-        13,
-        "v0.0.2 had two steps, the hold is the third, v0.0.5 appends four (activity kinds), v0.0.9 the link rows, v0.0.10 the translations, v0.0.11 the stamp columns, v0.0.12 the containment rows, v0.0.13 the slot rows, v0.0.14 the share choices"
+        rows.len(),
+        3,
+        "the tables, the immutable original, the kind words"
     );
-    assert_eq!(prints[0], FIRST_PRINT_V002, "step 1 is unchanged");
-    assert_eq!(prints[1], SECOND_PRINT_V002, "step 2 is unchanged");
     let col = c
         .query(
             "SELECT 1 FROM fs_column WHERE domain = 'fs_' AND tbl = 'object_hold'",
@@ -271,6 +267,3 @@ async fn the_hold_goes_with_the_object_and_the_store_has_the_appended_step_with_
     assert_eq!(col.len(), 2);
     let _ = id_value(o);
 }
-
-const FIRST_PRINT_V002: &str = "d3e840810d05e02a36acdca81be5e978c39d7c6017c397aecc70ff19a2bdebfd";
-const SECOND_PRINT_V002: &str = "172bae5548ed99c15885807c4d3714df4b5bbdc79db298893c29aca020cad30f";

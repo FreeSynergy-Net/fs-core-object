@@ -17,7 +17,7 @@ use super::id::new_id_above;
 use super::log_codec::{LogValue, SIDE, decode, encode};
 use super::stamp::Stamp;
 use super::tables::ACTIVITY_CHANGE;
-use super::tables_kind::{ACTIVITY_KINDS, ACTIVITY_V3, SET};
+use super::tables_kind::{ACTIVITY, ACTIVITY_KINDS, SET};
 
 /// The kind of an activity (AS2 names).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -172,7 +172,7 @@ pub async fn log_stamped(
         text(SET),
     ];
     row.extend(stamp.values()?);
-    c.insert(&ACTIVITY_V3, row).await?;
+    c.insert(&ACTIVITY, row).await?;
     for (seq, ch) in changes.iter().enumerate() {
         let (ko, old) = encode(ch.old.as_ref())?;
         let (kn, new) = encode(ch.new.as_ref())?;
