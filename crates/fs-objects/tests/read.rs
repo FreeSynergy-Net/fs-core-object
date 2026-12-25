@@ -219,3 +219,22 @@ async fn referencing_refuses_a_column_that_is_not_a_reference() {
         assert!(matches!(e, Err(Error::Invalid(_))), "{obj}/{field}: {e:?}");
     }
 }
+
+#[tokio::test]
+async fn a_cursor_survives_its_bytes_and_only_its_bytes() {
+    let s = store(&[]).await;
+    for i in 0..3_i64 {
+        make(&s, &format!("n{i}"), &actor(), None, i).await;
+    }
+    let c = s.read().await;
+    let first = list(&c, "Note", &Sight::All, None, 1).await.unwrap();
+    let next = first.next.unwrap();
+    let again = fs_objects::Cursor::from_bytes(&next.to_bytes()).unwrap();
+    assert_eq!(again, next);
+    let page = list(&c, "Note", &Sight::All, Some(&again), 2)
+        .await
+        .unwrap();
+    assert_eq!(page.items.len(), 2);
+    assert!(fs_objects::Cursor::from_bytes(b"nonsense").is_none());
+    assert!(fs_objects::Cursor::from_bytes(&[0xff, 0xfe]).is_none());
+}

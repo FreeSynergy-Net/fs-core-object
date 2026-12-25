@@ -49,6 +49,25 @@ pub struct Cursor {
     id: ObjectId,
 }
 
+impl Cursor {
+    /// The cursor as bytes for a caller that keeps it: the id text, a slash, the sort key.
+    #[must_use]
+    pub fn to_bytes(&self) -> Vec<u8> {
+        format!("{}/{}", super::codec::id_text(self.id), self.sort).into_bytes()
+    }
+
+    /// The cursor of bytes made by [`Cursor::to_bytes`]; `None` for anything else.
+    #[must_use]
+    pub fn from_bytes(bytes: &[u8]) -> Option<Self> {
+        let text = std::str::from_utf8(bytes).ok()?;
+        let (id, sort) = text.split_once('/')?;
+        Some(Self {
+            sort: sort.to_owned(),
+            id: super::codec::parse_id(id)?,
+        })
+    }
+}
+
 /// One object of a page.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Listed {
