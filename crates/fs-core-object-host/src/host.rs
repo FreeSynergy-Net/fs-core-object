@@ -1,13 +1,14 @@
 //! The host: kinds as data, and the words `create` and `list` on the store.
 
 use fs_core_value::{ObjectId, PersonRef};
-use fs_objects::codec::{id_text, id_value, text};
-use fs_objects::log::{FieldChange, Kind};
+use fs_objects::codec::id_value;
+use fs_objects::log::Kind;
 use fs_objects::read::{Cursor, Sight, list};
 use fs_objects::{Put, RowWrite, Stamp, Store, Table, Unit, new_id, put_and_log};
 use turso::Value;
 
-use crate::{Refusal, fields};
+use crate::Refusal;
+use crate::parts::{self, PartSpec};
 
 /// What the host knows about one kind: data, never code.
 #[derive(Clone, Copy, Debug)]
@@ -18,6 +19,10 @@ pub struct KindSpec {
     pub table: &'static Table,
     /// The text column whose value is the name of a record (shown in lists, sorted by).
     pub title: &'static str,
+    /// Fields (kebab names, top level or `<part>-<n>-<field>`) that only the module's own words write; the generic create refuses them.
+    pub read_only: &'static [&'static str],
+    /// The owned parts of a record: child tables written and shown with their parent.
+    pub parts: &'static [PartSpec],
 }
 
 /// What `create` made.
@@ -71,10 +76,11 @@ impl ObjectHost {
             .ok_or(Refusal::UnknownKind)
     }
 
-    /// Makes a record of `kind` with `given` fields (`name`, `text`), as `actor`, at `now` (milliseconds).
+    /// Makes a record of `kind` with `given` fields (kebab `name`, `text`), as `actor`, at `now` (milliseconds).
     ///
-    /// Every field must be a column of the kind's table (not `id` or `object`); a required column nobody gave is refused; every value is
-    /// checked against its column. Nothing is written when anything is refused.
+    /// Every field must be a column of the kind's table (its name in kebab form; not `id`, `object` or a derived column) or a field of an
+    /// owned part (`<part>-<n>-<field>`); a field the kind lists as read-only is refused; a required column nobody gave is refused; every
+    /// value is checked against its column. Nothing is written when anything is refused.
     pub async fn create(
         &self,
         kind: &str,
@@ -83,43 +89,42 @@ impl ObjectHost {
         now: i64,
     ) -> Result<Created, Refusal> {
         let spec = self.kind(kind)?;
-        for (name, _) in given {
-            // A derived column is computed by code, never accepted from a caller: it counts as unknown.
-            let known = spec.table.col(name).is_some_and(|c| !c.derived)
-                && !matches!(name.as_str(), "id" | "object");
-            if !known {
-                return Err(Refusal::UnknownField(name.clone()));
-            }
-        }
+        let sorted = parts::sort(spec, given)?;
         let object = new_id(now)?;
         let record = new_id(now)?;
-        let mut row = Vec::with_capacity(spec.table.cols.len());
-        let mut changes = Vec::new();
-        let mut title = None;
-        for col in spec.table.cols {
-            match col.name {
-                "id" => row.push(id_value(record)),
-                "object" => row.push(id_value(object)),
-                name => match given.iter().find(|(n, _)| n == name) {
-                    Some((_, typed)) => {
-                        let (value, logged) = fields::read(col, typed)?;
-                        if name == spec.title {
-                            title = Some(typed.clone());
-                        }
-                        changes.push(FieldChange {
-                            field: name.to_owned(),
-                            row_key: None,
-                            old: None,
-                            new: Some(logged),
-                        });
-                        row.push(value);
-                    }
-                    None if col.null => row.push(Value::Null),
-                    None => return Err(Refusal::MissingField(name.to_owned())),
-                },
-            }
+        let ids = [("id", id_value(record)), ("object", id_value(object))];
+        let (row, mut changes) = parts::row_of(spec.table, &ids, &sorted.top, "")?;
+        let title = sorted
+            .top
+            .iter()
+            .find(|(c, _)| *c == spec.title)
+            .map(|(_, typed)| typed.clone());
+        let name = title.ok_or_else(|| Refusal::MissingField(kebab(spec.title)))?;
+        let mut rows = vec![RowWrite {
+            table: spec.table,
+            key: &["id"],
+            values: row,
+        }];
+        for group in &sorted.parts {
+            let part_id = new_id(now)?;
+            let ids = [
+                ("id", id_value(part_id)),
+                ("object", id_value(object)),
+                ("position", Value::Integer(i64::from(group.number))),
+            ];
+            let prefix = format!("{}-{}-", group.part.name, group.number);
+            let (values, logged) = parts::row_of(group.part.table, &ids, &group.fields, &prefix)?;
+            changes.extend(logged.into_iter().map(|mut c| {
+                c.row_key = Some(group.number.to_string());
+                c.field = format!("{}.{}", group.part.name, c.field);
+                c
+            }));
+            rows.push(RowWrite {
+                table: group.part.table,
+                key: &["id"],
+                values,
+            });
         }
-        let name = title.ok_or_else(|| Refusal::MissingField(spec.title.to_owned()))?;
         let unit = Unit {
             object,
             put: Put::Create {
@@ -129,11 +134,7 @@ impl ObjectHost {
             activity: Kind::Create,
             actor,
             now,
-            rows: vec![RowWrite {
-                table: spec.table,
-                key: &["id"],
-                values: row,
-            }],
+            rows,
             changes,
             stamp: Stamp::default(),
         };
@@ -157,25 +158,11 @@ impl ObjectHost {
         let page = list(&c, spec.kind, sight, after, limit).await?;
         let mut records = Vec::with_capacity(page.items.len());
         for item in page.items {
-            let cols: Vec<&str> = spec
-                .table
-                .cols
-                .iter()
-                .map(|k| k.name)
-                .filter(|n| !matches!(*n, "id" | "object"))
-                .collect();
-            let sql = format!(
-                "SELECT {} FROM {} WHERE object = ?",
-                cols.join(", "),
-                spec.table.name
-            );
-            let rows = c.query(&sql, vec![text(&id_text(item.id))]).await?;
-            let values = rows.first().map_or_else(Vec::new, |r| {
-                cols.iter()
-                    .zip(r)
-                    .filter_map(|(n, v)| fields::show(v).map(|t| ((*n).to_owned(), t)))
-                    .collect()
-            });
+            let mut values = parts::shown(&c, spec.table, "", &item.id).await?;
+            for part in spec.parts {
+                let rows = parts::shown_parts(&c, part, &item.id).await?;
+                values.extend(rows);
+            }
             records.push(RecordRow {
                 id: item.id,
                 name: item.name,
@@ -188,4 +175,9 @@ impl ObjectHost {
             next: page.next,
         })
     }
+}
+
+/// A column name as the wire spells it: lower-case words joined by `-`.
+pub(crate) fn kebab(column: &str) -> String {
+    column.replace('_', "-")
 }

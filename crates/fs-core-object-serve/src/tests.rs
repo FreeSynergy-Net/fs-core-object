@@ -44,6 +44,8 @@ fn serving(rt: &Runtime) -> Serving {
             kind: "Task",
             table: &TASK,
             title: "title",
+            read_only: &[],
+            parts: &[],
         }],
     );
     Serving::new(

@@ -10,6 +10,8 @@ pub enum Refusal {
     UnknownKind,
     /// A field that the kind does not have.
     UnknownField(String),
+    /// A field only the module's own words write.
+    ReadOnly(String),
     /// A required field nobody said.
     MissingField(String),
     /// The field has a column type the host does not write yet.
@@ -27,6 +29,7 @@ impl Refusal {
         match self {
             Self::UnknownKind => "kind-unknown",
             Self::UnknownField(_) => "field-unknown",
+            Self::ReadOnly(_) => "field-read-only",
             Self::MissingField(_) => "field-missing",
             Self::FieldTypeUnsupported(_) => "field-type-unsupported",
             Self::Invalid(_) => "value-invalid",

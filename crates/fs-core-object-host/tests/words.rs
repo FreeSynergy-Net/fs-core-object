@@ -32,6 +32,8 @@ const SPEC: KindSpec = KindSpec {
     kind: "Task",
     table: &TASK,
     title: "title",
+    read_only: &[],
+    parts: &[],
 };
 
 fn person(n: u8) -> PersonRef {
@@ -216,6 +218,8 @@ async fn a_derived_column_given_by_the_caller_is_refused_and_nothing_is_stored()
             kind: "Item",
             table: &SCORED,
             title: "title",
+            read_only: &[],
+            parts: &[],
         }],
     );
     let refused = h
@@ -228,12 +232,13 @@ async fn a_derived_column_given_by_the_caller_is_refused_and_nothing_is_stored()
         .await
         .unwrap_err();
     assert_eq!(refused.code(), "field-unknown");
-    assert!(
+    assert_eq!(
         h.list("Item", &Sight::All, None, 10)
             .await
             .unwrap()
             .records
-            .is_empty()
+            .len(),
+        0
     );
     h.create("Item", &fields(&[("title", "x")]), &person(1), T0)
         .await
