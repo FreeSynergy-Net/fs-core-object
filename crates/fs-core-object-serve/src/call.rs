@@ -13,6 +13,8 @@ pub(crate) trait Call {
     fn actor(&self) -> &Reference;
     /// In which way the actor acts.
     fn acting(&self) -> Acting;
+    /// Whether the stamp acts for another person (a delegated stamp); such a stamp is not served until the intersection of both rights exists.
+    fn delegated(&self) -> bool;
     /// The grant to write, while the door client is fresh enough to allow a write.
     fn write(&self) -> Option<Grant>;
 
@@ -33,6 +35,10 @@ impl Call for Verified {
 
     fn acting(&self) -> Acting {
         self.stamp().acting()
+    }
+
+    fn delegated(&self) -> bool {
+        self.stamp().delegated().is_some()
     }
 
     fn write(&self) -> Option<Grant> {

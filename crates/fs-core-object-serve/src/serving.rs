@@ -4,6 +4,7 @@ use fs_core_command::{Command, Mode, Target, decode};
 use fs_core_connector::{Answer, Handler};
 use fs_core_door_client::Verified;
 use fs_core_object_host::{ObjectHost, Refusal};
+use fs_core_value::PersonRef;
 use fs_objects::read::{Cursor, MAX_PAGE, Sight};
 use tokio::runtime::Handle;
 
@@ -19,6 +20,13 @@ pub struct Served {
     pub kind: &'static str,
 }
 
+/// The call-level decision "may this caller use this word on this kind at all" (A4 rights 1.2). The door owns it; until the door client
+/// carries it, the one who builds the serving layer supplies it. A missing answer is a refusal: nothing is allowed by default.
+pub trait Decide: Send + Sync {
+    /// `true` only when `actor` may use `word` of `module` on records of `kind`.
+    fn may(&self, actor: &fs_core_value::Reference, module: &str, word: &str, kind: &str) -> bool;
+}
+
 /// The serving layer: the host, the modules it serves and the runtime it waits on.
 ///
 /// `answer` and the `Handler` impl wait for the store with `Handle::block_on`, which panics on a thread that is itself driven by that
@@ -28,18 +36,25 @@ pub struct Serving {
     host: ObjectHost,
     runtime: Handle,
     served: Vec<Served>,
+    decide: Box<dyn Decide>,
 }
 
 const LIST_DEFAULT: usize = 50;
 
 impl Serving {
-    /// A serving layer over `host` for `served` modules; `runtime` runs the store's async calls.
+    /// A serving layer over `host` for `served` modules; `runtime` runs the store's async calls; `decide` says who may use which word.
     #[must_use]
-    pub fn new(host: ObjectHost, runtime: Handle, served: Vec<Served>) -> Self {
+    pub fn new(
+        host: ObjectHost,
+        runtime: Handle,
+        served: Vec<Served>,
+        decide: Box<dyn Decide>,
+    ) -> Self {
         Self {
             host,
             runtime,
             served,
+            decide,
         }
     }
 
@@ -52,6 +67,9 @@ impl Serving {
     }
 
     fn run(&self, caller: &dyn Call, body: &[u8]) -> Result<Vec<u8>, &'static str> {
+        if Handle::try_current().is_ok() {
+            return Err("runtime-busy");
+        }
         let command = decode(body).map_err(|_| "command-malformed")?;
         let Target::Word { module, word } = command.target() else {
             return Err("word-unknown");
@@ -68,6 +86,26 @@ impl Serving {
         }
     }
 
+    /// The person behind the call, after the three gates: not delegated, a person, allowed to use this word on this kind.
+    fn person_allowed(
+        &self,
+        caller: &dyn Call,
+        served: &Served,
+        word: &str,
+    ) -> Result<PersonRef, &'static str> {
+        if caller.delegated() {
+            return Err("delegated-not-served");
+        }
+        let person = caller.person().ok_or("actor-not-a-person")?;
+        if !self
+            .decide
+            .may(caller.actor(), served.module, word, served.kind)
+        {
+            return Err("word-not-allowed");
+        }
+        Ok(person)
+    }
+
     fn create(
         &self,
         caller: &dyn Call,
@@ -79,7 +117,7 @@ impl Serving {
             return Err("mode-not-act");
         }
         let _grant: Grant = caller.write().ok_or("writes-stopped")?;
-        let person = caller.person().ok_or("actor-not-a-person")?;
+        let person = self.person_allowed(caller, served, "create")?;
         let fields: Vec<(String, String)> = command
             .params()
             .iter()
@@ -90,7 +128,7 @@ impl Serving {
             .runtime
             .block_on(self.host.create(served.kind, &fields, &person, now))
             .map_err(|r: Refusal| r.code())?;
-        Ok(encode::created(&made))
+        encode::created(&made)
     }
 
     fn list(
@@ -99,7 +137,7 @@ impl Serving {
         served: &Served,
         command: &Command,
     ) -> Result<Vec<u8>, &'static str> {
-        let person = caller.person().ok_or("actor-not-a-person")?;
+        let person = self.person_allowed(caller, served, "list")?;
         let mut limit = LIST_DEFAULT;
         let mut after = None;
         for (name, value) in command.params() {
@@ -126,7 +164,7 @@ impl Serving {
                 limit,
             ))
             .map_err(|r: Refusal| r.code())?;
-        Ok(encode::page_of(served.kind, &shown))
+        encode::page_of(served.kind, &shown)
     }
 }
 

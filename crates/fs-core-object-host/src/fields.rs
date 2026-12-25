@@ -35,9 +35,14 @@ pub(crate) fn read(col: &Col, typed: &str) -> Result<(Value, LogValue), Refusal>
             (Value::Integer(n), LogValue::Utc(Utc::from_millis(n)))
         }
         Logical::Real => {
-            let f: f64 = typed.parse().map_err(|_| bad())?;
+            let f: f64 = typed
+                .parse()
+                .ok()
+                .filter(|f: &f64| f.is_finite())
+                .ok_or_else(bad)?;
             (Value::Real(f), LogValue::Real(f))
         }
+        Logical::Enum(words) if !words.contains(&typed) => return Err(bad()),
         Logical::Text | Logical::FreeText | Logical::Enum(_) => {
             (text(typed), LogValue::Text(typed.to_owned()))
         }

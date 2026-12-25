@@ -5,24 +5,30 @@ use fs_core_contract::records_capnp::{page, write_result};
 use fs_core_object_host::{Created, RecordsPage};
 use fs_core_value::ObjectId;
 
-fn bytes(message: &capnp::message::Builder<capnp::message::HeapAllocator>) -> Vec<u8> {
+fn bytes(
+    message: &capnp::message::Builder<capnp::message::HeapAllocator>,
+) -> Result<Vec<u8>, &'static str> {
     let mut out = Vec::new();
-    // Writing a message into a `Vec` cannot fail.
-    capnp::serialize::write_message(&mut out, message).unwrap_or_default();
-    out
+    capnp::serialize::write_message(&mut out, message).map_err(|_| "answer-unencodable")?;
+    Ok(out)
 }
 
-/// The `WriteResult` of a created record: its id; no text, no change reference yet.
-pub(crate) fn created(made: &Created) -> Vec<u8> {
+/// The `WriteResult` of a created record: its id and the change reference (object and the revision after the create; the rest of the
+/// reference waits for the origin of the change).
+pub(crate) fn created(made: &Created) -> Result<Vec<u8>, &'static str> {
     let mut message = capnp::message::Builder::new_default();
-    message
-        .init_root::<write_result::Builder>()
-        .set_record(made.id.to_string());
+    {
+        let mut result = message.init_root::<write_result::Builder>();
+        result.set_record(made.id.to_string());
+        let mut change = result.init_change();
+        change.set_object(made.id.to_string());
+        change.set_revision(made.revision.to_string());
+    }
     bytes(&message)
 }
 
 /// The `Page` of a list: every record with its fields, the count of the shown ones, and the cursor of the next page.
-pub(crate) fn page_of(kind: &str, shown: &RecordsPage) -> Vec<u8> {
+pub(crate) fn page_of(kind: &str, shown: &RecordsPage) -> Result<Vec<u8>, &'static str> {
     let mut message = capnp::message::Builder::new_default();
     {
         let mut root = message.init_root::<page::Builder>();

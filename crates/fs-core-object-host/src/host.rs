@@ -84,7 +84,9 @@ impl ObjectHost {
     ) -> Result<Created, Refusal> {
         let spec = self.kind(kind)?;
         for (name, _) in given {
-            let known = spec.table.col(name).is_some() && !matches!(name.as_str(), "id" | "object");
+            // A derived column is computed by code, never accepted from a caller: it counts as unknown.
+            let known = spec.table.col(name).is_some_and(|c| !c.derived)
+                && !matches!(name.as_str(), "id" | "object");
             if !known {
                 return Err(Refusal::UnknownField(name.clone()));
             }

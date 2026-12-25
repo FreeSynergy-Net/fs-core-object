@@ -53,6 +53,7 @@ fn serving(rt: &Runtime) -> Serving {
             module: "tasks",
             kind: "Task",
         }],
+        Box::new(Rules),
     )
 }
 
@@ -61,6 +62,16 @@ struct Fake {
     actor: Reference,
     acting: Acting,
     may_write: bool,
+    delegated: bool,
+}
+
+/// The decision of the tests: only the word `create`/`list` on `Task`, and never for the actor ending in `a9`.
+struct Rules;
+
+impl Decide for Rules {
+    fn may(&self, actor: &Reference, module: &str, _word: &str, kind: &str) -> bool {
+        module == "tasks" && kind == "Task" && !actor.to_string().ends_with("a9")
+    }
 }
 
 impl Call for Fake {
@@ -69,6 +80,9 @@ impl Call for Fake {
     }
     fn acting(&self) -> Acting {
         self.acting
+    }
+    fn delegated(&self) -> bool {
+        self.delegated
     }
     fn write(&self) -> Option<Grant> {
         self.may_write.then_some(Grant(()))
@@ -81,6 +95,7 @@ fn caller(n: u8, acting: Acting) -> Fake {
             .unwrap(),
         acting,
         may_write: true,
+        delegated: false,
     }
 }
 
@@ -250,4 +265,54 @@ fn a_rendered_command_never_writes_but_a_list_may_be_rendered() {
         0,
         "the rendered create stored nothing"
     );
+}
+
+#[test]
+fn a_delegated_stamp_and_a_forbidden_word_are_refused_and_store_nothing() {
+    let rt = Runtime::new().unwrap();
+    let s = serving(&rt);
+    let create = call("tasks", "create", &[("title", "x"), ("done", "0")]);
+    let mut delegated = caller(1, Acting::Person);
+    delegated.delegated = true;
+    assert_eq!(
+        refused(&s.answer(&delegated, &create)),
+        "delegated-not-served"
+    );
+    assert_eq!(
+        refused(&s.answer(&delegated, &call("tasks", "list", &[]))),
+        "delegated-not-served"
+    );
+    let barred = caller(9, Acting::Person);
+    assert_eq!(refused(&s.answer(&barred, &create)), "word-not-allowed");
+    assert_eq!(
+        refused(&s.answer(&barred, &call("tasks", "list", &[]))),
+        "word-not-allowed"
+    );
+    let page = body(s.answer(&caller(1, Acting::Person), &call("tasks", "list", &[])));
+    let msg = serialize::read_message(&mut &page[..], ReaderOptions::new()).unwrap();
+    assert_eq!(
+        msg.get_root::<page::Reader>()
+            .unwrap()
+            .get_records()
+            .unwrap()
+            .len(),
+        0
+    );
+}
+
+#[test]
+fn a_create_answers_the_revision_after_it() {
+    let rt = Runtime::new().unwrap();
+    let s = serving(&rt);
+    let made = body(s.answer(
+        &caller(1, Acting::Person),
+        &call("tasks", "create", &[("title", "x"), ("done", "0")]),
+    ));
+    let msg = serialize::read_message(&mut &made[..], ReaderOptions::new()).unwrap();
+    let change = msg
+        .get_root::<write_result::Reader>()
+        .unwrap()
+        .get_change()
+        .unwrap();
+    assert_eq!(change.get_revision().unwrap().to_str().unwrap(), "1");
 }

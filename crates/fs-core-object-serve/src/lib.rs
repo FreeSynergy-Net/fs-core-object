@@ -19,4 +19,4 @@ mod serving;
 #[cfg(test)]
 mod tests;
 
-pub use serving::{Served, Serving};
+pub use serving::{Decide, Served, Serving};
