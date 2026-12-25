@@ -1,7 +1,7 @@
 //! The words `create` and `list`: one record of a kind is written whole or not at all, and a list shows what the reader may see.
 
 use fs_core_value::{PartyKind, PersonRef, Reference};
-use fs_object_host::{KindSpec, ObjectHost, Refusal};
+use fs_core_object_host::{KindSpec, ObjectHost, Refusal};
 use fs_objects::read::Sight;
 use fs_objects::spec::Logical::{Bool, FreeText, Int, Ref, Text, Utc};
 use fs_objects::{Col, Domain, Step, Store, Table};

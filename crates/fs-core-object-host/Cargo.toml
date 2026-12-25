@@ -1,5 +1,5 @@
 [package]
-name = "fs-object-host"
+name = "fs-core-object-host"
 description = "The object host of FreeSynergy: the words create and list for the records of a kind, on the object store"
 version.workspace = true
 edition.workspace = true
