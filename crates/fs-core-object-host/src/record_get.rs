@@ -20,7 +20,7 @@ impl ObjectHost {
     ) -> Result<RecordRow, Refusal> {
         let spec = self.kind(kind)?;
         spec.offers("get")?;
-        let person = caller::person(call)?;
+        let person = caller::person_or_run(call)?;
         let (clause, values) = crate::sight::Seen::of_kind(&spec, &person).clause();
         let c = self.store.read().await;
         let sql = format!(

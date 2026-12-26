@@ -143,7 +143,7 @@ impl ObjectHost {
     ) -> Result<Item, Refusal> {
         let spec = self.kind(kind)?;
         spec.offers("update")?;
-        let actor = caller::person(grant.call())?;
+        let actor = caller::person_or_run(grant.call())?;
         let part = part_of(&spec, part)?;
         if part.native_only {
             return Err(Refusal::PartNativeOnly(part.name));
