@@ -1,5 +1,5 @@
 //! The walks over the nests of groups: every group a start group reaches DOWN (the groups whose people it gains) or UP (the groups that
-//! gain its people), over live groups only, with the number of levels. Both are bounded by the number of groups one walk may meet and by
+//! gain its people), over every group still stored (a TRASHED group stays on the path: restoring it must not close a cycle; the reads that show people skip trashed groups, this guard walk does not), with the number of levels. Both are bounded by the number of groups one walk may meet and by
 //! the compiled depth ceiling, so a stored graph can never make a walk run away.
 //!
 //! Pattern: breadth-first walk with a visited set, one query per level (the frontier in chunks).
@@ -25,7 +25,7 @@ pub(crate) struct Reach {
 }
 
 impl ObjectHost {
-    /// The groups `start` reaches over live nest edges: `down` follows holder to held (the groups whose people `start` gains), else held to
+    /// The groups `start` reaches over nest edges, trashed groups included: `down` follows holder to held (the groups whose people `start` gains), else held to
     /// holder (the groups that gain the people of `start`).
     pub(crate) async fn nest_reach(&self, start: ObjectId, down: bool) -> Result<Reach, Refusal> {
         let (from, to) = if down {
@@ -43,7 +43,7 @@ impl ObjectHost {
                 let marks = vec!["?"; chunk.len()].join(", ");
                 let sql = format!(
                     "SELECT n.{to} FROM fs_group_nest n JOIN objects o ON o.id = n.{to} \
-                     WHERE o.deleted IS NULL AND n.{from} IN ({marks})"
+                     WHERE n.{from} IN ({marks})"
                 );
                 let rows = c
                     .query(&sql, chunk.iter().map(|i| id_value(*i)).collect())

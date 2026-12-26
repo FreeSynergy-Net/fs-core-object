@@ -78,7 +78,7 @@ impl ObjectHost {
     pub(crate) async fn approval_of(&self, ends: Ends<'_>) -> Result<Option<Approval>, Refusal> {
         let c = self.store.read().await;
         let sql = format!(
-            "SELECT id, mode, approved_by FROM {} WHERE object = ? AND held = ?",
+            "SELECT id, mode, approved_by, made_by FROM {} WHERE object = ? AND held = ?",
             APPROVAL.name
         );
         let rows = c
@@ -90,6 +90,7 @@ impl ObjectHost {
                     id: get_id(r, 0)?,
                     mode: get_text(r, 1)?,
                     approved_by: get_text(r, 2)?,
+                    made_by: get_text(r, 3)?,
                 })
             })
             .transpose()

@@ -57,6 +57,8 @@ extern crate self as fs_core_object_host;
 #[cfg(test)]
 mod feed_tests;
 #[cfg(test)]
+mod group_guard_tests;
+#[cfg(test)]
 mod group_nest_tests;
 #[cfg(test)]
 mod group_race_tests;
