@@ -18,14 +18,22 @@ mod caller;
 mod change_rows;
 mod fields;
 mod host;
+mod kind_checks;
+mod kind_data;
+mod module;
+mod module_plan;
+mod module_types;
 mod parts;
 mod refusal;
 #[cfg(feature = "samples")]
 mod samples;
 mod update;
 
-pub use host::{Created, KindData, ObjectHost, RecordRow, RecordsPage};
-pub use parts::{PartSpec, RefSpec, check_kinds, check_tables};
+pub use host::{Created, ObjectHost, RecordRow, RecordsPage};
+pub use kind_checks::{check_kinds, check_tables};
+pub use kind_data::KindData;
+pub use module_types::{FieldData, FieldType, KindSource, Limits, PartSource};
+pub use parts::{PartSpec, RefSpec};
 pub use refusal::Refusal;
 #[cfg(feature = "samples")]
 pub use samples::{SAMPLE_PERSON, SampleProblem, SampleSet};

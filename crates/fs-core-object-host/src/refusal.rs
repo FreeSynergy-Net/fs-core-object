@@ -20,6 +20,8 @@ pub enum Refusal {
     RecordUnseen,
     /// A column name that has no kebab spelling on the wire (it must be lower-case words of letters and digits joined by `_`).
     ColumnName(String),
+    /// The module is registered already, or the host holds the most modules it may.
+    ModuleExists(String),
     /// Two kinds (or a kind and one of its parts) write the same table: their rows would mix.
     TableShared(String),
     /// A kind of this name is already served: a second description of it is refused.
@@ -50,6 +52,7 @@ impl Refusal {
             Self::Changed => "changed",
             Self::RecordUnseen => "record-unseen",
             Self::ColumnName(_) => "column-name-invalid",
+            Self::ModuleExists(_) => "module-exists",
             Self::TableShared(_) => "table-shared",
             Self::KindExists(_) => "kind-exists",
             Self::ReadOnly(_) => "field-read-only",

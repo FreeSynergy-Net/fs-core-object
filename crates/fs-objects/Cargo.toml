@@ -8,6 +8,10 @@ repository.workspace = true
 rust-version.workspace = true
 publish = ["freesynergy"]
 
+[features]
+# `Store::register_module_domain`: several domains in one store, for the object host only (a module is not a program of its own).
+module-domain = []
+
 [dependencies]
 fs-core-code = { version = "0.1.0", registry = "freesynergy" }
 fs-core-time = { version = "0.1.0", registry = "freesynergy" }

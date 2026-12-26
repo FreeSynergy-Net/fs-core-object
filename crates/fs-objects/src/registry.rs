@@ -114,6 +114,16 @@ pub(super) async fn bootstrap(store: &Store, now: i64) -> Result<()> {
 
 /// Register a program's domain (see [`Store::register_domain`]).
 pub(super) async fn register(store: &Store, d: &Domain, now: i64) -> Result<()> {
+    register_with(store, d, now, false).await
+}
+
+/// The registration; with `several` a store may hold more than one program domain (a module of the object host).
+pub(super) async fn register_with(
+    store: &Store,
+    d: &Domain,
+    now: i64,
+    several: bool,
+) -> Result<()> {
     let shape = !d.prefix.is_empty()
         && d.prefix
             .chars()
@@ -139,7 +149,7 @@ pub(super) async fn register(store: &Store, d: &Domain, now: i64) -> Result<()> 
             vec![text(OWN), text(d.prefix)],
         )
         .await?;
-    if let Some(row) = other.first() {
+    if let Some(row) = other.first().filter(|_| !several) {
         return Err(Error::SecondDomain {
             existing: get_text(row, 0)?,
             new: d.prefix.to_owned(),

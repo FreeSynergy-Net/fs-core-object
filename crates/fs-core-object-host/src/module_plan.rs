@@ -1,0 +1,132 @@
+//! Planning the tables of a sheet: every name, type and count is checked here and nothing is built (nothing leaked).
+
+use crate::Refusal;
+use crate::module_types::{FieldData, FieldType, KindSource, Limits, PartSource};
+
+/// `name` as a column or table word: lower-case letters and digits joined by `_` (a `-` of the wire is turned into `_`), within `max`.
+pub(crate) fn snake(name: &str, max: usize) -> Result<String, Refusal> {
+    let s = name.replace('-', "_");
+    let ok = !s.is_empty()
+        && s.len() <= max
+        && s.split('_').all(|w| {
+            w.starts_with(|c: char| c.is_ascii_lowercase())
+                && w.chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+        });
+    if ok {
+        Ok(s)
+    } else {
+        Err(Refusal::ColumnName(name.to_owned()))
+    }
+}
+
+/// `CamelCase` of a kind key as a snake word (`PersonSettings` is `person_settings`).
+pub(crate) fn snake_of_kind(kind: &str, max: usize) -> Result<String, Refusal> {
+    let mut out = String::new();
+    for (i, c) in kind.chars().enumerate() {
+        if c.is_ascii_uppercase() {
+            if i > 0 {
+                out.push('_');
+            }
+            out.push(c.to_ascii_lowercase());
+        } else {
+            out.push(c);
+        }
+    }
+    snake(&out, max).map_err(|_| Refusal::ColumnName(kind.to_owned()))
+}
+
+/// A field type is allowed: the closed set, an enum with words that are safe inside a `CHECK`. Builds nothing.
+pub(crate) fn check_type(t: &FieldType, max: usize) -> Result<(), Refusal> {
+    if let FieldType::Enum(words) = t {
+        if words.is_empty() {
+            return Err(Refusal::ColumnName("enum without words".to_owned()));
+        }
+        for w in words {
+            // The words go into a CHECK: letters, digits, `-` and `_` only (no quote, no space).
+            let ok = !w.is_empty()
+                && w.len() <= max
+                && w.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+            if !ok {
+                return Err(Refusal::ColumnName(w.clone()));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The checked plan of one table, before anything is leaked.
+pub(crate) struct Plan {
+    pub(crate) name: String,
+    pub(crate) own: &'static [&'static str],
+    pub(crate) fields: Vec<(String, FieldType, bool)>,
+}
+
+pub(crate) fn plan_table(
+    name: String,
+    part: bool,
+    fields: &[FieldData],
+    limits: &Limits,
+) -> Result<Plan, Refusal> {
+    if name.len() > limits.max_name * 3 || fields.len() > limits.max_fields {
+        return Err(Refusal::ColumnName(name));
+    }
+    let mut out = Vec::new();
+    for f in fields {
+        let col = snake(&f.name, limits.max_name)?;
+        let reserved = ["id", "object", "position", "expect"];
+        if reserved.contains(&col.as_str())
+            || out.iter().any(|(c, _, _): &(String, _, _)| *c == col)
+        {
+            return Err(Refusal::ColumnName(f.name.clone()));
+        }
+        check_type(&f.field_type, limits.max_name)?; // checked now, built after every check passed
+        out.push((col, f.field_type.clone(), f.required));
+    }
+    let own: &'static [&'static str] = if part {
+        &["id", "object", "position"]
+    } else {
+        &["id", "object"]
+    };
+    Ok(Plan {
+        name,
+        own,
+        fields: out,
+    })
+}
+
+/// One kind of a sheet, checked: its table and the tables of its parts.
+pub(crate) type Planned<'a> = (&'a KindSource, Plan, Vec<(&'a PartSource, Plan)>);
+
+/// Checks every name, type and count of the sheet and plans the tables; builds nothing.
+pub(crate) fn plan_module<'a>(
+    prefix: &str,
+    module: &str,
+    kinds: &'a [KindSource],
+    limits: &Limits,
+) -> Result<Vec<Planned<'a>>, Refusal> {
+    let mut plans: Vec<Planned<'a>> = Vec::new();
+    let mut count = 0_usize;
+    for kind in kinds {
+        let k = snake_of_kind(&kind.kind, limits.max_name)?;
+        let top = plan_table(format!("{prefix}_{k}"), false, &kind.fields, limits)?;
+        let mut part_plans = Vec::new();
+        for part in &kind.parts {
+            let p = snake(&part.name, limits.max_name)?;
+            if part.max == 0 {
+                return Err(Refusal::ColumnName(part.name.clone()));
+            }
+            part_plans.push((
+                part,
+                plan_table(format!("{prefix}_{k}_{p}"), true, &part.fields, limits)?,
+            ));
+        }
+        count += 1 + part_plans.len();
+        plans.push((kind, top, part_plans));
+    }
+    if count == 0 || count > limits.max_tables {
+        return Err(Refusal::ColumnName(module.to_owned()));
+    }
+    Ok(plans)
+}

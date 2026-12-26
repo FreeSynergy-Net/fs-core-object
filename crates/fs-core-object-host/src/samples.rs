@@ -18,7 +18,7 @@ use toml::{Table, Value};
 
 use fs_core_value::{PartyKind, Reference};
 
-use crate::host::KindData;
+use crate::kind_data::KindData;
 use crate::{ObjectHost, Refusal};
 
 /// The sample person: the owner of every sample record, a reference the door never issues. Nobody can pick another owner for a sample, and a

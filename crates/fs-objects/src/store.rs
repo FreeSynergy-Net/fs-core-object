@@ -123,4 +123,16 @@ impl Store {
     pub async fn register_domain(&self, domain: &Domain, now: i64) -> Result<()> {
         registry::register(self, domain, now).await
     }
+
+    /// The object host registers the domain of a MODULE: like [`Store::register_domain`], but the store may hold other domains too (the
+    /// one-program rule is for a program that owns a store alone). The prefix rules stay: reserved and malformed prefixes are refused.
+    ///
+    /// Only with the feature `module-domain`, which only the object host enables; never a word on the wire.
+    ///
+    /// # Errors
+    /// As [`Store::register_domain`], except `SecondDomain`.
+    #[cfg(feature = "module-domain")]
+    pub async fn register_module_domain(&self, domain: &Domain, now: i64) -> Result<()> {
+        registry::register_with(self, domain, now, true).await
+    }
 }

@@ -8,7 +8,8 @@ use fs_objects::log_codec::LogValue;
 use fs_objects::{Need, Put, Require, RowWrite, Stamp, Table, Unit, new_id};
 use turso::Value;
 
-use crate::host::{KindData, kebab};
+use crate::host::kebab;
+use crate::kind_data::KindData;
 use crate::parts::{self, Group, PartSpec};
 use crate::{Refusal, fields};
 
