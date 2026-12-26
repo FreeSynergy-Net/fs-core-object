@@ -7,7 +7,7 @@ use fs_core_value::PersonRef;
 use fs_objects::codec::{id_value, text};
 use fs_objects::log::Kind;
 use fs_objects::read::Cursor;
-use fs_objects::{Put, RowWrite, Stamp, Store, Unit, new_id, put_and_log};
+use fs_objects::{Put, RowWrite, Store, Unit, new_id, put_and_log};
 use std::sync::{Arc, PoisonError, RwLock};
 
 use turso::Value;
@@ -149,7 +149,8 @@ impl ObjectHost {
         now: i64,
     ) -> Result<Created, Refusal> {
         let actor = &caller::person_or_run(grant.call())?;
-        self.create_for(kind, given, actor, now).await
+        self.create_for(kind, given, actor, now, caller::stamp_of(grant.call()))
+            .await
     }
 
     /// The create behind `create` and the sample start: the actor is already decided by the caller of this function.
@@ -159,12 +160,17 @@ impl ObjectHost {
         given: &[(String, String)],
         actor: &PersonRef,
         now: i64,
+        stamp: fs_objects::Stamp,
     ) -> Result<Created, Refusal> {
         let spec = self.kind(kind)?;
         if spec.layered.is_some() {
             return self.create_layered(&spec, given, actor, now).await;
         }
-        self.create_trusted(kind, given, actor, now, &[], crate::extra::Extra::default())
+        let extra = crate::extra::Extra {
+            stamp,
+            ..crate::extra::Extra::default()
+        };
+        self.create_trusted(kind, given, actor, now, &[], extra)
             .await
     }
 
@@ -234,7 +240,7 @@ impl ObjectHost {
             now,
             rows,
             changes,
-            stamp: Stamp::default(),
+            stamp: extra.stamp,
             requires,
             readings: extra.readings,
             removes: Vec::new(),

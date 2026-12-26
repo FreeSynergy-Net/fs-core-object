@@ -10,7 +10,7 @@ use fs_core_door_client::WriteGrant;
 use fs_core_value::{ObjectId, PersonRef};
 use fs_object::{OrderKey, Place};
 use fs_objects::log::Kind;
-use fs_objects::{Need, Put, Stamp, Unit, put_and_log};
+use fs_objects::{Need, Put, Unit, put_and_log};
 
 use crate::change_rows::{RECORD, record};
 use crate::host::kebab;
@@ -149,6 +149,7 @@ impl ObjectHost {
             return Err(Refusal::PartNativeOnly(part.name));
         }
         let given = checked_fields(&spec, &part, given, &[])?;
+        let stamp = caller::stamp_of(grant.call());
         let mut tries = 0;
         loop {
             let loaded = self.load(&spec, &part, container, &actor, false).await?;
@@ -160,7 +161,7 @@ impl ObjectHost {
                 now,
                 max_key_len: self.limits.max_key_len,
             };
-            match self.item_attempt(&spec, &ctx, act, &actor).await {
+            match self.item_attempt(&spec, &ctx, act, &actor, &stamp).await {
                 Err(Refusal::Changed | Refusal::OrderRaced)
                     if tries < self.limits.max_retries
                         && only_the_container_moved(act, &loaded, &part) =>
@@ -178,6 +179,7 @@ impl ObjectHost {
         ctx: &Ctx<'_>,
         act: &Act,
         actor: &PersonRef,
+        stamp: &fs_objects::Stamp,
     ) -> Result<Item, Refusal> {
         let plan = match act {
             Act::Put(None, place) => ctx.create(*place)?,
@@ -206,7 +208,7 @@ impl ObjectHost {
             now: ctx.now,
             rows: plan.rows,
             changes: plan.changes,
-            stamp: Stamp::default(),
+            stamp: stamp.clone(),
             requires,
             readings: Vec::new(),
             removes: plan.gone,

@@ -94,6 +94,8 @@ mod sight;
 mod sight_tests;
 mod sql_words;
 #[cfg(test)]
+mod stamp_tests;
+#[cfg(test)]
 #[path = "../tests/support/mod.rs"]
 mod support;
 mod update;
