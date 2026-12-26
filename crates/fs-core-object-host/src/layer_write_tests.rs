@@ -159,3 +159,43 @@ async fn a_kind_is_a_shelf_or_a_tree_never_both() {
         "layered-not-member"
     );
 }
+
+#[tokio::test]
+async fn a_kind_is_a_shelf_or_a_group_never_both() {
+    use fs_objects::spec::Logical::{Enum, Int, Iri, Ref, Text};
+    use fs_objects::{Col, Table};
+    const BOTH: Table = Table {
+        name: "lay_both",
+        cols: &[
+            Col::req("id", Ref),
+            Col::req("object", Ref),
+            Col::req("title", Text),
+            Col::req("layer", Enum(&["shipped", "installation", "own"])),
+            Col::req("holder", Iri),
+            Col::opt("base", Ref),
+            Col::opt("base_revision", Int),
+            Col::opt("origin", Text),
+            Col::opt("origin_version", Text),
+            Col::req("group_origin", Enum(&["own", "mirrored"])),
+            Col::opt("group_external", Text),
+        ],
+        constraints: &["PRIMARY KEY (id)"],
+        indexes: &["CREATE UNIQUE INDEX lay_both_unique ON lay_both (title, layer, holder)"],
+    };
+    let mut k = crate::KindData::new("Slot", &BOTH, "title")
+        .layered(crate::LayerSpec::new([
+            "layer",
+            "holder",
+            "base",
+            "base_revision",
+            "origin",
+            "origin_version",
+        ]))
+        .group(crate::GroupSpec::new("group_origin", "group_external"))
+        .secure();
+    k.name_columns = vec!["title".to_owned()];
+    assert_eq!(
+        crate::check_kinds(&[k]).unwrap_err().code(),
+        "layered-not-member"
+    );
+}
