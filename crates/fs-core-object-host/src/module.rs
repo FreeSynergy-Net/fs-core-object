@@ -187,6 +187,9 @@ impl ObjectHost {
             max_fields: limits.max_fields.min(top.max_fields),
             max_name: limits.max_name.min(top.max_name),
             max_retries: limits.max_retries.min(top.max_retries),
+            max_module_creates_per_hour: limits
+                .max_module_creates_per_hour
+                .min(top.max_module_creates_per_hour),
             max_key_len: limits.max_key_len.min(top.max_key_len),
             max_page: limits.max_page.min(top.max_page),
             max_part_rows: limits.max_part_rows.min(top.max_part_rows),

@@ -54,6 +54,8 @@ pub enum Refusal {
     ModuleKeyWrong,
     /// A name of `word_written` is not read-only or is no field of the kind.
     WordWrittenInvalid(String),
+    /// A machine seat made too many records of this kind for one person in this hour.
+    ModuleCreateCeiling,
     /// Writers kept taking the same place in one container, more often than the retry bound allows.
     OrderRaced,
     /// Two kinds (or a kind and one of its parts) write the same table: their rows would mix.
@@ -190,6 +192,7 @@ impl Refusal {
             Self::Container(e) => e.code(),
             Self::OrderRaced => "order-raced",
             Self::ModuleKeyWrong => "module-key-wrong",
+            Self::ModuleCreateCeiling => "module-create-ceiling",
             Self::WordWrittenInvalid(_) => "word-written-invalid",
             Self::TableShared(_) => "table-shared",
             Self::KindExists(_) => "kind-exists",
