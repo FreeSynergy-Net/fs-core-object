@@ -243,7 +243,9 @@ impl ObjectHost {
             items.push(item_of(&part, row)?);
         }
         let next = if more {
-            items.last().map(|i| PageCursor::after(container, i.key.clone(), i.id))
+            items
+                .last()
+                .map(|i| PageCursor::after(container, i.key.clone(), i.id))
         } else {
             None
         };
