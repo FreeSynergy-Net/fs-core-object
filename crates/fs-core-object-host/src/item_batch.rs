@@ -169,6 +169,9 @@ impl ObjectHost {
                 }
             };
             let part = part_of(spec, name)?;
+            if part.native_only {
+                return Err(Refusal::PartNativeOnly(part.name).into());
+            }
             let fields = checked_fields(spec, &part, given)?;
             if !work.iter().any(|(n, _)| n == name) {
                 let loaded = self.load(spec, &part, container, actor, false).await?;

@@ -30,6 +30,8 @@ pub struct PartSpec {
     pub max: u32,
     /// The rules the sheet declares on this part (unique, names, one-of); checked on the end state of every unit.
     pub rules: crate::part_rules::PartRules,
+    /// Only the module's own words write this part (`native_only` in the sheet): every generic word that would write it is refused.
+    pub native_only: bool,
 }
 
 impl PartSpec {
@@ -41,7 +43,15 @@ impl PartSpec {
             table,
             max,
             rules: crate::part_rules::PartRules::default(),
+            native_only: false,
         }
+    }
+
+    /// This part written by the module's own words only.
+    #[must_use]
+    pub fn native_only(mut self, native_only: bool) -> Self {
+        self.native_only = native_only;
+        self
     }
 
     /// This part with the rules of its sheet.
@@ -100,6 +110,9 @@ pub(crate) fn sort_trusted(
             continue;
         }
         let (part, number, col) = part_field(spec, name).ok_or_else(unknown)?;
+        if part.native_only {
+            return Err(Refusal::PartNativeOnly(part.name.clone()));
+        }
         spec.check_name(&format!("{}-*-{}", part.name, kebab(col.name)), name, typed)?;
         if is_read_only(spec, name) {
             return Err(read_only());

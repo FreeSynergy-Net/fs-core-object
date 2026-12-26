@@ -1,5 +1,5 @@
 //! The steps of a kind that has a history: the first version's tables as one `Create`, then, for every later version, the `ALTER TABLE`
-//! statements its columns ask for (add, rename, drop; in this order inside a version). A kind with no history has one `Create` of the
+//! statements its columns ask for (rename, drop, add; in this order inside a version, so a column renamed away and a new column with its old name can share a version). A kind with no history has one `Create` of the
 //! tables as they are now, so the steps (and their fingerprints) of every existing module stay as they are.
 //!
 //! The history is read from the sheet, never guessed from a diff: a rename and a drop plus an add look the same in a diff. The statements are
@@ -50,9 +50,6 @@ pub(crate) fn kind_steps(plans: &[&Plan], version: u32, now: &[Table]) -> Vec<St
     for v in 2..=version {
         for plan in plans {
             let mut sql: Vec<String> = Vec::new();
-            for h in plan.hist.iter().filter(|h| h.since == v) {
-                sql.push(add_column(plan, h, v));
-            }
             for h in &plan.hist {
                 if let Some((old, _)) = h.was.as_ref().filter(|(_, in_version)| *in_version == v) {
                     sql.push(format!(
@@ -67,6 +64,9 @@ pub(crate) fn kind_steps(plans: &[&Plan], version: u32, now: &[Table]) -> Vec<St
                     plan.name,
                     name_at(h, v)
                 ));
+            }
+            for h in plan.hist.iter().filter(|h| h.since == v) {
+                sql.push(add_column(plan, h, v));
             }
             steps.extend(sql.into_iter().map(|s| Step::Sql(leak(s.into_boxed_str()))));
         }

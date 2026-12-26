@@ -126,7 +126,11 @@ pub(crate) fn build_module(
         for (part, plan) in part_plans {
             let t = leak(Box::new(build_table(plan)));
             group.push(*t);
-            d = d.part(PartSpec::new(&part.name, t, part.max).with_rules(rules_of(part)));
+            d = d.part(
+                PartSpec::new(&part.name, t, part.max)
+                    .with_rules(rules_of(part))
+                    .native_only(part.native_only),
+            );
             for (name, field_type, _) in &plan.fields {
                 if matches!(field_type, FieldType::Name) {
                     d.name_columns

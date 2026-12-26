@@ -142,6 +142,9 @@ impl ObjectHost {
         spec.offers("update")?;
         let actor = caller::person(grant.call())?;
         let part = part_of(&spec, part)?;
+        if part.native_only {
+            return Err(Refusal::PartNativeOnly(part.name));
+        }
         let given = checked_fields(&spec, &part, given)?;
         let mut tries = 0;
         loop {
