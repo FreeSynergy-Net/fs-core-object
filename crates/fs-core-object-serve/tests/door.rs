@@ -58,7 +58,8 @@ fn serving(rt: &Runtime) -> Serving {
             refs: &[],
             shared: false,
         }],
-    );
+    )
+    .unwrap();
     Serving::new(
         host,
         rt.handle().clone(),

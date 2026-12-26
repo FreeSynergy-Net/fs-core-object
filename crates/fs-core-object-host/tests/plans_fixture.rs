@@ -94,5 +94,5 @@ pub async fn plans() -> ObjectHost {
         &[Step::Create(&[PLAN, STEP, TAG])],
     );
     store.register_domain(&domain, 0).await.unwrap();
-    ObjectHost::new(store, vec![PLAN_SPEC, TAG_SPEC])
+    ObjectHost::new(store, vec![PLAN_SPEC, TAG_SPEC]).unwrap()
 }

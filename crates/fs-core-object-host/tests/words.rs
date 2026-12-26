@@ -42,7 +42,7 @@ const SPEC: KindSpec = KindSpec {
 async fn host() -> ObjectHost {
     let store = Store::open(":memory:", 0).await.unwrap();
     store.register_domain(&DOMAIN, 0).await.unwrap();
-    ObjectHost::new(store, vec![SPEC])
+    ObjectHost::new(store, vec![SPEC]).unwrap()
 }
 
 fn fields(list: &[(&str, &str)]) -> Vec<(String, String)> {
@@ -209,7 +209,8 @@ async fn a_derived_column_given_by_the_caller_is_refused_and_nothing_is_stored()
             refs: &[],
             shared: false,
         }],
-    );
+    )
+    .unwrap();
     let refused = h
         .create_as("Item", &fields(&[("title", "x"), ("score", "99")]), 1, T0)
         .await

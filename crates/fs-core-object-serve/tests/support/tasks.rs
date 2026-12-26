@@ -50,7 +50,8 @@ pub fn serving_with(rt: &Runtime, decide: Box<dyn Decide>) -> Serving {
             refs: &[],
             shared: false,
         }],
-    );
+    )
+    .unwrap();
     Serving::new(
         host,
         rt.handle().clone(),

@@ -89,7 +89,7 @@ async fn host() -> ObjectHost {
         &[Step::Create(&[SETTINGS, NAMED])],
     );
     store.register_domain(&domain, 0).await.unwrap();
-    ObjectHost::new(store, SPECS.to_vec())
+    ObjectHost::new(store, SPECS.to_vec()).unwrap()
 }
 
 #[tokio::test]

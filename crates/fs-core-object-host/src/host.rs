@@ -71,9 +71,12 @@ pub struct ObjectHost {
 
 impl ObjectHost {
     /// A host over `store` serving `kinds`. The tables of the kinds are registered with the store by their programs.
-    #[must_use]
-    pub fn new(store: Store, kinds: Vec<KindSpec>) -> Self {
-        Self { store, kinds }
+    ///
+    /// # Errors
+    /// [`Refusal::ColumnName`] when a column has no wire spelling (`check_kinds`): no host starts with a bad kind.
+    pub fn new(store: Store, kinds: Vec<KindSpec>) -> Result<Self, Refusal> {
+        parts::check_kinds(&kinds)?;
+        Ok(Self { store, kinds })
     }
 
     pub(crate) fn kind(&self, name: &str) -> Result<&KindSpec, Refusal> {
