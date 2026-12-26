@@ -60,6 +60,8 @@ pub struct ObjectHost {
     pub(crate) builds: tokio::sync::Mutex<usize>,
     /// The names and the tree sequences of the member words, registered when the first member word writes.
     pub(crate) member_tables: tokio::sync::OnceCell<()>,
+    /// Set when the stored member keys were made by another release of the Unicode data than this host runs.
+    pub(crate) keys_stale: std::sync::atomic::AtomicBool,
 }
 
 impl ObjectHost {
@@ -85,6 +87,7 @@ impl ObjectHost {
             limits: crate::Limits::default(),
             builds: tokio::sync::Mutex::new(0),
             member_tables: tokio::sync::OnceCell::new(),
+            keys_stale: std::sync::atomic::AtomicBool::new(false),
         })
     }
 

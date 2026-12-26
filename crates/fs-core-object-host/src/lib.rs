@@ -25,6 +25,8 @@ mod item_words;
 mod items;
 mod kind_checks;
 mod kind_data;
+mod member_format;
+mod member_keys;
 mod member_list;
 mod member_move;
 mod member_tables;
@@ -40,6 +42,8 @@ mod parts;
 #[cfg(test)]
 extern crate self as fs_core_object_host;
 #[cfg(test)]
+mod key_tests;
+#[cfg(test)]
 mod race_tests;
 mod ref_spec;
 mod refusal;
@@ -47,6 +51,9 @@ mod requirements;
 #[cfg(feature = "samples")]
 mod samples;
 mod sql_words;
+#[cfg(test)]
+#[path = "../tests/support/mod.rs"]
+mod support;
 mod update;
 
 pub use host::{Created, ObjectHost, RecordRow, RecordsPage};

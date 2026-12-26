@@ -6,8 +6,8 @@
 //!
 //! Pattern: Iterator over a chain with a visited set and a depth bound.
 
+use fs_core_format_path::PathFormat;
 use fs_core_value::{ObjectId, PersonRef};
-use fs_object::NameFormat;
 use fs_objects::codec::{get_text, id_value, parse_id, text};
 use turso::Value;
 
@@ -24,7 +24,7 @@ pub(crate) struct Walk {
     /// The ids from the start node up to the root.
     pub(crate) ids: Vec<ObjectId>,
     /// The format of the root.
-    pub(crate) format: NameFormat,
+    pub(crate) format: PathFormat,
 }
 
 impl Walk {
@@ -84,7 +84,8 @@ impl ObjectHost {
             match row.first() {
                 Some(Value::Null) | None => {
                     let word = get_text(row, 1).map_err(|_| Refusal::Unavailable)?;
-                    let format = NameFormat::from_word(&word).ok_or(Refusal::Unavailable)?;
+                    let format =
+                        crate::member_format::from_word(&word).ok_or(Refusal::Unavailable)?;
                     return Ok(Walk { ids, format });
                 }
                 Some(Value::Text(t)) => {

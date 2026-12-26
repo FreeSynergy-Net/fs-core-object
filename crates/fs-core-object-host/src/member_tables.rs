@@ -45,11 +45,19 @@ pub(crate) const ROOT: Table = Table {
     indexes: &[],
 };
 
+/// What the host knows about its member keys, by name: `icu4x` is the release of the Unicode data the stored compare keys were made with.
+pub(crate) const META: Table = Table {
+    name: "fs_member_meta",
+    cols: &[Col::req("name", Text), Col::req("value", Text)],
+    constraints: &["PRIMARY KEY (name)"],
+    indexes: &[],
+};
+
 static DOMAIN: Domain = Domain::new(
     "fs_member",
-    "the names and the sequences of the trees of members",
-    &[NAME, ROOT],
-    &[Step::Create(&[NAME, ROOT])],
+    "the names, the sequences and the key release of the trees of members",
+    &[NAME, ROOT, META],
+    &[Step::Create(&[NAME, ROOT, META])],
 );
 
 /// The row of a member's name in its folder.
@@ -96,7 +104,8 @@ impl ObjectHost {
                 self.store
                     .register_module_domain(&DOMAIN, now)
                     .await
-                    .map_err(|_| Refusal::Unavailable)
+                    .map_err(|_| Refusal::Unavailable)?;
+                self.check_key_release().await
             })
             .await?;
         Ok(())

@@ -79,6 +79,13 @@ pub enum Refusal {
     TreeTooDeep,
     /// A move that would put a folder below itself.
     MoveCycle,
+    /// The compare keys were made by another release of the Unicode data than the one this host runs: the member words that write refuse
+    /// until `member_rekey` has made every key again.
+    KeysStale,
+    /// The re-key would give two members of one folder the same key; nothing was changed. The text names how many.
+    KeyCollision(usize),
+    /// A root stores a format word this host does not know.
+    FormatUnknown,
     /// A root has no folder to leave: it cannot be moved.
     RootCannotMove,
     /// The name is held by a member in the trash: restore or purge that one first.
@@ -132,6 +139,9 @@ impl Refusal {
             Self::TreeTooDeep => "tree-too-deep",
             Self::TreeMoved => "tree-moved",
             Self::RootCannotMove => "root-cannot-move",
+            Self::KeysStale => "member-keys-stale",
+            Self::KeyCollision(_) => "key-collision",
+            Self::FormatUnknown => "format-unknown",
             Self::NameInTrash => "name-in-trash",
             Self::MoveCycle => "move-cycle",
             Self::FormatDiffers => "format-differs",

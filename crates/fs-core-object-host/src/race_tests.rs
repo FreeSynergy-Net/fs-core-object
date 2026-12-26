@@ -5,14 +5,11 @@
 
 #![allow(clippy::many_single_char_names)]
 
-#[path = "../tests/support/mod.rs"]
-mod support;
-
+use crate::support::me;
+use fs_core_format_path::PathFormat::Portable;
 use fs_core_value::ObjectId;
-use fs_object::NameFormat::Portable;
 use fs_objects::spec::Logical::{Ref, Text};
 use fs_objects::{Col, Domain, Step, Store, Table};
-use support::me;
 
 use crate::{KindData, MemberSpec, ObjectHost};
 
