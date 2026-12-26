@@ -7,7 +7,9 @@
 //! Pattern: Specification - one rule over (kind, asker), used by every reader.
 
 use fs_core_value::PersonRef;
+use fs_objects::codec::text;
 use fs_objects::read::Sight;
+use turso::Value;
 
 use crate::kind_data::KindData;
 
@@ -22,5 +24,55 @@ pub(crate) fn sight_for(spec: &KindData, person: &PersonRef) -> Sight {
         Sight::All
     } else {
         Sight::Owners(vec![person.clone()])
+    }
+}
+
+/// What an asker sees over the envelopes of one or several kinds: their own records, and every record of a kind that `sees_all`. The
+/// ONE rendering of that rule as the `AND ...` part of a query on the envelope aliased `o`: `items`, the feed and the shape of the
+/// asker's own `list` all take their condition from here, so one change of the rule shows in all of them together.
+pub(crate) struct Seen {
+    asker: String,
+    shared: Vec<String>,
+}
+
+impl Seen {
+    /// What `person` sees of the records of `spec` alone.
+    pub(crate) fn of_kind(spec: &KindData, person: &PersonRef) -> Self {
+        Self::of_kinds(std::slice::from_ref(spec), person)
+    }
+
+    /// What `person` sees over the records of all of `specs` (a feed over several kinds).
+    pub(crate) fn of_kinds(specs: &[KindData], person: &PersonRef) -> Self {
+        Self {
+            asker: person.id.canonical(),
+            shared: specs
+                .iter()
+                .filter(|k| sees_all(k))
+                .map(|k| k.kind.clone())
+                .collect(),
+        }
+    }
+
+    /// What `person` sees of their OWN records only (a write needs the owner, whatever the kind shares).
+    pub(crate) fn own(person: &PersonRef) -> Self {
+        Self {
+            asker: person.id.canonical(),
+            shared: Vec::new(),
+        }
+    }
+
+    /// The `AND ...` part and its values, the asker's text first.
+    pub(crate) fn clause(&self) -> (String, Vec<Value>) {
+        let owner = text(&self.asker);
+        if self.shared.is_empty() {
+            return (" AND o.attributed_to_id = ?".to_owned(), vec![owner]);
+        }
+        let marks = vec!["?"; self.shared.len()].join(",");
+        let mut values = vec![owner];
+        values.extend(self.shared.iter().map(|k| text(k)));
+        (
+            format!(" AND (o.attributed_to_id = ? OR o.type IN ({marks}))"),
+            values,
+        )
     }
 }
