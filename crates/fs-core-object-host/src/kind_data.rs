@@ -41,6 +41,10 @@ pub struct KindData {
     pub members: Option<crate::members::MemberSpec>,
     /// Set when the records are GROUPS: people kept in host-owned tables, two host-written columns (a kind is members or a group, never both).
     pub group: Option<crate::group_spec::GroupSpec>,
+    /// Set when the kind keeps LAYERS of entries per slot (a shelf): six host-written columns. A layered kind is `secure`.
+    pub layered: Option<crate::layer::LayerSpec>,
+    /// The kind is `secure`: its delete is the trash and the purge path is the one way to destroy a record.
+    pub secure: bool,
 }
 
 impl KindData {
@@ -66,6 +70,8 @@ impl KindData {
             ai_access: AiAccess::No,
             members: None,
             group: None,
+            layered: None,
+            secure: false,
         }
     }
 
@@ -82,6 +88,21 @@ impl KindData {
     pub fn group(mut self, spec: crate::group_spec::GroupSpec) -> Self {
         self.read_only.extend(spec.columns().map(kebab));
         self.group = Some(spec);
+        self
+    }
+
+    /// The records of this kind are layered entries of a shelf; the six columns of `spec` are written only by the layer words.
+    #[must_use]
+    pub fn layered(mut self, spec: crate::layer::LayerSpec) -> Self {
+        self.read_only.extend(spec.columns().map(kebab));
+        self.layered = Some(spec);
+        self
+    }
+
+    /// The kind is `secure`.
+    #[must_use]
+    pub fn secure(mut self) -> Self {
+        self.secure = true;
         self
     }
 
