@@ -11,7 +11,7 @@
 //!
 //! Trash: a live object's entries are shown to whoever sees it; the entries of a TRASHED object are shown to its owner only (the owner sees
 //! what was trashed, a stranger's trashed record is hidden as `list` hides it). The walk below the container descends through live
-//! containers only, so everything below a trashed container is hidden with it. Members with their own parent column are not in the scope yet.
+//! containers only, so everything below a trashed container is hidden with it.
 //!
 //! Pattern: Keyset paging over the activity id; sight as a condition of the query (never a filter after it).
 
@@ -95,6 +95,17 @@ impl ObjectHost {
             .filter(|k| k.is_shared())
             .map(|k| k.kind.clone())
             .collect();
+        // The kinds whose records are members of a tree: their rows below a container are part of its scope.
+        let under: Vec<(String, String)> = self
+            .kinds
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+            .filter_map(|k| {
+                let m = k.members.as_ref()?;
+                Some((k.table.name.to_owned(), m.parent.clone()))
+            })
+            .collect();
         let c = self.store.read().await;
         let (clause, extra) = seen_clause(&shared);
         // The container itself: seen, live and present, or the one answer.
@@ -104,7 +115,7 @@ impl ObjectHost {
         if c.query(&sql, head).await?.is_empty() {
             return Err(Refusal::RecordUnseen);
         }
-        let scope = scope_of(&c, container, &owner).await?;
+        let scope = scope_of(&c, container, &owner, &under).await?;
         let n = limit.clamp(1, PAGE_MAX);
         let from = after.map_or(String::new(), |k| k.0.clone());
         let mut found: Vec<(String, ObjectId, String, String, i64, bool)> = Vec::new();
@@ -177,6 +188,7 @@ async fn scope_of(
     c: &fs_objects::Conn<'_>,
     container: ObjectId,
     owner: &Value,
+    under: &[(String, String)],
 ) -> Result<Vec<ObjectId>, Refusal> {
     let mut all = vec![container];
     // One container row per child makes the walk a tree; a second parent row (a damaged store) must not repeat an entry.
@@ -198,14 +210,34 @@ async fn scope_of(
                     params,
                 )
                 .await?;
-            for r in &rows {
-                let child = get_id(r, 0)?;
+            let mut found = rows
+                .iter()
+                .map(|r| Ok((get_id(r, 0)?, get_opt_int(r, 1)?.is_none())))
+                .collect::<Result<Vec<_>, Refusal>>()?;
+            // The members of a tree (a row whose parent column names the container) are below it as well.
+            for (table, parent) in under {
+                let mut params: Vec<Value> = ids.iter().map(|i| id_value(*i)).collect();
+                params.push(owner.clone());
+                let rows = c
+                    .query(
+                        &format!(
+                            "SELECT t.object, o.deleted FROM {table} t JOIN objects o ON o.id = t.object \
+                             WHERE t.{parent} IN ({marks}) AND (o.deleted IS NULL OR o.attributed_to_id = ?)"
+                        ),
+                        params,
+                    )
+                    .await?;
+                for r in &rows {
+                    found.push((get_id(r, 0)?, get_opt_int(r, 1)?.is_none()));
+                }
+            }
+            for (child, live) in found {
                 if !seen.insert(child) {
                     continue;
                 }
                 all.push(child);
                 // A trashed child (the asker's own) is shown, but the walk goes no deeper through it.
-                if get_opt_int(r, 1)?.is_none() {
+                if live {
                     next.push(child);
                 }
             }
