@@ -50,6 +50,10 @@ pub enum Refusal {
     NameUnknown(String),
     /// A refusal of the container values: a cursor, an order key or a page limit.
     Container(fs_object::ContainerError),
+    /// The module key is not the key of the module that owns this kind.
+    ModuleKeyWrong,
+    /// A name of `word_written` is not read-only or is no field of the kind.
+    WordWrittenInvalid(String),
     /// Writers kept taking the same place in one container, more often than the retry bound allows.
     OrderRaced,
     /// Two kinds (or a kind and one of its parts) write the same table: their rows would mix.
@@ -185,6 +189,8 @@ impl Refusal {
             Self::NameUnknown(_) => "name-unknown",
             Self::Container(e) => e.code(),
             Self::OrderRaced => "order-raced",
+            Self::ModuleKeyWrong => "module-key-wrong",
+            Self::WordWrittenInvalid(_) => "word-written-invalid",
             Self::TableShared(_) => "table-shared",
             Self::KindExists(_) => "kind-exists",
             Self::ReadOnly(_) => "field-read-only",
