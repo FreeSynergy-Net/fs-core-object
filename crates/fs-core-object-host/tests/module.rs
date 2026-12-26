@@ -33,6 +33,7 @@ fn base() -> KindSource {
         forms: vec![],
         member: None,
         ordered_in: None,
+        word_written: vec![],
     }
 }
 
@@ -222,7 +223,7 @@ async fn a_host_registers_only_so_many_modules_and_a_refused_try_leaves_no_trace
     assert_eq!(h.kind_version(&format!("Kind{max}")), None);
 }
 
-fn code(r: Result<(), fs_core_object_host::Refusal>) -> &'static str {
+fn code<T: std::fmt::Debug>(r: Result<T, fs_core_object_host::Refusal>) -> &'static str {
     r.unwrap_err().code()
 }
 
@@ -250,7 +251,7 @@ async fn a_read_only_or_refs_entry_that_names_no_field_is_refused_and_nothing_is
     // a row of a part may be named by number or for every row
     let mut ok = notes();
     ok.read_only = vec!["step-*-label".into(), "step-2-label".into()];
-    assert_eq!(h.register_module("notes", &[ok], 0).await, Ok(()));
+    assert!(h.register_module("notes", &[ok], 0).await.is_ok());
 }
 
 #[tokio::test]
@@ -266,7 +267,7 @@ async fn a_flag_that_is_no_bool_field_of_the_kind_is_refused() {
     kind.fields
         .push(FieldData::optional("published", FieldType::Bool));
     kind.sees = Sees::Flag("published".into());
-    assert_eq!(h.register_module("notes", &[kind], 0).await, Ok(()));
+    assert!(h.register_module("notes", &[kind], 0).await.is_ok());
 }
 
 #[tokio::test]
@@ -279,13 +280,13 @@ async fn a_reference_to_a_kind_that_is_neither_in_the_sheet_nor_registered_is_re
     );
     assert_eq!(h.kind_version("Task"), None);
     h.register_module("notes", &[notes()], 0).await.unwrap();
-    assert_eq!(h.register_module("tasks", &[tasks()], 0).await, Ok(()));
+    assert!(h.register_module("tasks", &[tasks()], 0).await.is_ok());
 }
 
 #[tokio::test]
 async fn the_person_module_registers_under_its_own_name() {
     let h = empty_host().await;
-    assert_eq!(h.register_module("person", &[notes()], 0).await, Ok(()));
+    assert!(h.register_module("person", &[notes()], 0).await.is_ok());
     // the core domains stay reserved
     for core in ["object", "activity", "setting", "fs"] {
         let r = h.register_module(core, &[tasks()], 0).await;
