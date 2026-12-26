@@ -54,3 +54,32 @@ pub(crate) fn stamp_of(call: &Verified) -> fs_objects::Stamp {
     }
     out
 }
+
+/// The principal person a module's create writes for, and the way it came: only a machine seat whose chain started with a machine or a
+/// person, or a run that a person started; an AI (as the seat or as the origin) and a delegated stamp are refused. The owner is the
+/// stamp's principal (the door never mints a stamp whose principal is not a person); the seat and the origin go to the log.
+pub(crate) fn module_seat(call: &Verified) -> Result<(PersonRef, String), Refusal> {
+    let stamp = call.stamp();
+    if stamp.delegated().is_some() {
+        return Err(Refusal::DelegatedNotServed);
+    }
+    let (acting, origin) = (stamp.acting(), stamp.origin_acting());
+    let fits = match acting {
+        Acting::Machine => matches!(origin, Acting::Machine | Acting::Person),
+        Acting::Run => origin == Acting::Person,
+        _ => false,
+    };
+    if !fits {
+        return Err(Refusal::ActorNotPerson);
+    }
+    let owner = PersonRef {
+        id: stamp.principal().clone(),
+        kind: PartyKind::Person,
+        frozen_copy: None,
+    };
+    let via = format!(
+        "seat:{} acting:{acting:?} origin:{origin:?}",
+        stamp.caller().canonical()
+    );
+    Ok((owner, via))
+}

@@ -17,4 +17,6 @@ pub(crate) struct Extra<'a> {
     pub(crate) readings: Vec<Reading<'a>>,
     /// The stamp of the unit (who, in which run): the way a write came, for the log.
     pub(crate) stamp: fs_objects::Stamp,
+    /// More log lines of the unit (the way a write came).
+    pub(crate) changes: Vec<fs_objects::log::FieldChange>,
 }
