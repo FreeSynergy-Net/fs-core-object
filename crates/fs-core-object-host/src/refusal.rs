@@ -180,6 +180,10 @@ pub enum Refusal {
     GroupManagersSelf,
     /// The last owner may not leave, be removed or delete the group while other people are in it: the group is handed over first.
     LastOwner,
+    /// A live field of the record could not be read now (the state word of the source): nothing is answered as if complete.
+    Live(fs_object::LiveRefusal),
+    /// A live source is registered twice for one field, or for a field the kind already holds as a column.
+    LiveField(String),
     /// The store cannot do it now.
     Unavailable,
 }
@@ -191,6 +195,8 @@ impl Refusal {
         match self {
             Self::UnknownKind => "kind-unknown",
             Self::UnknownField(_) => "field-unknown",
+            Self::Live(state) => state.word(),
+            Self::LiveField(_) => "live-field-invalid",
             Self::DelegatedNotServed => "delegated-not-served",
             Self::ActorNotPerson => "actor-not-a-person",
             Self::Changed => "changed",

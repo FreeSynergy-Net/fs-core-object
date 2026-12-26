@@ -67,6 +67,8 @@ pub struct ObjectHost {
     /// Set when the stored member keys were made by another release of the Unicode data than this host runs.
     pub(crate) keys_stale: std::sync::atomic::AtomicBool,
     pub(crate) module_creates: std::sync::Mutex<crate::module_create::Counts>,
+    /// The live fields: a native source per (kind, field), asked at read time by `get`.
+    pub(crate) live: crate::live_fields::LiveFields,
 }
 
 impl ObjectHost {
@@ -97,6 +99,7 @@ impl ObjectHost {
             installation_owner: None,
             keys_stale: std::sync::atomic::AtomicBool::new(false),
             module_creates: std::sync::Mutex::default(),
+            live: crate::live_fields::LiveFields::default(),
         })
     }
 
