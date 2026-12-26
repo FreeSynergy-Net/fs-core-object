@@ -32,6 +32,7 @@ mod parts;
 mod refusal;
 #[cfg(feature = "samples")]
 mod samples;
+mod sql_words;
 mod update;
 
 pub use host::{Created, ObjectHost, RecordRow, RecordsPage};
