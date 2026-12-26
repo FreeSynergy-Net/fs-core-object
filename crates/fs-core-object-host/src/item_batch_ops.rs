@@ -14,6 +14,7 @@ pub(crate) struct Apply<'a> {
     pub(crate) own: &'a [(String, String)],
     pub(crate) trusted: &'a [String],
     pub(crate) by: Option<&'a str>,
+    pub(crate) stamp: fs_objects::Stamp,
 }
 
 /// One operation of a batch, on one part of the container.
