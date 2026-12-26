@@ -58,6 +58,14 @@ fn given(list: &[(&str, &str)]) -> Vec<(String, String)> {
         .collect()
 }
 
+/// A scratch file below the build directory of the run (never `/tmp`).
+fn scratch_file(name: &str) -> String {
+    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR"));
+    let path = dir.join(format!("add-{name}-{}.db", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    path.to_string_lossy().into_owned()
+}
+
 async fn host(path: &str) -> ObjectHost {
     ObjectHost::new(Store::open(path, 0).await.unwrap(), Vec::<KindData>::new()).unwrap()
 }
@@ -117,8 +125,7 @@ async fn adding_refuses_an_unknown_module_a_kind_that_exists_and_a_bad_name_and_
 
 #[tokio::test]
 async fn the_whole_sheet_read_again_at_the_next_start_gives_the_same_steps() {
-    let path = std::env::temp_dir().join(format!("fs-add-kind-{}.db", std::process::id()));
-    let path = path.to_str().unwrap().to_owned();
+    let path = scratch_file("restart");
     {
         let h = host(&path).await;
         h.register_module("notes", &[note()], 0).await.unwrap();
@@ -136,7 +143,59 @@ async fn the_whole_sheet_read_again_at_the_next_start_gives_the_same_steps() {
         h.list_as("Note", 1, None, 10).await.unwrap().records.len(),
         1
     );
-    for suffix in ["", "-wal", "-shm"] {
-        let _ = std::fs::remove_file(format!("{path}{suffix}"));
+}
+
+#[tokio::test]
+async fn a_sheet_read_again_with_the_added_kind_before_an_earlier_one_is_refused_at_start() {
+    let path = scratch_file("order");
+    {
+        let h = host(&path).await;
+        h.register_module("notes", &[note()], 0).await.unwrap();
+        h.add_kinds("notes", &[task()], 0).await.unwrap();
     }
+    // The later kind first: the steps no longer match the stored history, the store refuses and the host serves nothing of the module.
+    let h = host(&path).await;
+    let refused = h.register_module("notes", &[task(), note()], 0).await;
+    assert!(refused.is_err());
+    assert_eq!(h.kind_version("Note"), None);
+    assert_eq!(h.kind_version("Task"), None);
+    // The right order still registers.
+    let h = host(&path).await;
+    h.register_module("notes", &[note(), task()], 0)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn an_added_kind_the_store_refuses_uses_up_a_build_slot() {
+    // Two hosts over one file: the first appends step 2 (`Task`); the second, which still holds step 1 only, appends another kind as step 2,
+    // which the stored history of step 2 refuses.
+    let path = scratch_file("slots");
+    let plain = |k: &str| {
+        kind(
+            k,
+            vec![FieldData::required("title", FieldType::Text)],
+            vec![],
+        )
+    };
+    let first = host(&path).await;
+    first.register_module("notes", &[note()], 0).await.unwrap();
+    let limits = fs_core_object_host::Limits {
+        max_modules: 4,
+        ..fs_core_object_host::Limits::default()
+    };
+    let second = host(&path).await.with_limits(limits);
+    second.register_module("notes", &[note()], 0).await.unwrap();
+    first.add_kinds("notes", &[task()], 0).await.unwrap();
+    for n in 0..2 {
+        let refused = second
+            .add_kinds("notes", &[plain(&format!("Other{n}"))], 0)
+            .await;
+        assert_ne!(refused.unwrap_err().code(), "build-slots-used-up");
+    }
+    // Three slots are used (the module and two refused adds); the fourth is the last, then none are left.
+    let used = second.add_kinds("notes", &[plain("Third")], 0).await;
+    assert_ne!(used.unwrap_err().code(), "build-slots-used-up");
+    let more = second.add_kinds("notes", &[plain("Last")], 0).await;
+    assert_eq!(more.unwrap_err().code(), "build-slots-used-up");
 }

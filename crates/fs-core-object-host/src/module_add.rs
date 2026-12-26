@@ -4,6 +4,9 @@
 //! exists is refused, nothing is changed when anything is refused. A kind added later takes a build slot like a module does, so retrying
 //! cannot grow the memory.
 //!
+//! Only the composition root may call `add_kinds` and `register_module`, and only with the name of the module whose own verified installed sheet it
+//! read: the caller can name any module, so a request or another module must never reach it.
+//!
 //! Pattern: Command - one appended migration step per added kind; the steps already applied never change.
 
 use fs_core_format_sheet::KindSource;
