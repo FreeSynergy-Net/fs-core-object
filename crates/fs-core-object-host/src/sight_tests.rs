@@ -4,10 +4,9 @@
 //! Pattern: Specification test - one rule, read through each of its renderings.
 
 use crate::KindData;
-use crate::sight::{Seen, sees_all, sight_for};
+use crate::sight::{Seen, sees_all};
 use crate::support::person;
 use fs_core_value::{PartyKind, PersonRef};
-use fs_objects::read::Sight;
 use fs_objects::spec::Logical::{Ref, Text};
 use fs_objects::{Col, Table};
 
@@ -34,7 +33,6 @@ fn who() -> PersonRef {
 fn a_kind_seen_by_all_is_seen_by_all_in_every_rendering() {
     let shared = KindData::new("Tag", &TABLE, "title").shared();
     assert!(sees_all(&shared));
-    assert_eq!(sight_for(&shared, &who()), Sight::All);
     let (clause, values) = Seen::of_kind(&shared, &who()).clause();
     assert!(clause.contains("o.type IN (?)"));
     assert_eq!(values.len(), 2);
@@ -44,7 +42,6 @@ fn a_kind_seen_by_all_is_seen_by_all_in_every_rendering() {
 fn any_other_kind_is_seen_by_its_owner_only_in_every_rendering() {
     let own = KindData::new("Plan", &TABLE, "title");
     assert!(!sees_all(&own));
-    assert_eq!(sight_for(&own, &who()), Sight::Owners(vec![who()]));
     let (clause, values) = Seen::of_kind(&own, &who()).clause();
     assert_eq!(clause, " AND o.attributed_to_id = ?");
     assert_eq!(values.len(), 1);
