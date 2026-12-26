@@ -38,8 +38,11 @@ pub struct Resolved {
     pub slot: String,
     /// The entries of lower layers the asker may resolve, highest first.
     pub covers: Vec<LayerRef>,
-    /// The entry is an own copy whose `base` is not there any more (the package was removed): it still wins and stays the person's own.
+    /// The entry is an own copy whose `base` is not stored any more (the package was removed and its entries destroyed): it still wins
+    /// and stays the person's own.
     pub base_gone: bool,
+    /// The entry is an own copy whose `base` is in the trash (restorable, so not gone): the module may say so apart from `base_gone`.
+    pub base_trashed: bool,
 }
 
 /// A page of resolved slots in name order.
@@ -55,7 +58,7 @@ const RANK: &str = "CASE {a}.layer WHEN 'shipped' THEN 1 WHEN 'installation' THE
 
 /// The condition that an entry on the typed table aliased `t` over the envelope aliased `o` may be resolved by `asker`: shipped and
 /// installation entries by every person, own entries only the asker's own (and seen).
-fn eligible(
+pub(crate) fn eligible(
     spec: &KindData,
     l: &LayerSpec,
     asker: &PersonRef,
@@ -134,11 +137,10 @@ impl ObjectHost {
             let (id, sort) = (get_id(r, 0)?, get_text(r, 1)?);
             last = Some((id, sort));
             let slot = get_text(r, 2)?;
-            slots.push(
-                self.resolve_slot(&spec, &l, &asker, &slot)
-                    .await?
-                    .ok_or(Refusal::Unavailable)?,
-            );
+            // A slot that vanished between the page query and its resolution (a trash in between) is left out, not an error.
+            if let Some(resolved) = self.resolve_slot(&spec, &l, &asker, &slot).await? {
+                slots.push(resolved);
+            }
         }
         let next = if rows.len() > n {
             last.and_then(|(id, sort)| {
@@ -195,15 +197,19 @@ impl ObjectHost {
         let Some((entry, base)) = all.next() else {
             return Ok(None);
         };
-        let base_gone = match base {
-            Some(b) if entry.layer == "own" => !self.entry_exists(spec, &b).await?,
-            _ => false,
+        let (base_gone, base_trashed) = match base {
+            Some(b) if entry.layer == "own" => match self.entry_state(spec, &b).await? {
+                None => (true, false),
+                Some(trashed) => (false, trashed),
+            },
+            _ => (false, false),
         };
         Ok(Some(Resolved {
             entry,
             slot: slot.to_owned(),
             covers: all.map(|(e, _)| e).collect(),
             base_gone,
+            base_trashed,
         }))
     }
 
@@ -247,15 +253,19 @@ impl ObjectHost {
             .collect()
     }
 
-    /// Whether the object named by `id_text` is still stored as a live entry of the kind (a removed package takes its shipped entries).
-    async fn entry_exists(&self, spec: &KindData, id_text_value: &str) -> Result<bool, Refusal> {
+    /// The state of the entry named by `id_text_value`: `None` when no such entry is stored, else whether it is in the trash.
+    async fn entry_state(
+        &self,
+        spec: &KindData,
+        id_text_value: &str,
+    ) -> Result<Option<bool>, Refusal> {
         let c = self.store.read().await;
         let rows = c
             .query(
-                "SELECT 1 FROM objects WHERE id = ? AND type = ? AND deleted IS NULL",
+                "SELECT deleted IS NOT NULL FROM objects WHERE id = ? AND type = ?",
                 vec![text(id_text_value), text(&spec.kind)],
             )
             .await?;
-        Ok(!rows.is_empty())
+        rows.first().map(|r| Ok(get_int(r, 0)? != 0)).transpose()
     }
 }
