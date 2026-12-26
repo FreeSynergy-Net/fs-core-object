@@ -4,8 +4,8 @@
 
 mod support;
 
-use fs_core_format_sheet::{AiAccess, FieldData, FieldType, KindSource, PartSource, Sees, WordSet};
 use fs_core_object_host::{KindData, ObjectHost};
+use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, PartSource, Sees, WordSet};
 use fs_objects::Store;
 
 /// The parts of a sheet kind that most rows do not care about: the owner sees it, every generic set is offered, no AI act.

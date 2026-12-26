@@ -16,7 +16,7 @@ use crate::module_build::{build_module, leak};
 use crate::module_plan::{Planned, plan_module, snake};
 use crate::module_types::Limits;
 use crate::{ObjectHost, Refusal};
-use fs_core_format_sheet::{FieldType, KindSource};
+use fs_format_fsp::{FieldType, KindSource};
 
 /// A module the host registered: its table prefix, all its tables and its steps so far (one step per kind, in the order the kinds came).
 pub(crate) struct Registered {
