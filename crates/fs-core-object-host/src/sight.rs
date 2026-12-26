@@ -8,7 +8,6 @@
 
 use fs_core_value::PersonRef;
 use fs_objects::codec::text;
-use fs_objects::read::Sight;
 use turso::Value;
 
 use crate::kind_data::KindData;
@@ -16,15 +15,6 @@ use crate::kind_data::KindData;
 /// Whether every person reads the records of `spec` (a shared kind), whoever owns them.
 pub(crate) fn sees_all(spec: &KindData) -> bool {
     spec.is_shared()
-}
-
-/// The sight of `person` over the records of `spec`, as a condition of the store's query.
-pub(crate) fn sight_for(spec: &KindData, person: &PersonRef) -> Sight {
-    if sees_all(spec) {
-        Sight::All
-    } else {
-        Sight::Owners(vec![person.clone()])
-    }
 }
 
 /// What an asker sees over the envelopes of one or several kinds: their own records, and every record of a kind that `sees_all`. The
