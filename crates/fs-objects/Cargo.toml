@@ -14,7 +14,7 @@ module-domain = []
 
 [dependencies]
 fs-core-code = { version = "0.1.0", registry = "freesynergy" }
-fs-core-time = { version = "0.1.0", registry = "freesynergy" }
+fs-core-time = { version = "0.3.0", registry = "freesynergy" }
 fs-core-value = { version = "0.1.0", registry = "freesynergy" }
 getrandom = "0.3"
 # Pre-1.0 and API-churning: pinned exactly.

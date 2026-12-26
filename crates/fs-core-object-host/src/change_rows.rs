@@ -52,7 +52,7 @@ pub(crate) fn all_columns(table: &Table) -> String {
 
 /// The old value of a column as a log value (`None` when the column was empty).
 pub(crate) fn old_logged(col: &fs_objects::Col, old: &Value) -> Option<LogValue> {
-    fields::show(old).and_then(|t| fields::read(col, &t).ok().map(|(_, logged)| logged))
+    fields::show_col(col, old).and_then(|t| fields::read(col, &t).ok().map(|(_, logged)| logged))
 }
 
 /// `current` with the given fields replaced; the changes of the activity, each with the row key `key` when it is a part row.

@@ -212,7 +212,9 @@ pub(crate) async fn shown(
     Ok(rows.first().map_or_else(Vec::new, |r| {
         cols.iter()
             .zip(r)
-            .filter_map(|(n, v)| fields::show(v).map(|t| (format!("{prefix}{}", kebab(n)), t)))
+            .filter_map(|(n, v)| {
+                fields::show_named(table, n, v).map(|t| (format!("{prefix}{}", kebab(n)), t))
+            })
             .collect()
     }))
 }
@@ -244,7 +246,7 @@ pub(crate) async fn shown_parts(
             .and_then(fields::show)
             .ok_or(Refusal::Unavailable)?;
         for (n, v) in cols.iter().zip(r).filter(|(n, _)| **n != "position") {
-            if let Some(t) = fields::show(v) {
+            if let Some(t) = fields::show_named(part.table, n, v) {
                 out.push((format!("{}-{number}-{}", part.name, kebab(n)), t));
             }
         }
