@@ -132,6 +132,16 @@ pub enum Refusal {
     ApprovalMissing,
     /// The group is not nested in the other.
     NotNested,
+    /// A layered kind names columns that do not exist or have the wrong type.
+    LayerSpecWrong(String),
+    /// A layered kind whose title is not of the sheet type `name` (the slot is a name).
+    LayeredNeedsName(String),
+    /// A layered kind that is not `secure` (its delete must be the trash).
+    LayeredNeedsSecure(String),
+    /// A layered kind whose table has no unique index over (title, layer, holder).
+    LayeredIndexMissing(String),
+    /// The person has an entry for this slot already (a second own entry per slot per person is refused; change that one).
+    CopyExists,
     /// The store cannot do it now.
     Unavailable,
 }
@@ -202,6 +212,11 @@ impl Refusal {
             Self::GroupSpaceDiffers => "group-space-differs",
             Self::ApprovalMissing => "approval-missing",
             Self::NotNested => "not-nested",
+            Self::LayerSpecWrong(_) => "layer-spec-wrong",
+            Self::LayeredNeedsName(_) => "layered-needs-name",
+            Self::LayeredNeedsSecure(_) => "layered-needs-secure",
+            Self::LayeredIndexMissing(_) => "layered-index-missing",
+            Self::CopyExists => "copy-exists",
             Self::Unavailable => "store-unavailable",
         }
     }
