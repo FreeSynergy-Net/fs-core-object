@@ -131,7 +131,9 @@ impl ObjectHost {
             match self.batch_attempt(&spec, container, ops, &actor, now).await {
                 // Only a write that lost a race on the container's revision is read and tried again; an etag the CALLER handed in that
                 // is stale is the caller's answer (`changed`) at once.
-                Err(Tried(Refusal::Changed | Refusal::OrderRaced, true)) if tries < self.limits.max_retries => {
+                Err(Tried(Refusal::Changed | Refusal::OrderRaced, true))
+                    if tries < self.limits.max_retries =>
+                {
                     tries += 1;
                 }
                 Err(Tried(refusal, _)) => return Err(refusal),

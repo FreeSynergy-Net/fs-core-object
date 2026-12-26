@@ -268,7 +268,11 @@ pub(crate) async fn shown_parts(
             .and_then(|i| r.get(i))
             .and_then(fields::show)
             .ok_or(Refusal::Unavailable)?;
-        for (n, v) in cols.iter().zip(r).filter(|(n, _)| !matches!(**n, "position" | "rank")) {
+        for (n, v) in cols
+            .iter()
+            .zip(r)
+            .filter(|(n, _)| !matches!(**n, "position" | "rank"))
+        {
             if let Some(t) = fields::show_named(part.table, n, v) {
                 out.push((format!("{}-{number}-{}", part.name, kebab(n)), t));
             }
