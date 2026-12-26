@@ -39,6 +39,7 @@ mod kind_checks;
 mod kind_data;
 mod layer;
 mod layer_read;
+mod layer_write;
 mod member_format;
 mod member_keys;
 mod member_list;
@@ -73,6 +74,8 @@ mod layer_read_tests;
 #[cfg(test)]
 mod layer_tests;
 #[cfg(test)]
+mod layer_write_tests;
+#[cfg(test)]
 mod race_tests;
 mod ref_spec;
 mod refusal;
@@ -98,6 +101,7 @@ pub use kind_checks::{check_kinds, check_tables};
 pub use kind_data::KindData;
 pub use layer::LayerSpec;
 pub use layer_read::{LayerRef, Resolved, ResolvedPage};
+pub use layer_write::CopyTo;
 pub use member_list::{Member, MembersPage};
 pub use members::MemberSpec;
 pub use module_types::Limits;
