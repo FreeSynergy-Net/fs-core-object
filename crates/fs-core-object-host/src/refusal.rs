@@ -162,6 +162,10 @@ pub enum Refusal {
     CopyInTrash(fs_core_value::ObjectId),
     /// A part is append-only but not `native_only`: a generic word could write it.
     AppendNeedsNative(String),
+    /// A group may not be its own managers group unless the owner says so explicitly.
+    GroupManagersSelf,
+    /// The last owner may not leave, be removed or delete the group while other people are in it: the group is handed over first.
+    LastOwner,
     /// The store cannot do it now.
     Unavailable,
 }
@@ -247,6 +251,8 @@ impl Refusal {
             Self::LayerReadOnly => "layer-read-only",
             Self::CopyInTrash(_) => "copy-in-trash",
             Self::AppendNeedsNative(_) => "append-needs-native",
+            Self::GroupManagersSelf => "group-managers-self",
+            Self::LastOwner => "last-owner",
             Self::Unavailable => "store-unavailable",
         }
     }
