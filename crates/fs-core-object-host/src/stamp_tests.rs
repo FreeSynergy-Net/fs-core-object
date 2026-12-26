@@ -55,3 +55,121 @@ async fn the_log_of_a_run_write_names_the_run_and_a_persons_own_write_names_none
     assert!(logged[0].as_deref().is_some_and(|c| c.starts_with("run:")));
     assert_eq!(logged[1], None);
 }
+
+async fn changes(h: &ObjectHost, field: &str) -> Vec<Option<String>> {
+    let c = h.store.read().await;
+    c.query(
+        "SELECT new_text FROM activity_change WHERE field = ? ORDER BY activity, seq",
+        vec![fs_objects::codec::text(field)],
+    )
+    .await
+    .unwrap()
+    .iter()
+    .map(|r| fs_objects::codec::get_opt_text(r, 0).unwrap())
+    .collect()
+}
+
+#[tokio::test]
+async fn a_runs_update_carries_the_run_in_its_stamp() {
+    let store = Store::open(":memory:", 0).await.unwrap();
+    store.register_domain(&DOMAIN, 0).await.unwrap();
+    let h = ObjectHost::new(store, vec![KindData::new("Note", &NOTE, "title")]).unwrap();
+    let given = |t: &str| vec![("title".to_owned(), t.to_owned())];
+    let mine = me(1);
+    let made = h
+        .create("Note", &given("a"), &mine.write().unwrap(), T0)
+        .await
+        .unwrap();
+    let run = run_call(3, Acting::Person, 1);
+    h.update(
+        "Note",
+        made.id,
+        1,
+        &given("b"),
+        &run.write().unwrap(),
+        T0 + 1,
+    )
+    .await
+    .unwrap();
+    let logged = contexts(&h).await;
+    assert_eq!(logged.len(), 2);
+    assert_eq!(logged[0], None);
+    assert!(logged[1].as_deref().is_some_and(|c| c.starts_with("run:")));
+}
+
+fn module_kind() -> fs_format_fsp::KindSource {
+    use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, Sees, WordSet};
+    KindSource {
+        kind: "Entry".into(),
+        key: String::new(),
+        version: 1,
+        title: "title".into(),
+        label: None,
+        fields: vec![FieldData::required("title", FieldType::Text)],
+        parts: vec![],
+        refs: vec![],
+        read_only: vec![],
+        sees: Sees::Owner,
+        sets: vec![WordSet::Records],
+        ai_access: AiAccess::No,
+        extends: vec![],
+        forms: vec![],
+        member: None,
+        ordered_in: None,
+        word_written: vec![],
+    }
+}
+
+#[tokio::test]
+async fn the_module_create_log_names_the_module_the_seat_and_the_origin() {
+    let h = ObjectHost::new(
+        Store::open(":memory:", 0).await.unwrap(),
+        Vec::<KindData>::new(),
+    )
+    .unwrap();
+    let key = h
+        .register_module("programs", &[module_kind()], 0)
+        .await
+        .unwrap();
+    let seat = crate::support::call(3, Acting::Machine, None, true);
+    h.module_create(
+        "Entry",
+        &key,
+        &[("title".to_owned(), "pushed".to_owned())],
+        &seat.write().unwrap(),
+        T0,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        changes(&h, "module-word").await,
+        vec![Some("programs".to_owned())]
+    );
+    let logged = contexts(&h).await;
+    let line = logged[0].as_deref().unwrap();
+    assert!(line.starts_with("module:programs seat:"), "{line}");
+    assert!(line.contains("acting:Machine origin:Machine"), "{line}");
+}
+
+#[test]
+fn a_seat_that_is_its_own_principal_is_refused_by_the_host_itself() {
+    use fs_core_contract::{Stamp, StampParts};
+    let who = |n: u8| {
+        fs_core_value::Reference::parse(&format!("urn:uuid:01927f00-0000-7000-8000-0000000000a{n}"))
+            .unwrap()
+    };
+    let mut parts: StampParts = crate::support::call(3, Acting::Machine, None, true)
+        .stamp()
+        .parts()
+        .clone();
+    // The door never mints this; a forged stamp is only a value here: the host answers the same.
+    parts.principal = parts.caller.clone();
+    assert_eq!(
+        crate::caller::seat_of(&Stamp::from_parts(parts.clone()))
+            .unwrap_err()
+            .code(),
+        "principal-not-person"
+    );
+    parts.principal = who(1);
+    assert!(crate::caller::seat_of(&Stamp::from_parts(parts)).is_ok());
+}
