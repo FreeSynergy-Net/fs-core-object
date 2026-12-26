@@ -31,8 +31,8 @@ pub trait Decide: Send + Sync {
 /// runtime. The serve loop of the connector runs on a plain thread per connection, so a call is always on such a thread; never call
 /// from inside an async task of the same runtime.
 pub struct Serving {
-    host: ObjectHost,
-    runtime: Handle,
+    pub(crate) host: ObjectHost,
+    pub(crate) runtime: Handle,
     served: Vec<Served>,
     pub(crate) decide: Box<dyn Decide>,
 }
@@ -80,12 +80,20 @@ impl Serving {
         match word.to_string().as_str() {
             "create" => self.create(caller, served, &command),
             "list" => self.list(caller, served, &command),
+            "update" | "delete" | "restore" => {
+                self.change(word.to_string().as_str(), caller, served, &command)
+            }
             _ => Err("word-unknown"),
         }
     }
 
     /// The call-level decision: may this caller use this word on this kind at all. Fail closed.
-    fn allowed(&self, caller: &Verified, served: &Served, word: &str) -> Result<(), &'static str> {
+    pub(crate) fn allowed(
+        &self,
+        caller: &Verified,
+        served: &Served,
+        word: &str,
+    ) -> Result<(), &'static str> {
         if self
             .decide
             .may(caller.stamp().caller(), served.module, word, served.kind)
@@ -160,7 +168,7 @@ impl Handler<Verified> for Serving {
 }
 
 /// The time of the write; `None` when the clock cannot say (a write at a made-up time is refused, never stamped with 0).
-fn now_millis() -> Option<i64> {
+pub(crate) fn now_millis() -> Option<i64> {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .ok()

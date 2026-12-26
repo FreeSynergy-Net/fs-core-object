@@ -34,6 +34,13 @@ pub enum Put<'a> {
         /// A new name, if the name changes.
         name: Option<&'a str>,
     },
+    /// The object goes to the trash: compare-and-set under `expect`.
+    Trash {
+        /// The revision the caller saw.
+        expect: Revision,
+    },
+    /// The object comes back out of the trash.
+    Restore,
 }
 
 /// One row written into a typed table of the program (insert, or update on the primary key `key`).
@@ -47,6 +54,24 @@ pub struct RowWrite<'a> {
     pub values: Vec<Value>,
 }
 
+/// In which state a required object must be.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Need {
+    /// Live (not in the trash).
+    Live,
+    /// In the trash (a restore).
+    Trashed,
+}
+
+/// A row of a typed table that the unit removes (a part of an object that goes away).
+#[derive(Clone, Debug)]
+pub struct RowRemove<'a> {
+    /// The table.
+    pub table: &'a Table,
+    /// The `id` of the row to remove (the table's primary key column is `id`).
+    pub id: ObjectId,
+}
+
 /// A precondition checked INSIDE the transaction: the object must be live, of this kind and (when `owner` is set) owned by that person.
 /// A reference a unit writes is only valid if its target is, at the moment of the write; writers are serialised, so the target cannot be
 /// trashed between the check and the commit.
@@ -58,6 +83,8 @@ pub struct Require<'a> {
     pub object: ObjectId,
     /// The kind it must have.
     pub kind: &'a str,
+    /// Whether it must be live or in the trash.
+    pub need: Need,
     /// Who must own it; `None` = anyone (a kind everybody may refer to).
     pub owner: Option<&'a PersonRef>,
 }
@@ -84,11 +111,16 @@ pub struct Unit<'a> {
     /// The objects this unit refers to; each must hold at the time of the write, else `Required` (the same answer for absent, trashed,
     /// another kind and not owned) and nothing is written.
     pub requires: Vec<Require<'a>>,
+    /// The rows of typed tables this unit removes, after the rows it writes.
+    pub removes: Vec<RowRemove<'a>>,
 }
 
 async fn require(c: &Conn<'_>, r: &Require<'_>) -> Result<()> {
-    let mut sql =
-        "SELECT 1 FROM objects o WHERE o.id = ? AND o.type = ? AND o.deleted IS NULL".to_owned();
+    let state = match r.need {
+        Need::Live => "o.deleted IS NULL",
+        Need::Trashed => "o.deleted IS NOT NULL",
+    };
+    let mut sql = format!("SELECT 1 FROM objects o WHERE o.id = ? AND o.type = ? AND {state}");
     let mut params = vec![id_value(r.object), text(r.kind)];
     if let Some(owner) = r.owner {
         sql.push_str(" AND o.attributed_to_id = ?");
@@ -112,9 +144,19 @@ async fn apply(c: &Conn<'_>, u: &Unit<'_>) -> Result<Revision> {
             Revision::first()
         }
         Put::Update { expect, name } => envelope::bump(c, u.object, expect, name, u.now).await?,
+        Put::Trash { expect } => envelope::trash(c, u.object, expect, u.now).await?.0,
+        Put::Restore => envelope::untrash(c, u.object, u.now).await?,
     };
     for row in &u.rows {
         c.upsert(row.table, row.key, row.values.clone()).await?;
+    }
+    for gone in &u.removes {
+        let sql = format!(
+            "DELETE FROM {} WHERE id = ? AND object = ?",
+            gone.table.name
+        );
+        c.exec(&sql, vec![id_value(gone.id), id_value(u.object)])
+            .await?;
     }
     let stamp = Stamp {
         revision: Some(revision),

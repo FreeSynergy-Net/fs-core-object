@@ -132,7 +132,7 @@ fn a_delegated_or_ai_stamp_through_the_real_client_creates_and_lists_nothing() {
     let rt = Runtime::new().unwrap();
     let s = serving(&rt);
     let create = word("create", &[("title", "x")]);
-    let delegated = call(1, Acting::Person, Some(2), true);
+    let delegated = call(1, Acting::Ai, Some(2), true);
     assert_eq!(code(&s.handle(&delegated, &create)), "delegated-not-served");
     assert_eq!(
         code(&s.handle(&delegated, &word("list", &[]))),

@@ -14,6 +14,10 @@ pub enum Refusal {
     DelegatedNotServed,
     /// The actor is not a person (an AI, a machine, a run): nothing is written or read for it.
     ActorNotPerson,
+    /// The record was changed by someone else since the caller saw it (its revision is not the one given).
+    Changed,
+    /// No such live record of the kind that the caller owns (absent, trashed, another kind and not owned answer the same).
+    RecordUnseen,
     /// A field only the module's own words write.
     ReadOnly(String),
     /// A reference field points at an object that is absent, trashed or not seen by the caller (one answer for all three).
@@ -37,6 +41,8 @@ impl Refusal {
             Self::UnknownField(_) => "field-unknown",
             Self::DelegatedNotServed => "delegated-not-served",
             Self::ActorNotPerson => "actor-not-a-person",
+            Self::Changed => "changed",
+            Self::RecordUnseen => "record-unseen",
             Self::ReadOnly(_) => "field-read-only",
             Self::ReferenceUnseen(_) => "reference-unseen",
             Self::MissingField(_) => "field-missing",
@@ -51,6 +57,7 @@ impl From<Error> for Refusal {
     fn from(e: Error) -> Self {
         match e {
             Error::Invalid(problems) => Self::Invalid(problems),
+            Error::Changed { .. } => Self::Changed,
             _ => Self::Unavailable,
         }
     }

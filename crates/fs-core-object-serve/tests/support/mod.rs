@@ -49,6 +49,7 @@ pub fn person(n: u8) -> Reference {
 
 fn parts(caller: Reference) -> StampParts {
     StampParts {
+        principal: caller.clone(),
         caller,
         acting: Acting::Person,
         seat: None,
@@ -101,6 +102,10 @@ pub fn call(n: u8, acting: Acting, for_person: Option<u8>, writes_open: bool) ->
     let mut p = parts(person(n));
     p.acting = acting;
     p.delegated = for_person.map(person);
+    // The door sets the principal from its own records: the caller alone, or the person the stamp acts for.
+    if let Some(n) = for_person {
+        p.principal = person(n);
+    }
     verified_with(p, writes_open)
 }
 

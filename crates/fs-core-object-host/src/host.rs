@@ -5,7 +5,7 @@ use fs_core_value::PersonRef;
 use fs_objects::codec::id_value;
 use fs_objects::log::Kind;
 use fs_objects::read::{Cursor, Sight, list};
-use fs_objects::{Put, Require, RowWrite, Stamp, Store, Table, Unit, new_id, put_and_log};
+use fs_objects::{Need, Put, Require, RowWrite, Stamp, Store, Table, Unit, new_id, put_and_log};
 use turso::Value;
 
 use crate::parts::{self, PartSpec, RefSpec};
@@ -65,8 +65,8 @@ pub struct RecordsPage {
 
 /// The host: a store and the kinds it serves.
 pub struct ObjectHost {
-    store: Store,
-    kinds: Vec<KindSpec>,
+    pub(crate) store: Store,
+    pub(crate) kinds: Vec<KindSpec>,
 }
 
 impl ObjectHost {
@@ -76,7 +76,7 @@ impl ObjectHost {
         Self { store, kinds }
     }
 
-    fn kind(&self, name: &str) -> Result<&KindSpec, Refusal> {
+    pub(crate) fn kind(&self, name: &str) -> Result<&KindSpec, Refusal> {
         self.kinds
             .iter()
             .find(|k| k.kind == name)
@@ -147,6 +147,7 @@ impl ObjectHost {
             changes,
             stamp: Stamp::default(),
             requires,
+            removes: Vec::new(),
         };
         let revision = put_and_log(&self.store, &unit).await.map_err(|e| match e {
             // Create only (an update would need its own mapping): a reference is checked inside the write: absent, trashed, another kind and not seen answer the same.
@@ -161,7 +162,7 @@ impl ObjectHost {
 
     /// What the unit must find at the time of the write for each reference field: the declared kind, owned by the caller unless the
     /// target kind is shared. A reference field with no declared kind, or a malformed id, is refused here.
-    fn requirements<'a>(
+    pub(crate) fn requirements<'a>(
         &self,
         spec: &KindSpec,
         sorted: &parts::Sorted,
@@ -182,6 +183,7 @@ impl ObjectHost {
                 .any(|k| k.kind == declared.target && k.shared);
             out.push(Require {
                 field: name,
+                need: Need::Live,
                 object,
                 kind: declared.target,
                 owner: (!shared).then_some(actor),

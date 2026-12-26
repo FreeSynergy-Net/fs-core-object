@@ -230,7 +230,7 @@ async fn the_host_itself_refuses_a_delegated_or_non_person_call() {
     let h = host().await;
     let given = fields(&[("title", "x"), ("done", "0")]);
     for (acting, delegated, code) in [
-        (Acting::Person, Some(2), "delegated-not-served"),
+        (Acting::Ai, Some(2), "delegated-not-served"),
         (Acting::Ai, None, "actor-not-a-person"),
         (Acting::Machine, None, "actor-not-a-person"),
         (Acting::Run, None, "actor-not-a-person"),

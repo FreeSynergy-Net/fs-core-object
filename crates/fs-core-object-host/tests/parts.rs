@@ -1,10 +1,8 @@
 //! Owned parts and field names: parts are written and shown with their record, names are kebab, read-only fields are refused.
 
-use fs_core_object_host::{KindSpec, ObjectHost, PartSpec, RefSpec};
-use fs_objects::spec::Logical::{Int, Ref, Text, Utc};
-use fs_objects::{Col, Domain, Step, Store, Table};
-
+mod plans_fixture;
 mod support;
+use plans_fixture::plans;
 use support::As;
 
 const T0: i64 = 1_794_823_200_000;
@@ -13,97 +11,6 @@ fn fields(list: &[(&str, &str)]) -> Vec<(String, String)> {
     list.iter()
         .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
         .collect()
-}
-
-const PLAN: Table = Table {
-    name: "plans_plan",
-    cols: &[
-        Col::req("id", Ref),
-        Col::req("object", Ref),
-        Col::req("title", Text),
-        Col::opt("due_date", Utc),
-        Col::opt("status", Text),
-        Col::opt("parent", Ref),
-        Col::opt("tag", Ref),
-    ],
-    constraints: &[
-        "PRIMARY KEY (id)",
-        "FOREIGN KEY (object) REFERENCES objects(id) ON DELETE CASCADE",
-    ],
-    indexes: &[],
-};
-const STEP: Table = Table {
-    name: "plans_step",
-    cols: &[
-        Col::req("id", Ref),
-        Col::req("object", Ref),
-        Col::req("position", Int),
-        Col::req("label", Text),
-        Col::opt("effort", Int),
-    ],
-    constraints: &[
-        "PRIMARY KEY (id)",
-        "FOREIGN KEY (object) REFERENCES objects(id) ON DELETE CASCADE",
-    ],
-    indexes: &[],
-};
-const PLAN_SPEC: KindSpec = KindSpec {
-    kind: "Plan",
-    table: &PLAN,
-    title: "title",
-    read_only: &["status", "step-*-effort"],
-    parts: &[PartSpec {
-        name: "step",
-        table: &STEP,
-        max: 3,
-    }],
-    refs: &[
-        RefSpec {
-            field: "parent",
-            target: "Plan",
-        },
-        RefSpec {
-            field: "tag",
-            target: "Tag",
-        },
-    ],
-    shared: false,
-};
-
-const TAG: Table = Table {
-    name: "plans_tag",
-    cols: &[
-        Col::req("id", Ref),
-        Col::req("object", Ref),
-        Col::req("title", Text),
-    ],
-    constraints: &[
-        "PRIMARY KEY (id)",
-        "FOREIGN KEY (object) REFERENCES objects(id) ON DELETE CASCADE",
-    ],
-    indexes: &[],
-};
-/// A shared kind: every caller may refer to a tag, whoever owns it.
-const TAG_SPEC: KindSpec = KindSpec {
-    kind: "Tag",
-    table: &TAG,
-    title: "title",
-    read_only: &[],
-    parts: &[],
-    refs: &[],
-    shared: true,
-};
-
-async fn plans() -> ObjectHost {
-    let store = Store::open(":memory:", 0).await.unwrap();
-    let domain = Domain::new(
-        "plans",
-        "plans",
-        &[PLAN, STEP, TAG],
-        &[Step::Create(&[PLAN, STEP, TAG])],
-    );
-    store.register_domain(&domain, 0).await.unwrap();
-    ObjectHost::new(store, vec![PLAN_SPEC, TAG_SPEC])
 }
 
 #[tokio::test]

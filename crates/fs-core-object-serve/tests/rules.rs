@@ -20,7 +20,7 @@ fn a_delegated_stamp_and_a_forbidden_word_are_refused_and_store_nothing() {
     let rt = Runtime::new().unwrap();
     let s = serving(&rt);
     let create = word("tasks", "create", &[("title", "x"), ("done", "0")]);
-    let delegated = caller(1, Acting::Person, Some(2), true);
+    let delegated = caller(1, Acting::Ai, Some(2), true);
     assert_eq!(
         refused(&s.handle(&delegated, &create)),
         "delegated-not-served"

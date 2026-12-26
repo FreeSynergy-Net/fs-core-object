@@ -8,7 +8,7 @@ use fs_core_value::Revision;
 use fs_objects::codec::id_value;
 use fs_objects::log::{FieldChange, Kind};
 use fs_objects::log_codec::LogValue;
-use fs_objects::{Error, Put, RowWrite, Unit, put_and_log};
+use fs_objects::{Error, Need, Put, RowWrite, Unit, put_and_log};
 use turso::Value;
 
 const T0: i64 = 1_794_823_200_000;
@@ -47,6 +47,7 @@ fn unit<'a>(
         changes: vec![change("body", body)],
         stamp: fs_objects::Stamp::default(),
         requires: Vec::new(),
+        removes: Vec::new(),
     }
 }
 
@@ -215,6 +216,7 @@ async fn a_requirement_that_does_not_hold_stops_the_whole_unit() {
         (
             Require {
                 field: "link".into(),
+                need: Need::Live,
                 object: target,
                 kind: "Note",
                 owner: Some(&a),
@@ -224,6 +226,7 @@ async fn a_requirement_that_does_not_hold_stops_the_whole_unit() {
         (
             Require {
                 field: "link".into(),
+                need: Need::Live,
                 object: target,
                 kind: "Note",
                 owner: None,
@@ -233,6 +236,7 @@ async fn a_requirement_that_does_not_hold_stops_the_whole_unit() {
         (
             Require {
                 field: "link".into(),
+                need: Need::Live,
                 object: target,
                 kind: "Note",
                 owner: Some(&other),
@@ -242,6 +246,7 @@ async fn a_requirement_that_does_not_hold_stops_the_whole_unit() {
         (
             Require {
                 field: "link".into(),
+                need: Need::Live,
                 object: target,
                 kind: "Other",
                 owner: None,
@@ -251,6 +256,7 @@ async fn a_requirement_that_does_not_hold_stops_the_whole_unit() {
         (
             Require {
                 field: "link".into(),
+                need: Need::Live,
                 object: id(T0 + 9),
                 kind: "Note",
                 owner: None,

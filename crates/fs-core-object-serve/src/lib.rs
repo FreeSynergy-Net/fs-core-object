@@ -13,6 +13,7 @@
 #![warn(clippy::pedantic)]
 #![allow(clippy::missing_errors_doc, clippy::must_use_candidate)]
 
+mod changing;
 mod encode;
 mod serving;
 

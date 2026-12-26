@@ -15,10 +15,12 @@
 #![allow(clippy::missing_errors_doc, clippy::must_use_candidate)]
 
 mod caller;
+mod change_rows;
 mod fields;
 mod host;
 mod parts;
 mod refusal;
+mod update;
 
 pub use host::{Created, KindSpec, ObjectHost, RecordRow, RecordsPage};
 pub use parts::{PartSpec, RefSpec};

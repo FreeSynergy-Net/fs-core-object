@@ -54,4 +54,4 @@ pub use registry::{Child, Domain};
 pub use spec::{Col, Logical, Table};
 pub use stamp::Stamp;
 pub use store::Store;
-pub use unit::{Put, Require, RowWrite, Unit, put_and_log};
+pub use unit::{Need, Put, Require, RowRemove, RowWrite, Unit, put_and_log};
