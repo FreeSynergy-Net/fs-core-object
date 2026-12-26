@@ -2,8 +2,8 @@
 
 mod support;
 
-use fs_core_format_sheet::{AiAccess, FieldData, FieldType, KindSource, Sees, WordSet};
 use fs_core_object_host::{KindData, ObjectHost};
+use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, Sees, WordSet};
 use fs_objects::Store;
 use support::As;
 
