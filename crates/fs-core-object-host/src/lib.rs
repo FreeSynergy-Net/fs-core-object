@@ -20,6 +20,10 @@ mod column_history;
 mod extra;
 mod feed;
 mod fields;
+mod group_page;
+mod group_spec;
+mod group_tables;
+mod group_words;
 mod host;
 mod item_batch;
 mod item_place;
@@ -48,6 +52,8 @@ extern crate self as fs_core_object_host;
 #[cfg(test)]
 mod feed_tests;
 #[cfg(test)]
+mod group_tests;
+#[cfg(test)]
 mod key_tests;
 #[cfg(test)]
 mod race_tests;
@@ -64,6 +70,8 @@ mod support;
 mod update;
 
 pub use feed::{FeedCursor, FeedEntry, FeedPage};
+pub use group_page::{GroupPerson, GroupPersonsPage};
+pub use group_spec::{GroupSpec, MAX_DEPTH_CEILING};
 pub use host::{Created, ObjectHost, RecordRow, RecordsPage};
 pub use item_batch::{ItemOp, MAX_BATCH};
 pub use items::Item;

@@ -102,6 +102,18 @@ pub enum Refusal {
     TreeMoved,
     /// A move into a tree of another name format (a change of format is a copy into a new tree).
     FormatDiffers,
+    /// The kind is not a kind of groups, or its description of one is wrong (a column missing or of the wrong type).
+    NotAGroup(String),
+    /// A kind of groups asks for a depth outside 1 to the compiled ceiling.
+    GroupDepthInvalid(String),
+    /// The identity service is the truth of this group: the host writes its people only from the service.
+    GroupMirrored,
+    /// The person is in the group already.
+    AlreadyMember,
+    /// The person is not in the group.
+    NotMember,
+    /// Nobody asked the person (no pending invitation or request of their own): a person enters only by their own act.
+    ConsentMissing,
     /// The store cannot do it now.
     Unavailable,
 }
@@ -157,6 +169,12 @@ impl Refusal {
             Self::NameInTrash => "name-in-trash",
             Self::MoveCycle => "move-cycle",
             Self::FormatDiffers => "format-differs",
+            Self::NotAGroup(_) => "not-a-group",
+            Self::GroupDepthInvalid(_) => "group-depth-invalid",
+            Self::GroupMirrored => "group-mirrored",
+            Self::AlreadyMember => "already-member",
+            Self::NotMember => "not-member",
+            Self::ConsentMissing => "consent-missing",
             Self::Unavailable => "store-unavailable",
         }
     }

@@ -27,7 +27,8 @@ pub fn check_kinds(kinds: &[KindData]) -> Result<(), Refusal> {
             }
         }
     }
-    crate::members::check(kinds)
+    crate::members::check(kinds)?;
+    crate::group_spec::check(kinds)
 }
 
 /// No part is declared with a maximum above the ceiling of `limits` (`max_part_rows`): a sheet that asks for more is refused by the planner,

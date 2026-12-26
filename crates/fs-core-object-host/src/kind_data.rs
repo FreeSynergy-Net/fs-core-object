@@ -39,6 +39,8 @@ pub struct KindData {
     pub ai_access: AiAccess,
     /// Set when the records are MEMBERS of a tree: nodes with one parent, a name and a compare key (card 72).
     pub members: Option<crate::members::MemberSpec>,
+    /// Set when the records are GROUPS: people kept in host-owned tables, two host-written columns (a kind is members or a group, never both).
+    pub group: Option<crate::group_spec::GroupSpec>,
 }
 
 impl KindData {
@@ -63,6 +65,7 @@ impl KindData {
             ],
             ai_access: AiAccess::No,
             members: None,
+            group: None,
         }
     }
 
@@ -71,6 +74,14 @@ impl KindData {
     pub fn members(mut self, spec: crate::members::MemberSpec) -> Self {
         self.read_only.extend(spec.columns().map(kebab));
         self.members = Some(spec);
+        self
+    }
+
+    /// The records of this kind are groups; the two columns of `spec` are written only by the group words.
+    #[must_use]
+    pub fn group(mut self, spec: crate::group_spec::GroupSpec) -> Self {
+        self.read_only.extend(spec.columns().map(kebab));
+        self.group = Some(spec);
         self
     }
 
