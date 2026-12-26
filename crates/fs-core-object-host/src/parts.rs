@@ -73,7 +73,13 @@ pub(crate) fn column(table: &'static Table, name: &str) -> Option<&'static Col> 
 }
 
 /// Sorts `given` into the record's columns and the part rows; refuses an unknown, a read-only or a repeated field.
-pub(crate) fn sort(spec: &KindData, given: &[(String, String)]) -> Result<Sorted, Refusal> {
+///
+/// The fields named in `trusted` (the host's own member columns) are not refused as read-only.
+pub(crate) fn sort_trusted(
+    spec: &KindData,
+    given: &[(String, String)],
+    trusted: &[String],
+) -> Result<Sorted, Refusal> {
     let mut out = Sorted {
         top: Vec::new(),
         parts: Vec::new(),
@@ -83,7 +89,7 @@ pub(crate) fn sort(spec: &KindData, given: &[(String, String)]) -> Result<Sorted
         // Unknown first (a name that is no field, or a part number out of range, is `field-unknown`), then read-only.
         let read_only = || Refusal::ReadOnly(name.clone());
         if let Some(col) = column(spec.table, name) {
-            if is_read_only(spec, name) {
+            if is_read_only(spec, name) && !trusted.contains(name) {
                 return Err(read_only());
             }
             if out.top.iter().any(|(c, _)| *c == col.name) {

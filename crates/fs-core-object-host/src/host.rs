@@ -146,9 +146,21 @@ impl ObjectHost {
         actor: &PersonRef,
         now: i64,
     ) -> Result<Created, Refusal> {
+        self.create_trusted(kind, given, actor, now, &[]).await
+    }
+
+    /// The create of `create_for`, where the fields in `trusted` (the member words' own columns) may be written although read-only.
+    pub(crate) async fn create_trusted(
+        &self,
+        kind: &str,
+        given: &[(String, String)],
+        actor: &PersonRef,
+        now: i64,
+        trusted: &[String],
+    ) -> Result<Created, Refusal> {
         let spec = self.kind(kind)?;
         spec.offers("create")?;
-        let sorted = parts::sort(&spec, given)?;
+        let sorted = parts::sort_trusted(&spec, given, trusted)?;
         let requires = self.requirements(&spec, &sorted, actor)?;
         let object = new_id(now)?;
         let record = new_id(now)?;

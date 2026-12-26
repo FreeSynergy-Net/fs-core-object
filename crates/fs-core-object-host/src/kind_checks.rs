@@ -27,7 +27,7 @@ pub fn check_kinds(kinds: &[KindData]) -> Result<(), Refusal> {
             }
         }
     }
-    Ok(())
+    crate::members::check(kinds)
 }
 
 /// The names of the tables a kind writes: its own and those of its parts.
