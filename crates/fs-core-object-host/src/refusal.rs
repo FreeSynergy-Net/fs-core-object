@@ -38,6 +38,19 @@ pub enum Refusal {
     FieldTypeUnsupported(String),
     /// A value that does not fit its column; one problem per field.
     Invalid(Vec<Problem>),
+    /// A `read_only` or `refs` entry of a sheet names no field of its kind, or a reference field has no entry (or an entry is on a field that is
+    /// no reference): the sheet protects or points at nothing.
+    SheetEntryUnknown(String),
+    /// A table name a sheet would make is longer than the host builds or is no table word.
+    TableNameInvalid(String),
+    /// A module with more tables or fields than the host's limits allow.
+    ModuleTooLarge(String),
+    /// The host has built (and leaked) as many table sets as it may; a refused sheet counts too.
+    BuildSlotsUsedUp,
+    /// A reference field points at a kind that is neither in the sheet nor registered.
+    ReferenceTargetUnknown(String),
+    /// The kind does not offer this generic word (its sheet lists no word set that holds it); the module's own words do the work.
+    WordNotOffered(String),
     /// The store cannot do it now.
     Unavailable,
 }
@@ -62,6 +75,12 @@ impl Refusal {
             Self::MissingField(_) => "field-missing",
             Self::FieldTypeUnsupported(_) => "field-type-unsupported",
             Self::Invalid(_) => "value-invalid",
+            Self::SheetEntryUnknown(_) => "sheet-entry-unknown",
+            Self::TableNameInvalid(_) => "table-name-invalid",
+            Self::ModuleTooLarge(_) => "module-too-large",
+            Self::BuildSlotsUsedUp => "build-slots-used-up",
+            Self::ReferenceTargetUnknown(_) => "reference-target-unknown",
+            Self::WordNotOffered(_) => "word-not-offered",
             Self::Unavailable => "store-unavailable",
         }
     }

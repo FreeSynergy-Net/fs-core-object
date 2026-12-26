@@ -2,6 +2,7 @@
 //!
 //! Pattern: Value Object with a Builder - plain data about a kind, built by chained methods.
 
+use fs_core_format_sheet::{AiAccess, Sees, WordSet};
 use fs_objects::Table;
 
 use crate::parts::{PartSpec, RefSpec};
@@ -25,9 +26,13 @@ pub struct KindData {
     pub parts: Vec<PartSpec>,
     /// The kind each reference field points at; a reference field with no entry is refused (fail closed).
     pub refs: Vec<RefSpec>,
-    /// A shared kind (a language, a theme): every person may refer to AND read its records; any other kind is referred to and read by its
-    /// owner only. Set it only for kinds that are public to every person of the installation.
-    pub shared: bool,
+    /// Who sees a record beyond its owner. `Sees::Shared` (a language, a theme): every person may refer to AND read its records; every
+    /// other shape is read and referred to by the owner only until the host evaluates it (`Flag` and `Native` fail closed, never wider).
+    pub sees: Sees,
+    /// The generic word sets the kind offers.
+    pub sets: Vec<WordSet>,
+    /// How far an AI-origin act may go on this kind.
+    pub ai_access: AiAccess,
 }
 
 impl KindData {
@@ -42,7 +47,9 @@ impl KindData {
             read_only: Vec::new(),
             parts: Vec::new(),
             refs: Vec::new(),
-            shared: false,
+            sees: Sees::Owner,
+            sets: vec![WordSet::Records, WordSet::Trash, WordSet::Versions, WordSet::Read],
+            ai_access: AiAccess::No,
         }
     }
 
@@ -67,10 +74,32 @@ impl KindData {
         self
     }
 
+    /// The generic word `word` is offered when the kind lists a word set that holds it: `create` and `update` need `Records`, `delete`
+    /// (it moves a record to the trash) and `restore` need `Trash`, `list` needs `Records` or `Read`.
+    pub(crate) fn offers(&self, word: &'static str) -> Result<(), crate::Refusal> {
+        let has = |set: WordSet| self.sets.contains(&set);
+        let ok = match word {
+            "create" | "update" => has(WordSet::Records),
+            "delete" | "restore" => has(WordSet::Trash),
+            _ => has(WordSet::Records) || has(WordSet::Read),
+        };
+        if ok {
+            Ok(())
+        } else {
+            Err(crate::Refusal::WordNotOffered(format!("{}.{word}", self.kind)))
+        }
+    }
+
+    /// Whether every person may refer to and read the records of this kind.
+    #[must_use]
+    pub fn is_shared(&self) -> bool {
+        self.sees == Sees::Shared
+    }
+
     /// Every person may refer to and read the records of this kind.
     #[must_use]
     pub fn shared(mut self) -> Self {
-        self.shared = true;
+        self.sees = Sees::Shared;
         self
     }
 

@@ -14,7 +14,8 @@ use fs_objects::{Col, Domain, Step, Table};
 
 use crate::kind_data::KindData;
 use crate::module_plan::{Plan, Planned, plan_module, snake};
-use crate::module_types::{FieldType, KindSource, Limits};
+use crate::module_types::Limits;
+use fs_core_format_sheet::{FieldType, KindSource};
 use crate::parts::PartSpec;
 use crate::{ObjectHost, Refusal};
 
@@ -84,7 +85,9 @@ fn build_module(plans: &[Planned<'_>], limits: &Limits) -> (Vec<Table>, Vec<Kind
         let title = snake(&kind.title, limits.max_name).unwrap_or_default();
         let mut d = KindData::new(&kind.kind, table, &title).version(kind.version);
         d.read_only.clone_from(&kind.read_only);
-        d.shared = kind.shared;
+        d.sees.clone_from(&kind.sees);
+        d.sets.clone_from(&kind.sets);
+        d.ai_access = kind.ai_access;
         for (field, target) in &kind.refs {
             d = d.reference(field, target);
         }
@@ -138,11 +141,17 @@ impl ObjectHost {
                 }
                 seen_tables.push(lower);
             }
+            for (field, target) in &kind.refs {
+                let in_sheet = plans.iter().any(|(k, _, _)| k.kind == *target);
+                if !in_sheet && !have.iter().any(|h| h.kind == *target) {
+                    return Err(Refusal::ReferenceTargetUnknown(format!("{field}->{target}")));
+                }
+            }
             let title = snake(&kind.title, limits.max_name)?;
             let text_field = top
                 .fields
                 .iter()
-                .any(|(c, t, _)| *c == title && matches!(t, FieldType::Text | FieldType::FreeText));
+                .any(|(c, t, _)| *c == title && matches!(t, FieldType::Text | FieldType::FreeText | FieldType::Ref));
             if !text_field {
                 return Err(Refusal::MissingField(kind.title.clone()));
             }
@@ -178,7 +187,7 @@ impl ObjectHost {
         self.check_new(&prefix, &plans, &limits)?;
         // 2. take a build slot (also used up when the store refuses below), then build (leak)
         if *builds >= limits.max_modules {
-            return Err(Refusal::ModuleExists(prefix));
+            return Err(Refusal::BuildSlotsUsedUp);
         }
         *builds += 1;
         let (tables, data) = build_module(&plans, &limits);

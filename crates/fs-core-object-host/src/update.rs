@@ -36,6 +36,7 @@ impl ObjectHost {
         now: i64,
     ) -> Result<Created, Refusal> {
         let spec = self.kind(kind)?;
+        spec.offers("update")?;
         let actor = &caller::person(grant.call())?;
         let expect = Revision::from_number(expect).ok_or(Refusal::Changed)?;
         let (removes, rest) = split_removes(&spec, given);
@@ -136,6 +137,7 @@ impl ObjectHost {
         now: i64,
     ) -> Result<Created, Refusal> {
         let spec = self.kind(kind)?;
+        spec.offers("delete")?;
         let actor = &caller::person(grant.call())?;
         let expect = Revision::from_number(expect).ok_or(Refusal::Changed)?;
         let unit = lifecycle(
@@ -159,6 +161,7 @@ impl ObjectHost {
         now: i64,
     ) -> Result<Created, Refusal> {
         let spec = self.kind(kind)?;
+        spec.offers("restore")?;
         let actor = &caller::person(grant.call())?;
         let unit = lifecycle(
             &spec,

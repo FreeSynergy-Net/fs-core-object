@@ -32,7 +32,7 @@ mod update;
 pub use host::{Created, ObjectHost, RecordRow, RecordsPage};
 pub use kind_checks::{check_kinds, check_tables};
 pub use kind_data::KindData;
-pub use module_types::{FieldData, FieldType, KindSource, Limits, PartSource};
+pub use module_types::Limits;
 pub use parts::{PartSpec, RefSpec};
 pub use refusal::Refusal;
 #[cfg(feature = "samples")]

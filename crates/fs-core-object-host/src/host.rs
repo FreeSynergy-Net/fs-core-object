@@ -147,6 +147,7 @@ impl ObjectHost {
         now: i64,
     ) -> Result<Created, Refusal> {
         let spec = self.kind(kind)?;
+        spec.offers("create")?;
         let sorted = parts::sort(&spec, given)?;
         let requires = self.requirements(&spec, &sorted, actor)?;
         let object = new_id(now)?;
@@ -232,7 +233,7 @@ impl ObjectHost {
                 .read()
                 .unwrap_or_else(PoisonError::into_inner)
                 .iter()
-                .any(|k| k.kind == declared.target && k.shared);
+                .any(|k| k.kind == declared.target && k.is_shared());
             out.push(Require {
                 field: name,
                 need: Need::Live,
@@ -253,9 +254,10 @@ impl ObjectHost {
         limit: usize,
     ) -> Result<RecordsPage, Refusal> {
         let spec = self.kind(kind)?;
+        spec.offers("list")?;
         let person = caller::person(call)?;
         // A shared kind is read by every person (the same flag that lets everyone refer to it); any other kind by its owner only.
-        let sight = if spec.shared {
+        let sight = if spec.is_shared() {
             Sight::All
         } else {
             Sight::Owners(vec![person])

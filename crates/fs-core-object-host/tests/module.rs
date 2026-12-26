@@ -2,11 +2,32 @@
 
 mod support;
 
-use fs_core_object_host::{FieldData, FieldType, KindData, KindSource, ObjectHost, PartSource};
+use fs_core_format_sheet::{AiAccess, FieldData, FieldType, KindSource, PartSource, Sees, WordSet};
+use fs_core_object_host::{KindData, ObjectHost};
 use fs_objects::Store;
 use support::As;
 
 const T0: i64 = 1_794_823_200_000;
+
+/// The parts of a sheet kind that most rows do not care about: the owner sees it, every generic set is offered, no AI act.
+fn base() -> KindSource {
+    KindSource {
+        kind: String::new(),
+        key: String::new(),
+        version: 1,
+        title: "title".into(),
+        label: None,
+        fields: vec![],
+        parts: vec![],
+        refs: vec![],
+        read_only: vec![],
+        sees: Sees::Owner,
+        sets: vec![WordSet::Records, WordSet::Trash, WordSet::Versions, WordSet::Read],
+        ai_access: AiAccess::No,
+        extends: vec![],
+        forms: vec![],
+    }
+}
 
 fn fields(list: &[(&str, &str)]) -> Vec<(String, String)> {
     list.iter()
@@ -45,7 +66,7 @@ fn notes() -> KindSource {
         }],
         refs: vec![("related".into(), "Note".into())],
         read_only: vec![],
-        shared: false,
+        ..base()
     }
 }
 
@@ -61,7 +82,7 @@ fn tasks() -> KindSource {
         parts: vec![],
         refs: vec![("note".into(), "Note".into())],
         read_only: vec![],
-        shared: false,
+        ..base()
     }
 }
 
@@ -176,7 +197,7 @@ async fn a_host_registers_only_so_many_modules_and_a_refused_try_leaves_no_trace
         parts: vec![],
         refs: vec![],
         read_only: vec![],
-        shared: false,
+        ..base()
     };
     for n in 0..max {
         h.register_module(&format!("mod{n}"), &[tiny(n)], 0)
@@ -184,7 +205,7 @@ async fn a_host_registers_only_so_many_modules_and_a_refused_try_leaves_no_trace
             .unwrap();
     }
     let over = h.register_module("modover", &[tiny(max)], 0).await;
-    assert_eq!(over.unwrap_err().code(), "module-exists");
+    assert_eq!(over.unwrap_err().code(), "build-slots-used-up");
     assert_eq!(h.kind_version(&format!("Kind{max}")), None);
 }
 
@@ -197,7 +218,7 @@ fn one_kind(kind: &str) -> KindSource {
         parts: vec![],
         refs: vec![],
         read_only: vec![],
-        shared: false,
+        ..base()
     }
 }
 
@@ -227,7 +248,7 @@ async fn the_limits_are_a_host_setting_and_never_above_the_compiled_numbers() {
     let h = empty_host().await.with_limits(limited(1));
     h.register_module("a", &[one_kind("K")], 0).await.unwrap();
     let over = h.register_module("b", &[one_kind("L")], 0).await;
-    assert_eq!(over.unwrap_err().code(), "module-exists");
+    assert_eq!(over.unwrap_err().code(), "build-slots-used-up");
 }
 
 #[tokio::test]
@@ -242,11 +263,11 @@ async fn a_sheet_the_store_refuses_uses_up_a_build_slot_so_retries_cannot_grow_t
     let h = host_over(&path).await.with_limits(limited(3));
     for _ in 0..3 {
         let refused = h.register_module("a_b", &[one_kind("C")], 0).await;
-        assert_ne!(refused.unwrap_err().code(), "module-exists");
+        assert_ne!(refused.unwrap_err().code(), "build-slots-used-up");
     }
     // The slots are used up: nothing more is built, not even a good sheet.
     let more = h.register_module("fine", &[one_kind("Fine")], 0).await;
-    assert_eq!(more.unwrap_err().code(), "module-exists");
+    assert_eq!(more.unwrap_err().code(), "build-slots-used-up");
 }
 
 #[tokio::test]
@@ -285,4 +306,90 @@ async fn one_registration_at_a_time_two_calls_for_one_prefix_do_not_both_pass() 
         async move { second.register_module("same", &[one_kind("K")], 0).await },
     );
     assert_eq!(usize::from(one.is_ok()) + usize::from(two.is_ok()), 1);
+}
+
+fn code(r: Result<(), fs_core_object_host::Refusal>) -> &'static str {
+    r.unwrap_err().code()
+}
+
+#[tokio::test]
+async fn a_read_only_or_refs_entry_that_names_no_field_is_refused_and_nothing_is_built() {
+    let h = empty_host().await;
+    let mut misspelled = notes();
+    misspelled.read_only = vec!["tilte".into()];
+    assert_eq!(
+        code(h.register_module("notes", &[misspelled], 0).await),
+        "sheet-entry-unknown"
+    );
+    let mut ref_on_text = notes();
+    ref_on_text.refs.push(("body".into(), "Note".into()));
+    assert_eq!(
+        code(h.register_module("notes", &[ref_on_text], 0).await),
+        "sheet-entry-unknown"
+    );
+    let mut ref_without_entry = notes();
+    ref_without_entry.refs.clear();
+    assert_eq!(
+        code(h.register_module("notes", &[ref_without_entry], 0).await),
+        "sheet-entry-unknown"
+    );
+    // a row of a part may be named by number or for every row
+    let mut ok = notes();
+    ok.read_only = vec!["step-*-label".into(), "step-2-label".into()];
+    assert_eq!(h.register_module("notes", &[ok], 0).await, Ok(()));
+}
+
+#[tokio::test]
+async fn a_flag_that_is_no_bool_field_of_the_kind_is_refused() {
+    let h = empty_host().await;
+    let mut kind = notes();
+    kind.sees = Sees::Flag("body".into());
+    assert_eq!(
+        code(h.register_module("notes", &[kind], 0).await),
+        "sheet-entry-unknown"
+    );
+    let mut kind = notes();
+    kind.fields
+        .push(FieldData::optional("published", FieldType::Bool));
+    kind.sees = Sees::Flag("published".into());
+    assert_eq!(h.register_module("notes", &[kind], 0).await, Ok(()));
+}
+
+#[tokio::test]
+async fn a_reference_to_a_kind_that_is_neither_in_the_sheet_nor_registered_is_refused_at_registration() {
+    let h = empty_host().await;
+    assert_eq!(
+        code(h.register_module("tasks", &[tasks()], 0).await),
+        "reference-target-unknown"
+    );
+    assert_eq!(h.kind_version("Task"), None);
+    h.register_module("notes", &[notes()], 0).await.unwrap();
+    assert_eq!(h.register_module("tasks", &[tasks()], 0).await, Ok(()));
+}
+
+#[tokio::test]
+async fn a_module_with_too_many_tables_or_a_table_name_too_long_is_refused_with_its_own_code() {
+    let h = empty_host().await;
+    let many: Vec<KindSource> = (0..65)
+        .map(|n| KindSource {
+            kind: format!("K{n}"),
+            ..one_kind("K")
+        })
+        .collect();
+    assert_eq!(
+        code(h.register_module("big", &many, 0).await),
+        "module-too-large"
+    );
+    // module, kind and part names at their longest (48 bytes each) make a part table name past the bound
+    let longest = |c: char| std::iter::repeat_n(c, 48).collect::<String>();
+    let mut kind = one_kind(&longest('k'));
+    kind.parts = vec![PartSource {
+        name: longest('p'),
+        max: 2,
+        fields: vec![FieldData::required("label", FieldType::Text)],
+    }];
+    assert_eq!(
+        code(h.register_module(&longest('m'), &[kind], 0).await),
+        "table-name-invalid"
+    );
 }
