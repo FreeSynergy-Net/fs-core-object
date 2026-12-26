@@ -25,6 +25,7 @@ mod actor;
 mod annotation;
 mod composite;
 mod composite_words;
+mod container;
 mod declaration;
 mod digest;
 mod door;
@@ -51,6 +52,7 @@ pub use composite::{
     Composite, CompositeError, CompositeKind, Held, SlotSpec, at_least_as_strict_as_its_slots,
 };
 pub use composite_words::{CompositePlanned, CompositeWordError};
+pub use container::{ContainerError, OrderKey, Page, PageCursor, PageLimit, Place, Storage};
 pub use declaration::{
     AiCeiling, Declaration, RoleName, Share, Sight, SlotRule, Widens, declaration_of,
 };
