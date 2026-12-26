@@ -1,5 +1,5 @@
 //! The bounds of what a sheet may ask for. The sheet's own types (`KindSource`, `FieldType`, ...) belong to the format crate
-//! `fs-core-format-sheet`; the host takes those values and reads no sheet.
+//! `fs-format-fsp`; the host takes those values and reads no sheet.
 //!
 //! Pattern: Value Object - plain data of the bounds a sheet is held to.
 
@@ -38,7 +38,7 @@ impl Default for Limits {
             max_retries: 3,
             max_key_len: fs_object::OrderKey::MAX_LEN,
             max_page: 100,
-            max_part_rows: fs_core_format_sheet::MAX_PART_ROWS as usize,
+            max_part_rows: fs_format_fsp::MAX_PART_ROWS as usize,
             max_nest_nodes: 4096,
         }
     }

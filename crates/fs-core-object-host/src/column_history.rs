@@ -31,7 +31,7 @@ fn name_at(h: &Hist, v: u32) -> &str {
 
 /// The table of version 1 of `plan`: the columns that exist from the start, under the names they had then.
 fn first_table(plan: &Plan) -> Table {
-    let cols: Vec<(String, fs_core_format_sheet::FieldType, bool)> = plan
+    let cols: Vec<(String, fs_format_fsp::FieldType, bool)> = plan
         .hist
         .iter()
         .filter(|h| h.since <= 1)
