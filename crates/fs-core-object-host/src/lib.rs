@@ -20,7 +20,11 @@ mod column_history;
 mod extra;
 mod feed;
 mod fields;
+mod group_last_owner;
 mod group_lists;
+mod group_manage;
+mod group_managers;
+mod group_managers_tables;
 mod group_nest;
 mod group_nest_reads;
 mod group_page;
@@ -70,6 +74,14 @@ mod feed_tests;
 #[cfg(test)]
 mod group_guard_tests;
 #[cfg(test)]
+mod group_last_owner_tests;
+#[cfg(test)]
+mod group_managers_fixture;
+#[cfg(test)]
+mod group_managers_rights_tests;
+#[cfg(test)]
+mod group_managers_words_tests;
+#[cfg(test)]
 mod group_nest_tests;
 #[cfg(test)]
 mod group_race_tests;
@@ -102,6 +114,9 @@ mod support;
 mod update;
 
 pub use feed::{FeedCursor, FeedEntry, FeedPage};
+pub use group_last_owner::{OtherPeople, last_owner_may_depart};
+pub use group_manage::{GroupManage, ManageDecision, ManageRights, ManagersView};
+pub use group_managers::GroupAt;
 pub use group_page::{GroupPerson, GroupPersonsPage};
 pub use group_spec::{GroupSpec, MAX_DEPTH_CEILING};
 pub use host::{Created, ObjectHost, RecordRow, RecordsPage};
