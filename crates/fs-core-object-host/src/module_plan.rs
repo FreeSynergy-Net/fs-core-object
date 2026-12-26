@@ -157,8 +157,19 @@ fn check_entries(kind: &KindSource, limits: &Limits) -> Result<(), Refusal> {
             ));
         }
     }
+    // The refs and read-only entries a part declares on its own columns count like the generic `<part>-*-<field>` entries of the kind.
+    let mut refs: Vec<(String, String)> = kind.refs.clone();
+    let mut read_only: Vec<String> = kind.read_only.clone();
+    for p in &kind.parts {
+        for (column, target) in &p.refs {
+            refs.push((format!("{}-*-{column}", p.name), target.clone()));
+        }
+        for column in &p.read_only {
+            read_only.push(format!("{}-*-{column}", p.name));
+        }
+    }
     let is_known = |name: &str| known.iter().any(|(n, _)| n == name);
-    for name in &kind.read_only {
+    for name in &read_only {
         // `<part>-<n>-<field>` names one row; the same field of every row is `<part>-*-<field>`.
         let numbered = kind.parts.iter().any(|p| {
             p.fields.iter().any(|f| {
@@ -171,13 +182,13 @@ fn check_entries(kind: &KindSource, limits: &Limits) -> Result<(), Refusal> {
             return Err(Refusal::SheetEntryUnknown(name.clone()));
         }
     }
-    for (field, _) in &kind.refs {
+    for (field, _) in &refs {
         if !known.iter().any(|(n, is_ref)| n == field && *is_ref) {
             return Err(Refusal::SheetEntryUnknown(field.clone()));
         }
     }
     for (name, is_ref) in &known {
-        if *is_ref && !kind.refs.iter().any(|(f, _)| f == name) {
+        if *is_ref && !refs.iter().any(|(f, _)| f == name) {
             return Err(Refusal::SheetEntryUnknown(name.clone()));
         }
     }

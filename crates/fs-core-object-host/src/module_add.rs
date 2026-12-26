@@ -12,7 +12,7 @@
 use fs_core_format_sheet::KindSource;
 use fs_objects::Step;
 
-use crate::module::{build_module, leak};
+use crate::module_build::{build_module, leak};
 use crate::module_plan::{plan_module, snake};
 use crate::{ObjectHost, Refusal};
 

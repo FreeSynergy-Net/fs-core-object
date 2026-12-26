@@ -9,13 +9,12 @@
 //!
 //! Pattern: Builder (data in, `KindData` and tables out) over the store's registration of a domain.
 
-use fs_objects::spec::Logical;
-use fs_objects::{Col, Domain, Step, Table};
+use fs_objects::{Domain, Step, Table};
 
 use crate::kind_data::KindData;
-use crate::module_plan::{Plan, Planned, plan_module, snake};
+use crate::module_build::{build_module, leak};
+use crate::module_plan::{Planned, plan_module, snake};
 use crate::module_types::Limits;
-use crate::parts::PartSpec;
 use crate::{ObjectHost, Refusal};
 use fs_core_format_sheet::{FieldType, KindSource};
 
@@ -24,93 +23,6 @@ pub(crate) struct Registered {
     pub(crate) prefix: String,
     pub(crate) tables: Vec<Table>,
     pub(crate) steps: Vec<Step>,
-}
-
-pub(crate) fn leak<T: ?Sized>(boxed: Box<T>) -> &'static T {
-    Box::leak(boxed)
-}
-
-/// The logical type of a CHECKED field type (this one leaks the words of an enum).
-fn logical(t: &FieldType) -> Logical {
-    match t {
-        FieldType::Text => Logical::Text,
-        FieldType::FreeText => Logical::FreeText,
-        FieldType::Int => Logical::Int,
-        FieldType::Bool => Logical::Bool,
-        FieldType::Utc => Logical::Utc,
-        FieldType::Real => Logical::Real,
-        FieldType::Iri => Logical::Iri,
-        FieldType::Ref => Logical::Ref,
-        FieldType::Enum(words) => {
-            let words: Vec<&'static str> = words
-                .iter()
-                .map(|w| leak(w.clone().into_boxed_str()))
-                .collect();
-            Logical::Enum(leak(words.into_boxed_slice()))
-        }
-    }
-}
-
-/// The table of a plan, made `&'static` (call only after every check passed).
-fn build_table(plan: &Plan) -> Table {
-    let mut cols = vec![
-        Col::req("id", Logical::Ref),
-        Col::req("object", Logical::Ref),
-    ];
-    if plan.own.contains(&"position") {
-        cols.push(Col::req("position", Logical::Int));
-    }
-    for (name, field_type, required) in &plan.fields {
-        let name: &'static str = leak(name.clone().into_boxed_str());
-        let logical = logical(field_type);
-        cols.push(if *required {
-            Col::req(name, logical)
-        } else {
-            Col::opt(name, logical)
-        });
-    }
-    let constraints: Vec<&'static str> = vec![
-        "PRIMARY KEY (id)",
-        "FOREIGN KEY (object) REFERENCES objects(id) ON DELETE CASCADE",
-    ];
-    Table {
-        name: leak(plan.name.clone().into_boxed_str()),
-        cols: leak(cols.into_boxed_slice()),
-        constraints: leak(constraints.into_boxed_slice()),
-        indexes: &[],
-    }
-}
-
-/// Builds (leaks) the tables of CHECKED plans and the kinds over them. The tables of each kind (top table and parts) are one step: a
-/// kind added later appends a step, and the full sheet read again at the next start gives the same steps in the same order.
-pub(crate) fn build_module(
-    plans: &[Planned<'_>],
-    limits: &Limits,
-) -> (Vec<Vec<Table>>, Vec<KindData>) {
-    let mut tables: Vec<Vec<Table>> = Vec::new();
-    let mut data: Vec<KindData> = Vec::new();
-    for (kind, top, part_plans) in plans {
-        let table = leak(Box::new(build_table(top)));
-        let mut group: Vec<Table> = vec![*table];
-        // The title was checked as a text field of the kind.
-        let title = snake(&kind.title, limits.max_name).unwrap_or_default();
-        let mut d = KindData::new(&kind.kind, table, &title).version(kind.version);
-        d.read_only.clone_from(&kind.read_only);
-        d.sees.clone_from(&kind.sees);
-        d.sets.clone_from(&kind.sets);
-        d.ai_access = kind.ai_access;
-        for (field, target) in &kind.refs {
-            d = d.reference(field, target);
-        }
-        for (part, plan) in part_plans {
-            let t = leak(Box::new(build_table(plan)));
-            group.push(*t);
-            d = d.part(PartSpec::new(&part.name, t, part.max));
-        }
-        tables.push(group);
-        data.push(d);
-    }
-    (tables, data)
 }
 
 impl ObjectHost {
@@ -158,7 +70,11 @@ impl ObjectHost {
                 }
                 seen_tables.push(lower);
             }
-            for (field, target) in &kind.refs {
+            for (field, target) in kind
+                .refs
+                .iter()
+                .chain(kind.parts.iter().flat_map(|p| p.refs.iter()))
+            {
                 let in_sheet = plans.iter().any(|(k, _, _)| k.kind == *target);
                 if !in_sheet && !have.iter().any(|h| h.kind == *target) {
                     return Err(Refusal::ReferenceTargetUnknown(format!(
@@ -168,7 +84,11 @@ impl ObjectHost {
             }
             let title = snake(&kind.title, limits.max_name)?;
             let text_field = top.fields.iter().any(|(c, t, _)| {
-                *c == title && matches!(t, FieldType::Text | FieldType::FreeText | FieldType::Ref)
+                *c == title
+                    && matches!(
+                        t,
+                        FieldType::Text | FieldType::Name | FieldType::FreeText | FieldType::Ref
+                    )
             });
             if !text_field {
                 return Err(Refusal::MissingField(kind.title.clone()));

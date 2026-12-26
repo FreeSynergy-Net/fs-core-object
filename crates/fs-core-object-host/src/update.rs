@@ -106,6 +106,12 @@ impl ObjectHost {
                 });
             }
         }
+        let existing = if crate::part_rules::has_rules(&spec) {
+            crate::part_rules::load(&c, &spec, id).await?
+        } else {
+            Vec::new()
+        };
+        crate::part_rules::verify(&spec, existing, &rows, &gone)?;
         drop(c);
         let name = sorted
             .top

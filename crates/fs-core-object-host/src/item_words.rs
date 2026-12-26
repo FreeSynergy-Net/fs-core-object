@@ -13,13 +13,15 @@ use fs_objects::log::Kind;
 use fs_objects::{Need, Put, Stamp, Unit, put_and_log};
 
 use crate::change_rows::{RECORD, record};
+use crate::host::kebab;
 use crate::item_plans::{Act, Ctx};
 use crate::items::{Cover, Item, Loaded, etag, id_of, item_of, part_of};
 use crate::kind_data::KindData;
 use crate::parts::{PartSpec, column};
 use crate::{ObjectHost, Refusal, caller};
 
-/// The given fields of an item word, checked against the part: a column of the part, not a host column, not read-only, not a reference.
+/// The given fields of an item word, checked against the part: a column of the part, not a host column, not read-only (a reference is
+/// allowed and checked inside the unit).
 fn checked_fields(
     spec: &KindData,
     part: &PartSpec,
@@ -32,9 +34,7 @@ fn checked_fields(
         if spec.read_only.contains(&format!("{}-*-{name}", part.name)) {
             return Err(Refusal::ReadOnly(name.clone()));
         }
-        if matches!(c.logical, fs_objects::Logical::Ref) {
-            return Err(Refusal::FieldTypeUnsupported(name.clone()));
-        }
+        spec.check_name(&format!("{}-*-{}", part.name, kebab(c.name)), name, typed)?;
         if out.iter().any(|(n, _)| *n == c.name) {
             return Err(unknown());
         }
@@ -185,6 +185,9 @@ impl ObjectHost {
             .find(|r| id_of(ctx.part, &r.values).is_ok_and(|x| x == plan.target))
             .map(|r| item_of(ctx.part, &r.values))
             .transpose()?;
+        crate::part_rules::verify(spec, ctx.loaded.all.clone(), &plan.rows, &plan.gone)?;
+        let mut requires = vec![record(spec, ctx.container, Need::Live, actor)];
+        requires.extend(self.part_requirements(spec, ctx.part, ctx.given, actor)?);
         let unit = Unit {
             object: ctx.container,
             put: Put::Update {
@@ -197,7 +200,7 @@ impl ObjectHost {
             rows: plan.rows,
             changes: plan.changes,
             stamp: Stamp::default(),
-            requires: vec![record(spec, ctx.container, Need::Live, actor)],
+            requires,
             removes: plan.gone,
         };
         put_and_log(&self.store, &unit).await.map_err(|e| match e {
