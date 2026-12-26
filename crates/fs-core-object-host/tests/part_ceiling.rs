@@ -25,6 +25,7 @@ fn sheet(max: u32) -> KindSource {
             refs: vec![],
             read_only: vec![],
             one_of: None,
+            native_only: false,
             name: "line".into(),
             max,
             fields: vec![FieldData::required("text", FieldType::Text)],
@@ -41,6 +42,8 @@ fn sheet(max: u32) -> KindSource {
         ai_access: AiAccess::No,
         extends: vec![],
         forms: vec![],
+        member: None,
+        ordered_in: None,
     }
 }
 

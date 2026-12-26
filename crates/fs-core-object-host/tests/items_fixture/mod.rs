@@ -25,6 +25,7 @@ pub fn document(max: u32) -> KindSource {
             refs: vec![],
             read_only: vec![],
             one_of: None,
+            native_only: false,
             name: "paragraph".into(),
             max,
             fields: vec![
@@ -47,6 +48,8 @@ pub fn document(max: u32) -> KindSource {
         ai_access: AiAccess::No,
         extends: vec![],
         forms: vec![],
+        member: None,
+        ordered_in: None,
     }
 }
 

@@ -34,6 +34,8 @@ fn kind(name: &str, parts: Vec<PartSource>) -> KindSource {
         ai_access: AiAccess::No,
         extends: vec![],
         forms: vec![],
+        member: None,
+        ordered_in: None,
     }
 }
 
@@ -47,6 +49,7 @@ fn cards(target: &str) -> PartSource {
         refs: vec![("target".into(), target.into())],
         read_only: vec![],
         one_of: None,
+        native_only: false,
     }
 }
 

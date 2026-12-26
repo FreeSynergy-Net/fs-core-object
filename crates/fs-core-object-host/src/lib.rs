@@ -16,6 +16,7 @@
 
 mod caller;
 mod change_rows;
+mod column_history;
 mod extra;
 mod feed;
 mod fields;
@@ -37,6 +38,7 @@ mod members;
 mod module;
 mod module_add;
 mod module_build;
+mod module_hist;
 mod module_plan;
 mod module_types;
 mod part_rules;

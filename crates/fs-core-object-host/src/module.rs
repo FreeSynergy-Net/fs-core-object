@@ -129,12 +129,9 @@ impl ObjectHost {
             return Err(Refusal::BuildSlotsUsedUp);
         }
         *builds += 1;
-        let (groups, data) = build_module(&plans, &limits);
+        let (groups, kind_steps, data) = build_module(&plans, &limits);
         let tables: Vec<Table> = groups.iter().flatten().copied().collect();
-        let steps: Vec<Step> = groups
-            .iter()
-            .map(|g| Step::Create(leak(g.clone().into_boxed_slice())))
-            .collect();
+        let steps: Vec<Step> = kind_steps.into_iter().flatten().collect();
         self.register_built(&prefix, tables, steps, data, now)
             .await?;
         Ok(())
