@@ -161,6 +161,25 @@ async fn a_re_key_that_would_make_two_names_one_changes_nothing() {
         2
     );
     assert_eq!(keys(&again).await, ["other", "same"]);
+    // The rename is logged like a rename (old and new name); the keys alone are not.
+    let c = again.store.read().await;
+    let logged = c
+        .query(
+            "SELECT old_text, new_text FROM activity_change WHERE field = 'name' AND old_text IS NOT NULL",
+            vec![],
+        )
+        .await
+        .unwrap();
+    assert_eq!(logged.len(), 1, "one entry for the one rename");
+    let (old, new) = (
+        fs_objects::codec::get_text(&logged[0], 0).unwrap(),
+        fs_objects::codec::get_text(&logged[0], 1).unwrap(),
+    );
+    assert!(
+        old.eq_ignore_ascii_case("same") && new == "Other",
+        "{old} -> {new}"
+    );
+    drop(c);
     make(&again, Some(r), "c").await.unwrap();
     // A rename that names no member (a root, or an id nobody has) changes nothing.
     assert_eq!(
