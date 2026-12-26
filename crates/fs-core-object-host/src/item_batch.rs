@@ -238,17 +238,24 @@ impl ObjectHost {
             readings: Vec::new(),
             removes: gone,
         };
-        put_and_log(&self.store, &unit).await.map_err(|e| match e {
-            fs_objects::Error::Required { field } if field == RECORD => {
-                Tried(Refusal::RecordUnseen, false)
-            }
-            fs_objects::Error::Required { field } => Tried(Refusal::ReferenceUnseen(field), false),
-            fs_objects::Error::NotFound(_) => Tried(Refusal::RecordUnseen, false),
-            fs_objects::Error::Changed { .. } => Tried(Refusal::Changed, true),
-            other if crate::item_place::is_rank_clash(&other) => Tried(Refusal::OrderRaced, true),
-            other => Tried(other.into(), false),
-        })?;
+        put_and_log(&self.store, &unit)
+            .await
+            .map_err(written_as_tried)?;
         Ok(())
+    }
+}
+
+/// What a refused write is to the batch: only a lost race on the revision or on the order key is worth a new read.
+fn written_as_tried(e: fs_objects::Error) -> Tried {
+    match e {
+        fs_objects::Error::Required { field } if field == RECORD => {
+            Tried(Refusal::RecordUnseen, false)
+        }
+        fs_objects::Error::Required { field } => Tried(Refusal::ReferenceUnseen(field), false),
+        fs_objects::Error::NotFound(_) => Tried(Refusal::RecordUnseen, false),
+        fs_objects::Error::Changed { .. } => Tried(Refusal::Changed, true),
+        other if crate::item_place::is_rank_clash(&other) => Tried(Refusal::OrderRaced, true),
+        other => Tried(other.into(), false),
     }
 }
 
