@@ -2,7 +2,7 @@
 
 #![allow(dead_code)]
 
-use fs_core_command::{Command, Mode, ParamName, Target, encode};
+use fs_core_command::{Command, Mode, Param, ParamName, Target, encode};
 use fs_core_connector::Answer;
 use fs_core_object_host::{KindData, ObjectHost};
 use fs_core_object_serve::{Decide, Served, Serving};
@@ -71,7 +71,7 @@ pub fn word_in(mode: Mode, module: &str, word: &str, params: &[(&str, &str)]) ->
     };
     let params = params
         .iter()
-        .map(|(n, v)| (ParamName::parse(n).unwrap(), (*v).to_owned()))
+        .map(|(n, v)| (ParamName::parse(n).unwrap(), Param::Text((*v).to_owned())))
         .collect();
     encode(&Command::new(mode, target, params).unwrap()).unwrap()
 }
