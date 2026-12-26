@@ -37,6 +37,7 @@ mod item_words;
 mod items;
 mod kind_checks;
 mod kind_data;
+mod layer;
 mod member_format;
 mod member_keys;
 mod member_list;
@@ -67,6 +68,8 @@ mod group_tests;
 #[cfg(test)]
 mod key_tests;
 #[cfg(test)]
+mod layer_tests;
+#[cfg(test)]
 mod race_tests;
 mod ref_spec;
 mod refusal;
@@ -88,6 +91,7 @@ pub use item_batch::{ItemOp, MAX_BATCH};
 pub use items::Item;
 pub use kind_checks::{check_kinds, check_tables};
 pub use kind_data::KindData;
+pub use layer::LayerSpec;
 pub use member_list::{Member, MembersPage};
 pub use members::MemberSpec;
 pub use module_types::Limits;
