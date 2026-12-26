@@ -1,0 +1,72 @@
+//! The walks over the nests of groups: every group a start group reaches DOWN (the groups whose people it gains) or UP (the groups that
+//! gain its people), over live groups only, with the number of levels. Both are bounded by the number of groups one walk may meet and by
+//! the compiled depth ceiling, so a stored graph can never make a walk run away.
+//!
+//! Pattern: breadth-first walk with a visited set, one query per level (the frontier in chunks).
+
+use std::collections::BTreeSet;
+
+use fs_core_value::ObjectId;
+use fs_objects::codec::{get_id, id_value};
+
+use crate::group_spec::MAX_DEPTH_CEILING;
+use crate::{ObjectHost, Refusal};
+
+/// The ids of one frontier a query takes at once.
+const CHUNK: usize = 400;
+
+/// What a walk met: the start and every group it reached, and how many levels below (or above) the start it went.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Reach {
+    /// The start and every live group reached, in id order.
+    pub(crate) groups: BTreeSet<ObjectId>,
+    /// The levels the walk went (0 = the start has no edge).
+    pub(crate) height: u32,
+}
+
+impl ObjectHost {
+    /// The groups `start` reaches over live nest edges: `down` follows holder to held (the groups whose people `start` gains), else held to
+    /// holder (the groups that gain the people of `start`).
+    pub(crate) async fn nest_reach(&self, start: ObjectId, down: bool) -> Result<Reach, Refusal> {
+        let (from, to) = if down {
+            ("object", "held")
+        } else {
+            ("held", "object")
+        };
+        let mut groups = BTreeSet::from([start]);
+        let mut frontier = vec![start];
+        let mut height = 0;
+        let c = self.store.read().await;
+        while !frontier.is_empty() {
+            let mut next = BTreeSet::new();
+            for chunk in frontier.chunks(CHUNK) {
+                let marks = vec!["?"; chunk.len()].join(", ");
+                let sql = format!(
+                    "SELECT n.{to} FROM fs_group_nest n JOIN objects o ON o.id = n.{to} \
+                     WHERE o.deleted IS NULL AND n.{from} IN ({marks})"
+                );
+                let rows = c
+                    .query(&sql, chunk.iter().map(|i| id_value(*i)).collect())
+                    .await?;
+                for row in &rows {
+                    let id = get_id(row, 0)?;
+                    if groups.insert(id) {
+                        next.insert(id);
+                    }
+                }
+            }
+            if groups.len() > self.limits.max_nest_nodes {
+                return Err(Refusal::NestTooWide);
+            }
+            if next.is_empty() {
+                break;
+            }
+            height += 1;
+            if height > u32::from(MAX_DEPTH_CEILING) {
+                return Err(Refusal::NestTooDeep);
+            }
+            frontier = next.into_iter().collect();
+        }
+        Ok(Reach { groups, height })
+    }
+}

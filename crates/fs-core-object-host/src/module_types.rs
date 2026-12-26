@@ -22,6 +22,8 @@ pub struct Limits {
     pub max_page: usize,
     /// The most rows one owned part may be declared with (`max` of a part); the sheet format has the same ceiling.
     pub max_part_rows: usize,
+    /// The most groups one walk of the nests may meet (the compiled ceiling is 4096); more is `nest-too-wide`.
+    pub max_nest_nodes: usize,
 }
 
 impl Default for Limits {
@@ -34,6 +36,7 @@ impl Default for Limits {
             max_retries: 3,
             max_page: 100,
             max_part_rows: fs_core_format_sheet::MAX_PART_ROWS as usize,
+            max_nest_nodes: 4096,
         }
     }
 }

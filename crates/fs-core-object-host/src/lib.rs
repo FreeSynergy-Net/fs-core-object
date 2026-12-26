@@ -20,9 +20,14 @@ mod column_history;
 mod extra;
 mod feed;
 mod fields;
+mod group_lists;
+mod group_nest;
+mod group_nest_reads;
 mod group_page;
+mod group_release;
 mod group_spec;
 mod group_tables;
+mod group_walk;
 mod group_words;
 mod host;
 mod item_batch;
@@ -51,6 +56,10 @@ mod parts;
 extern crate self as fs_core_object_host;
 #[cfg(test)]
 mod feed_tests;
+#[cfg(test)]
+mod group_nest_tests;
+#[cfg(test)]
+mod group_race_tests;
 #[cfg(test)]
 mod group_tests;
 #[cfg(test)]
