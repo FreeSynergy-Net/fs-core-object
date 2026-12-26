@@ -56,8 +56,33 @@ pub enum ItemOp {
     },
 }
 
-/// The most operations of one batch.
-pub const MAX_BATCH: usize = 256;
+/// The most operations of one batch, whatever the kind says (the unit stays bounded).
+pub const MAX_BATCH: usize = 8192;
+
+/// A refusal of one attempt, and whether the write lost a race on the container's revision (so a new read may succeed).
+struct Tried(Refusal, bool);
+
+impl From<Refusal> for Tried {
+    fn from(r: Refusal) -> Self {
+        Self(r, false)
+    }
+}
+
+impl ItemOp {
+    fn part(&self) -> &str {
+        match self {
+            Self::Put { part, .. } | Self::Move { part, .. } | Self::Remove { part, .. } => part,
+        }
+    }
+
+    /// The existing row the operation names (`None` for a new part).
+    fn item_id(&self) -> Option<ObjectId> {
+        match self {
+            Self::Put { item, .. } => item.as_ref().map(|i| i.0),
+            Self::Move { item, .. } | Self::Remove { item, .. } => Some(item.0),
+        }
+    }
+}
 
 type Written = Vec<RowWrite<'static>>;
 type Gone = Vec<RowRemove<'static>>;
@@ -67,7 +92,7 @@ impl ObjectHost {
     /// nothing. The part rules are checked on the end state of the whole batch.
     ///
     /// # Errors
-    /// an empty batch or one over [`MAX_BATCH`] is `value-invalid`; the refusals of the item words (`record-unseen`, `part-unknown`, `part-full`, `item-unseen`,
+    /// an empty batch, one longer than the sum of the part maxima of the kind (and never over [`MAX_BATCH`]) is `value-invalid` (an item named twice is too); the refusals of the item words (`record-unseen`, `part-unknown`, `part-full`, `item-unseen`,
     /// `changed`, field refusals) and the part rules (`duplicate`, `sum-mismatch`, `still-named`, `name-unknown`) on the end state.
     pub async fn items_apply(
         &self,
@@ -77,20 +102,37 @@ impl ObjectHost {
         grant: &WriteGrant<'_>,
         now: i64,
     ) -> Result<(), Refusal> {
-        if ops.is_empty() || ops.len() > MAX_BATCH {
+        let spec = self.kind(kind)?;
+        // The bound is data: the parts of the kind can hold at most the sum of their maxima, so a batch longer than that cannot be valid.
+        let most = spec
+            .parts
+            .iter()
+            .map(|p| p.max as usize)
+            .sum::<usize>()
+            .clamp(1, MAX_BATCH);
+        let named_twice = ops.iter().enumerate().any(|(i, a)| {
+            ops[..i].iter().any(|b| {
+                a.part() == b.part() && a.item_id().is_some() && a.item_id() == b.item_id()
+            })
+        });
+        if ops.is_empty() || ops.len() > most || named_twice {
             return Err(Refusal::Invalid(vec![fs_objects::Problem {
                 field: "items".to_owned(),
-                reason: "batch-size".to_owned(),
+                reason: "batch-invalid".to_owned(),
             }]));
         }
-        let spec = self.kind(kind)?;
         spec.offers("update")?;
         let actor = caller::person(grant.call())?;
         let mut tries = 0;
         loop {
             match self.batch_attempt(&spec, container, ops, &actor, now).await {
-                Err(Refusal::Changed) if tries < self.limits.max_retries => tries += 1,
-                other => return other,
+                // Only a write that lost a race on the container's revision is read and tried again; an etag the CALLER handed in that
+                // is stale is the caller's answer (`changed`) at once.
+                Err(Tried(Refusal::Changed, true)) if tries < self.limits.max_retries => {
+                    tries += 1;
+                }
+                Err(Tried(refusal, _)) => return Err(refusal),
+                Ok(()) => return Ok(()),
             }
         }
     }
@@ -102,7 +144,7 @@ impl ObjectHost {
         ops: &[ItemOp],
         actor: &fs_core_value::PersonRef,
         now: i64,
-    ) -> Result<(), Refusal> {
+    ) -> Result<(), Tried> {
         let mut work: Vec<(String, Loaded)> = Vec::new();
         let (mut rows, mut gone, mut changes): (Written, Gone, Vec<FieldChange>) =
             (Vec::new(), Vec::new(), Vec::new());
@@ -190,11 +232,13 @@ impl ObjectHost {
             removes: gone,
         };
         put_and_log(&self.store, &unit).await.map_err(|e| match e {
-            fs_objects::Error::Required { field } if field == RECORD => Refusal::RecordUnseen,
-            fs_objects::Error::Required { field } => Refusal::ReferenceUnseen(field),
-            fs_objects::Error::NotFound(_) => Refusal::RecordUnseen,
-            fs_objects::Error::Changed { .. } => Refusal::Changed,
-            other => other.into(),
+            fs_objects::Error::Required { field } if field == RECORD => {
+                Tried(Refusal::RecordUnseen, false)
+            }
+            fs_objects::Error::Required { field } => Tried(Refusal::ReferenceUnseen(field), false),
+            fs_objects::Error::NotFound(_) => Tried(Refusal::RecordUnseen, false),
+            fs_objects::Error::Changed { .. } => Tried(Refusal::Changed, true),
+            other => Tried(other.into(), false),
         })?;
         Ok(())
     }

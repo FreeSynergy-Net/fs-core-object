@@ -229,3 +229,68 @@ async fn a_new_step_and_an_argument_that_names_it_pass_together_and_one_bad_oper
     let empty = h.items_apply("Workflow", w, &[], &g, T0 + 4).await;
     assert_eq!(empty.unwrap_err().code(), "value-invalid");
 }
+
+#[tokio::test]
+async fn two_puts_at_the_end_get_two_ordered_keys_and_a_batch_over_the_bound_is_refused() {
+    let h = host().await;
+    let w = make(&h, TWO).await.unwrap();
+    let v = me(1);
+    let g = v.write().unwrap();
+    let step = |id: &str| ItemOp::Put {
+        part: "step".into(),
+        item: None,
+        place: Place::Last,
+        given: given(&[("step-id", id), ("flow", "continue")]),
+    };
+    h.items_apply("Workflow", w, &[step("b"), step("c")], &g, T0 + 1)
+        .await
+        .unwrap();
+    let steps = ids(&h, w, "step").await;
+    let keys: Vec<_> = steps.iter().map(|i| i.key).collect();
+    assert_eq!(steps.len(), 3);
+    assert!(keys.windows(2).all(|p| p[0] < p[1]), "{keys:?}");
+    // the two parts of the kind hold 20 rows each: a batch of 41 cannot be valid
+    let too_long: Vec<ItemOp> = (0..41).map(|i| step(&format!("s{i}"))).collect();
+    let refused = h.items_apply("Workflow", w, &too_long, &g, T0 + 2).await;
+    assert_eq!(refused.unwrap_err().code(), "value-invalid");
+}
+
+#[tokio::test]
+async fn an_item_named_twice_a_stranger_and_a_stale_etag_write_nothing() {
+    let h = host().await;
+    let w = make(&h, TWO).await.unwrap();
+    let step = ids(&h, w, "step").await.remove(0);
+    let v = me(1);
+    let g = v.write().unwrap();
+    let twice = [
+        ItemOp::Move {
+            part: "step".into(),
+            item: (step.id, step.etag.clone()),
+            place: Place::Last,
+        },
+        ItemOp::Move {
+            part: "step".into(),
+            item: (step.id, step.etag.clone()),
+            place: Place::Last,
+        },
+    ];
+    let refused = h.items_apply("Workflow", w, &twice, &g, T0 + 1).await;
+    assert_eq!(refused.unwrap_err().code(), "value-invalid");
+    // a stranger: the container is not theirs, nothing is written
+    let other = me(2);
+    let og = other.write().unwrap();
+    let one = [ItemOp::Remove {
+        part: "step".into(),
+        item: (step.id, step.etag.clone()),
+    }];
+    let stranger = h.items_apply("Workflow", w, &one, &og, T0 + 2).await;
+    assert_eq!(stranger.unwrap_err().code(), "record-unseen");
+    // a stale etag handed in by the caller is `changed` at once and nothing is written
+    let stale = [ItemOp::Remove {
+        part: "step".into(),
+        item: (step.id, "not-the-etag".into()),
+    }];
+    let changed = h.items_apply("Workflow", w, &stale, &g, T0 + 3).await;
+    assert_eq!(changed.unwrap_err().code(), "changed");
+    assert_eq!(ids(&h, w, "step").await.len(), 1);
+}
