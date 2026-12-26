@@ -89,7 +89,7 @@ pub(crate) fn plan_table(
         if crate::sql_words::refused(&col) {
             return Err(Refusal::ColumnName(f.name.clone()));
         }
-        let reserved = ["id", "object", "position", "expect"];
+        let reserved = ["id", "object", "position", "rank", "expect"];
         if reserved.contains(&col.as_str()) || hist.iter().any(|h| h.name == col) {
             return Err(Refusal::ColumnName(f.name.clone()));
         }
@@ -129,7 +129,7 @@ pub(crate) fn plan_table(
     }
     check_history(&hist)?;
     let own: &'static [&'static str] = if part {
-        &["id", "object", "position"]
+        &["id", "object", "position", "rank"]
     } else {
         &["id", "object"]
     };

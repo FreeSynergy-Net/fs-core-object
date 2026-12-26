@@ -4,13 +4,13 @@
 
 use fs_core_value::ObjectId;
 use fs_object::{OrderKey, Place};
-use fs_objects::codec::{id_text, id_value, int};
+use fs_objects::codec::{id_text, id_value, int, text};
 use fs_objects::log::FieldChange;
 use fs_objects::log_codec::LogValue;
 use fs_objects::{RowRemove, RowWrite};
 use turso::Value;
 
-use crate::change_rows::{old_logged, position_of};
+use crate::change_rows::{old_logged, position_of, rank_of};
 use crate::host::kebab;
 use crate::item_place::placed;
 use crate::items::{Cover, Loaded, etag, id_of};
@@ -51,6 +51,8 @@ pub(crate) struct Ctx<'a> {
     pub(crate) loaded: &'a Loaded,
     pub(crate) given: &'a [(&'static str, String)],
     pub(crate) now: i64,
+    /// The longest order key this host stores (`Limits::max_key_len`).
+    pub(crate) max_key_len: usize,
 }
 
 impl Ctx<'_> {
@@ -73,53 +75,40 @@ impl Ctx<'_> {
         format!("{}.{}", self.part.name, kebab(column))
     }
 
-    /// The rows to write when the keys of the container had to be spread again.
-    fn spread(&self, spread: &[(ObjectId, OrderKey)], plan: &mut Plan<'static>) {
+    /// The number of a new part: one above the highest of the container, never a number taken before by a part still there.
+    fn next_number(&self) -> i64 {
         let at = position_of(self.part);
-        for (id, key) in spread {
-            let Some(row) = self
-                .loaded
-                .rows
-                .iter()
-                .find(|r| id_of(self.part, r).is_ok_and(|x| x == *id))
-            else {
-                continue;
-            };
-            if matches!(row.get(at), Some(Value::Integer(k)) if *k == key.get()) {
-                continue;
-            }
-            let mut values = row.clone();
-            values[at] = int(key.get());
-            let old = match row.get(at) {
-                Some(Value::Integer(k)) => Some(LogValue::Int(*k)),
+        self.loaded
+            .rows
+            .iter()
+            .filter_map(|r| match r.get(at) {
+                Some(Value::Integer(n)) => Some(*n),
                 _ => None,
-            };
-            plan.changes.push(FieldChange {
-                field: self.label("position"),
-                row_key: Some(id_text(*id)),
-                old,
-                new: Some(LogValue::Int(key.get())),
-            });
-            plan.rows.push(RowWrite {
-                table: self.part.table,
-                key: &["id"],
-                values,
-            });
+            })
+            .max()
+            .map_or(1, |n| n.saturating_add(1))
+    }
+
+    /// A key refused when it passes the bound of this host (`Limits::max_key_len`).
+    fn bounded(&self, key: OrderKey) -> Result<OrderKey, Refusal> {
+        if key.as_str().len() > self.max_key_len {
+            return Err(Refusal::Container(fs_object::ContainerError::KeyTooLong));
         }
+        Ok(key)
     }
 
     pub(crate) fn create(&self, place: Place) -> Result<Plan<'static>, Refusal> {
         if self.loaded.rows.len() >= self.part.max as usize {
             return Err(Refusal::PartFull(self.part.name.clone()));
         }
-        let (key, spread) = placed(self.part, &self.loaded.rows, None, place)?;
+        let key = self.bounded(placed(self.part, &self.loaded.rows, None, place)?)?;
         let id = fs_objects::new_id(self.now)?;
         let mut plan = empty_plan(id);
-        self.spread(&spread, &mut plan);
         let own = [
             ("id", id_value(id)),
             ("object", id_value(self.container)),
-            ("position", int(key.get())),
+            ("position", int(self.next_number())),
+            ("rank", text(key.as_str())),
         ];
         let (values, logged) = row_of(
             self.part.table,
@@ -175,22 +164,21 @@ impl Ctx<'_> {
         if matches!(place, Place::After(a) if a == id) {
             return Err(Refusal::ItemUnseen);
         }
-        let (key, spread) = placed(self.part, &self.loaded.rows, Some(id), place)?;
+        let key = self.bounded(placed(self.part, &self.loaded.rows, Some(id), place)?)?;
         let mut plan = empty_plan(id);
-        self.spread(&spread, &mut plan);
-        let at = position_of(self.part);
+        let at = rank_of(self.part);
         let old = match current.get(at) {
-            Some(Value::Integer(k)) => *k,
-            _ => 0,
+            Some(Value::Text(k)) => k.clone(),
+            _ => String::new(),
         };
         plan.changes.push(FieldChange {
-            field: self.label("position"),
+            field: self.label("rank"),
             row_key: Some(id_text(id)),
-            old: Some(LogValue::Int(old)),
-            new: Some(LogValue::Int(key.get())),
+            old: Some(LogValue::Text(old)),
+            new: Some(LogValue::Text(key.as_str().to_owned())),
         });
         let mut values = current.clone();
-        values[at] = int(key.get());
+        values[at] = text(key.as_str());
         plan.rows.push(RowWrite {
             table: self.part.table,
             key: &["id"],

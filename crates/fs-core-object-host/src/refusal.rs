@@ -50,6 +50,8 @@ pub enum Refusal {
     NameUnknown(String),
     /// A refusal of the container values: a cursor, an order key or a page limit.
     Container(fs_object::ContainerError),
+    /// Writers kept taking the same place in one container, more often than the retry bound allows.
+    OrderRaced,
     /// Two kinds (or a kind and one of its parts) write the same table: their rows would mix.
     TableShared(String),
     /// A kind of this name is already served: a second description of it is refused.
@@ -182,6 +184,7 @@ impl Refusal {
             Self::StillNamed(_) => "still-named",
             Self::NameUnknown(_) => "name-unknown",
             Self::Container(e) => e.code(),
+            Self::OrderRaced => "order-raced",
             Self::TableShared(_) => "table-shared",
             Self::KindExists(_) => "kind-exists",
             Self::ReadOnly(_) => "field-read-only",

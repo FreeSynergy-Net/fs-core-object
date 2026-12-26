@@ -81,10 +81,12 @@ pub enum Place {
     After(ObjectId),
 }
 
-/// An opaque cursor: the last order key and child id of a page, so the next page starts after it. A create or a remove during a long read
+/// An opaque cursor: the container, the last order key and the child id of a page, so the next page starts after it (a cursor of one
+/// container is refused by every other). A create or a remove during a long read
 /// neither skips nor repeats a child. Its text is only for handing back to the host.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PageCursor {
+    container: ObjectId,
     key: OrderKey,
     id: ObjectId,
 }
@@ -92,9 +94,14 @@ pub struct PageCursor {
 const CURSOR_PREFIX: &str = "c1.";
 
 impl PageCursor {
-    /// The cursor after the child `id` that sits at `key`.
-    pub fn after(key: OrderKey, id: ObjectId) -> Self {
-        Self { key, id }
+    /// The cursor after the child `id` that sits at `key` in `container`.
+    pub fn after(container: ObjectId, key: OrderKey, id: ObjectId) -> Self {
+        Self { container, key, id }
+    }
+
+    /// The container this cursor belongs to.
+    pub const fn container(&self) -> ObjectId {
+        self.container
     }
 
     /// The order key the next page starts after.
@@ -109,7 +116,12 @@ impl PageCursor {
 
     /// The text of the cursor (to hand to a caller).
     pub fn to_text(&self) -> String {
-        format!("{CURSOR_PREFIX}{}.{}", self.key.as_str(), self.id)
+        format!(
+            "{CURSOR_PREFIX}{}.{}.{}",
+            self.container,
+            self.key.as_str(),
+            self.id
+        )
     }
 
     /// A cursor from its text; refused when it is not exactly the shape [`PageCursor::to_text`] makes.
@@ -117,12 +129,16 @@ impl PageCursor {
         let rest = text
             .strip_prefix(CURSOR_PREFIX)
             .ok_or(ContainerError::BadCursor)?;
+        let (container, rest) = rest.split_once('.').ok_or(ContainerError::BadCursor)?;
         let (key, id) = rest.split_once('.').ok_or(ContainerError::BadCursor)?;
+        let container = container
+            .parse::<ObjectId>()
+            .map_err(|_| ContainerError::BadCursor)?;
         let key = OrderKey::from_stored(key).map_err(|_| ContainerError::BadKey)?;
         let id = id
             .parse::<ObjectId>()
             .map_err(|_| ContainerError::BadCursor)?;
-        let cursor = Self { key, id };
+        let cursor = Self { container, key, id };
         // One spelling per cursor: a text that parses to another text is not ours.
         if cursor.to_text() == text {
             Ok(cursor)
