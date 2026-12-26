@@ -35,6 +35,7 @@ fn kind(version: u32, fields: Vec<FieldData>) -> KindSource {
         forms: vec![],
         member: None,
         ordered_in: None,
+        word_written: vec![],
     }
 }
 
@@ -188,7 +189,9 @@ async fn a_retired_column_is_dropped_and_the_rest_stays() {
 #[tokio::test]
 async fn a_history_the_host_cannot_carry_is_refused_and_nothing_is_built() {
     let h = host(":memory:").await;
-    let code = |r: Result<(), fs_core_object_host::Refusal>| r.unwrap_err().code();
+    let code = |r: Result<fs_core_object_host::ModuleKey, fs_core_object_host::Refusal>| {
+        r.unwrap_err().code()
+    };
     // a required column that joins later has no value for the rows that exist
     let bare = since(FieldData::required("kind", FieldType::Int), 2);
     assert_eq!(

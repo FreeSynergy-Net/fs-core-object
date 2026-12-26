@@ -50,6 +50,7 @@ pub fn document(max: u32) -> KindSource {
         forms: vec![],
         member: None,
         ordered_in: None,
+        word_written: vec![],
     }
 }
 

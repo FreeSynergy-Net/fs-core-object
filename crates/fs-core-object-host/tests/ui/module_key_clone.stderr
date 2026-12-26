@@ -1,0 +1,5 @@
+error[E0277]: the trait bound `ModuleKey: Clone` is not satisfied
+ --> tests/ui/module_key_clone.rs:4:6
+  |
+4 |     <ModuleKey as Clone>::clone(key)
+  |      ^^^^^^^^^ the trait `Clone` is not implemented for `ModuleKey`
