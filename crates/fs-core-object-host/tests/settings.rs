@@ -25,8 +25,21 @@ const SETTINGS: Table = Table {
     ],
     indexes: &[],
 };
-const NAMED: Table = Table {
-    name: "me_named",
+const LANGUAGE: Table = Table {
+    name: "me_language",
+    cols: &[
+        Col::req("id", Ref),
+        Col::req("object", Ref),
+        Col::req("title", Text),
+    ],
+    constraints: &[
+        "PRIMARY KEY (id)",
+        "FOREIGN KEY (object) REFERENCES objects(id) ON DELETE CASCADE",
+    ],
+    indexes: &[],
+};
+const THEME: Table = Table {
+    name: "me_theme",
     cols: &[
         Col::req("id", Ref),
         Col::req("object", Ref),
@@ -44,8 +57,8 @@ fn specs() -> Vec<KindData> {
         KindData::new("PersonSettings", &SETTINGS, "title")
             .reference("language", "LanguageTag")
             .reference("theme", "Theme"),
-        KindData::new("LanguageTag", &NAMED, "title").shared(),
-        KindData::new("Theme", &NAMED, "title").shared(),
+        KindData::new("LanguageTag", &LANGUAGE, "title").shared(),
+        KindData::new("Theme", &THEME, "title").shared(),
     ]
 }
 
@@ -60,8 +73,8 @@ async fn host() -> ObjectHost {
     let domain = Domain::new(
         "me",
         "me",
-        &[SETTINGS, NAMED],
-        &[Step::Create(&[SETTINGS, NAMED])],
+        &[SETTINGS, LANGUAGE, THEME],
+        &[Step::Create(&[SETTINGS, LANGUAGE, THEME])],
     );
     store.register_domain(&domain, 0).await.unwrap();
     ObjectHost::new(store, specs()).unwrap()

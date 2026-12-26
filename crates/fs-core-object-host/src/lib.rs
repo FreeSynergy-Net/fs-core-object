@@ -25,7 +25,7 @@ mod samples;
 mod update;
 
 pub use host::{Created, KindData, ObjectHost, RecordRow, RecordsPage};
-pub use parts::{PartSpec, RefSpec, check_kinds};
+pub use parts::{PartSpec, RefSpec, check_kinds, check_tables};
 pub use refusal::Refusal;
 #[cfg(feature = "samples")]
 pub use samples::{SAMPLE_PERSON, SampleProblem, SampleSet};

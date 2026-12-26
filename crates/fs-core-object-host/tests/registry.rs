@@ -53,3 +53,35 @@ async fn a_kind_with_a_bad_column_or_a_repeated_kind_never_starts_a_host() {
     let host = ObjectHost::new(plans_store(":memory:").await, Vec::<KindData>::new()).unwrap();
     assert_eq!(host.kind_version("Plan"), None);
 }
+
+#[tokio::test]
+async fn two_kinds_over_one_table_are_refused_at_start_and_at_registration() {
+    use fs_core_object_host::PartSpec;
+    // The tag kind over the PLAN table, and a plan whose part is the plan table itself.
+    let same_table = KindData::new("Tag", &plans_fixture::PLAN, "title");
+    let at_start = ObjectHost::new(
+        plans_store(":memory:").await,
+        vec![plan_spec(), same_table.clone()],
+    );
+    assert_eq!(at_start.err().map(|r| r.code()), Some("table-shared"));
+    let host = ObjectHost::new(plans_store(":memory:").await, vec![plan_spec()]).unwrap();
+    assert_eq!(
+        host.register_kind(same_table).unwrap_err().code(),
+        "table-shared"
+    );
+    let own_part = KindData::new("Tag", &plans_fixture::TAG, "title").part(PartSpec::new(
+        "again",
+        &plans_fixture::TAG,
+        2,
+    ));
+    assert_eq!(
+        host.register_kind(own_part).unwrap_err().code(),
+        "table-shared"
+    );
+    assert_eq!(
+        host.kind_version("Tag"),
+        None,
+        "a refused kind is not served"
+    );
+    host.register_kind(tag_spec()).unwrap();
+}

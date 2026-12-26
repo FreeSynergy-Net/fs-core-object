@@ -309,3 +309,27 @@ pub fn check_kinds(kinds: &[KindData]) -> Result<(), Refusal> {
     }
     Ok(())
 }
+
+/// The names of the tables a kind writes: its own and those of its parts.
+fn table_names(kind: &KindData) -> Vec<&'static str> {
+    std::iter::once(kind.table.name)
+        .chain(kind.parts.iter().map(|p| p.table.name))
+        .collect()
+}
+
+/// A table belongs to ONE kind or part: two kinds over the same table (or a part table shared) would mix their rows.
+///
+/// # Errors
+/// [`Refusal::TableShared`] naming the first table used twice.
+pub fn check_tables<'a>(kinds: impl IntoIterator<Item = &'a KindData>) -> Result<(), Refusal> {
+    let mut seen: Vec<&'static str> = Vec::new();
+    for kind in kinds {
+        for name in table_names(kind) {
+            if seen.contains(&name) {
+                return Err(Refusal::TableShared(name.to_owned()));
+            }
+            seen.push(name);
+        }
+    }
+    Ok(())
+}

@@ -141,6 +141,7 @@ impl ObjectHost {
             }
             seen.push(&k.kind);
         }
+        parts::check_tables(&kinds)?;
         let kinds = kinds.into_iter().map(Arc::new).collect();
         Ok(Self {
             store,
@@ -160,6 +161,12 @@ impl ObjectHost {
         if kinds.iter().any(|k| k.kind == kind.kind) {
             return Err(Refusal::KindExists(kind.kind));
         }
+        parts::check_tables(
+            kinds
+                .iter()
+                .map(AsRef::as_ref)
+                .chain(std::iter::once(&kind)),
+        )?;
         kinds.push(Arc::new(kind));
         Ok(())
     }

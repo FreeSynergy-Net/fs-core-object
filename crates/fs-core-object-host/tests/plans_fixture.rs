@@ -46,7 +46,7 @@ pub fn plan_spec() -> KindData {
         .reference("tag", "Tag")
 }
 
-const TAG: Table = Table {
+pub const TAG: Table = Table {
     name: "plans_tag",
     cols: &[
         Col::req("id", Ref),
