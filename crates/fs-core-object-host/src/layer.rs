@@ -117,12 +117,12 @@ pub(crate) fn check(kinds: &[KindData]) -> Result<(), Refusal> {
         if !k.secure {
             return Err(Refusal::LayeredNeedsSecure(k.kind.clone()));
         }
-        let unique = k.table.indexes.iter().any(|i| {
-            i.contains("UNIQUE")
-                && [&k.title, &l.layer, &l.holder]
-                    .iter()
-                    .all(|c| i.contains(c.as_str()))
-        });
+        let slot = [k.title.as_str(), l.layer.as_str(), l.holder.as_str()];
+        let unique = k
+            .table
+            .indexes
+            .iter()
+            .any(|i| is_slot_index(i, k.table.name, &slot));
         if !unique {
             return Err(Refusal::LayeredIndexMissing(k.kind.clone()));
         }
@@ -130,13 +130,42 @@ pub(crate) fn check(kinds: &[KindData]) -> Result<(), Refusal> {
     Ok(())
 }
 
-/// A refusal of the store's unique index over (slot, layer, holder) is a second entry for a slot of that layer and holder.
-pub(crate) fn copy_exists(e: Refusal) -> Refusal {
+/// Whether `sql` is `CREATE UNIQUE INDEX <name> ON <table> (<columns>)` over exactly the columns `slot` (in any order).
+fn is_slot_index(sql: &str, table: &str, slot: &[&str; 3]) -> bool {
+    let words: Vec<&str> = sql.split_whitespace().collect();
+    let head_ok = words.len() > 6
+        && words[..3]
+            .join(" ")
+            .eq_ignore_ascii_case("CREATE UNIQUE INDEX")
+        && words[4].eq_ignore_ascii_case("ON");
+    let (Some(open), Some(close)) = (sql.rfind('('), sql.rfind(')')) else {
+        return false;
+    };
+    let on_table = words
+        .get(5)
+        .is_some_and(|w| w.trim_end_matches('(') == table);
+    let mut columns: Vec<&str> = sql[open + 1..close].split(',').map(str::trim).collect();
+    columns.sort_unstable();
+    let mut want = slot.to_vec();
+    want.sort_unstable();
+    head_ok && on_table && columns == want
+}
+
+/// A refusal of the store's unique index over the slot (title, layer, holder) of `spec`'s table is a second entry for that slot, layer
+/// and holder; any other refusal, also another unique index, stays what it is.
+pub(crate) fn copy_exists(e: Refusal, spec: &KindData) -> Refusal {
+    let Some(l) = &spec.layered else { return e };
     match e {
         Refusal::Invalid(problems)
-            if problems
-                .iter()
-                .any(|p| p.field == "store" && p.reason.to_lowercase().contains("unique")) =>
+            if problems.iter().any(|p| {
+                let reason = p.reason.to_lowercase();
+                p.field == "store"
+                    && reason.contains("unique")
+                    && reason.contains(spec.table.name)
+                    && [&spec.title, &l.layer, &l.holder]
+                        .iter()
+                        .all(|c| reason.contains(c.as_str()))
+            }) =>
         {
             Refusal::CopyExists
         }
@@ -175,6 +204,6 @@ impl crate::ObjectHost {
             crate::extra::Extra::default(),
         )
         .await
-        .map_err(copy_exists)
+        .map_err(|e| copy_exists(e, spec))
     }
 }
