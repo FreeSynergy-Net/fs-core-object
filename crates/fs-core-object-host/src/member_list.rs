@@ -49,10 +49,12 @@ impl ObjectHost {
         let (spec, m) = self.members_of(kind)?;
         let actor = caller::person(call)?;
         if let Some(p) = parent {
-            self.walk(&spec, &m, p, true, &actor).await?;
+            self.walk_with(&spec, &m, p, true, &actor, true).await?;
         }
         let n = limit.clamp(1, PAGE_MAX);
-        let mut params = vec![text(&spec.kind), text(&actor.id.canonical())];
+        let (seen, seen_values) = crate::sight::Seen::of_kind(&spec, &actor).clause();
+        let mut params = vec![text(&spec.kind)];
+        params.extend(seen_values);
         let under = if let Some(p) = parent {
             params.push(id_value(p));
             "= ?"
@@ -71,7 +73,7 @@ impl ObjectHost {
         };
         let sql = format!(
             "SELECT o.id, o.name, o.rev, t.{key} FROM {table} t JOIN objects o ON o.id = t.object \
-             WHERE o.type = ? AND o.deleted IS NULL AND o.attributed_to_id = ? AND t.{parent} {under}{past} \
+             WHERE o.type = ? AND o.deleted IS NULL{seen} AND t.{parent} {under}{past} \
              ORDER BY t.{key}, o.id LIMIT ?",
             key = m.key,
             table = spec.table.name,

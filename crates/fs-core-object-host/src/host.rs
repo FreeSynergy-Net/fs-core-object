@@ -6,7 +6,7 @@ use fs_core_value::ObjectId;
 use fs_core_value::PersonRef;
 use fs_objects::codec::id_value;
 use fs_objects::log::Kind;
-use fs_objects::read::{Cursor, list};
+use fs_objects::read::Cursor;
 use fs_objects::{Put, RowWrite, Stamp, Store, Unit, new_id, put_and_log};
 use std::sync::{Arc, PoisonError, RwLock};
 
@@ -260,9 +260,9 @@ impl ObjectHost {
         let spec = self.kind(kind)?;
         spec.offers("list")?;
         let person = caller::person(call)?;
-        let sight = crate::sight::sight_for(&spec, &person);
+        let seen = crate::sight::Seen::of_kind(&spec, &person).clause();
         let c = self.store.read().await;
-        let page = list(&c, &spec.kind, &sight, after, limit).await?;
+        let page = fs_objects::read::list_where(&c, &spec.kind, seen, after, limit).await?;
         let mut records = Vec::with_capacity(page.items.len());
         for item in page.items {
             let mut values = parts::shown(&c, spec.table, "", &item.id).await?;
