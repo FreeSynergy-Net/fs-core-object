@@ -1,6 +1,6 @@
 //! Tests of `Language`: the BCP 47 parser, the normal form, the POSIX form and the chain.
 
-use fs_core_object_text::{chain, english, from_posix};
+use fs_core_object_text::{chain, english, from_posix, wider};
 use fs_object_language_tag::Language;
 
 fn tag(s: &str) -> String {
@@ -69,4 +69,13 @@ fn the_chain_goes_from_the_long_tag_to_the_language() {
     assert_eq!(chain("de-DE-u-fw-sun"), ["de-DE", "de"]);
     assert_eq!(Language::parse("de-AT").unwrap().primary_language(), "de");
     assert_eq!(english().as_str(), "en");
+}
+
+#[test]
+fn a_tag_widens_by_one_step_and_the_extension_goes_first() {
+    let step = |s: &str| wider(&Language::parse(s).unwrap()).map(|l| l.as_str().to_owned());
+    assert_eq!(step("zh-Hans-CN").as_deref(), Some("zh-Hans"));
+    assert_eq!(step("de-AT-u-co-phonebk").as_deref(), Some("de-AT"));
+    assert_eq!(step("en-x-private").as_deref(), Some("en"));
+    assert_eq!(step("de"), None);
 }
