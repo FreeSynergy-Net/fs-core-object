@@ -33,7 +33,7 @@ pub(crate) fn placed(
                 .position(|(o, _)| *o == id)
                 .map(|i| i + 1)
                 .ok_or(Refusal::ItemUnseen)?,
-            _ => return Err(Refusal::Container(ContainerError::BadCursor)),
+            _ => return Err(Refusal::Container(ContainerError::BadPlace)),
         };
         let low = at.checked_sub(1).and_then(|i| others.get(i)).map(|(_, k)| *k);
         let high = others.get(at).map(|(_, k)| *k);

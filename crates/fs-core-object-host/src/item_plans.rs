@@ -13,7 +13,7 @@ use turso::Value;
 use crate::change_rows::{old_logged, position_of};
 use crate::host::kebab;
 use crate::item_place::placed;
-use crate::items::{Loaded, etag, id_of};
+use crate::items::{Cover, Loaded, etag, id_of};
 use crate::parts::{PartSpec, row_of};
 use crate::{Refusal, fields};
 
@@ -55,14 +55,14 @@ pub(crate) struct Ctx<'a> {
 
 impl Ctx<'_> {
     /// The row `id`, when its etag is the one the caller read: `item-unseen` when absent, `changed` when the etag differs.
-    fn checked(&self, id: ObjectId, tag: &str) -> Result<&Vec<Value>, Refusal> {
+    fn checked(&self, id: ObjectId, tag: &str, cover: Cover) -> Result<&Vec<Value>, Refusal> {
         let row = self
             .loaded
             .rows
             .iter()
             .find(|r| id_of(self.part, r).is_ok_and(|x| x == id))
             .ok_or(Refusal::ItemUnseen)?;
-        if etag(self.part, row) == tag {
+        if etag(self.part, row, cover) == tag {
             Ok(row)
         } else {
             Err(Refusal::Changed)
@@ -90,10 +90,14 @@ impl Ctx<'_> {
             }
             let mut values = row.clone();
             values[at] = int(key.get());
+            let old = match row.get(at) {
+                Some(Value::Integer(k)) => Some(LogValue::Int(*k)),
+                _ => None,
+            };
             plan.changes.push(FieldChange {
                 field: self.label("position"),
                 row_key: Some(id_text(*id)),
-                old: None,
+                old,
                 new: Some(LogValue::Int(key.get())),
             });
             plan.rows.push(RowWrite {
@@ -137,7 +141,7 @@ impl Ctx<'_> {
     }
 
     pub(crate) fn replace(&self, id: ObjectId, tag: &str) -> Result<Plan<'static>, Refusal> {
-        let current = self.checked(id, tag)?;
+        let current = self.checked(id, tag, Cover::Content)?;
         let mut plan = empty_plan(id);
         let mut values = current.clone();
         for (i, c) in self.part.table.cols.iter().enumerate() {
@@ -167,7 +171,7 @@ impl Ctx<'_> {
         tag: &str,
         place: Place,
     ) -> Result<Plan<'static>, Refusal> {
-        let current = self.checked(id, tag)?;
+        let current = self.checked(id, tag, Cover::Full)?;
         if matches!(place, Place::After(a) if a == id) {
             return Err(Refusal::ItemUnseen);
         }
@@ -196,7 +200,7 @@ impl Ctx<'_> {
     }
 
     pub(crate) fn remove(&self, id: ObjectId, tag: &str) -> Result<Plan<'static>, Refusal> {
-        self.checked(id, tag)?;
+        self.checked(id, tag, Cover::Full)?;
         let mut plan = empty_plan(id);
         plan.gone.push(RowRemove {
             table: self.part.table,

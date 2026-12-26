@@ -143,7 +143,7 @@ async fn two_writers_on_two_paragraphs_of_one_container_both_succeed_and_on_one_
             "Document",
             d,
             "paragraph",
-            Some((item.id, &item.etag)),
+            Some((item.id, &item.content_etag)),
             Place::Last,
             &given(&[("text", text)]),
             &g,
@@ -168,4 +168,27 @@ async fn two_writers_on_two_paragraphs_of_one_container_both_succeed_and_on_one_
     );
     assert_eq!(usize::from(p.is_ok()) + usize::from(q.is_ok()), 1);
     assert!(p == Err("changed") || q == Err("changed"));
+}
+
+#[tokio::test]
+async fn a_replace_keeps_the_part_where_it_is_so_a_place_other_than_last_is_refused() {
+    let h = host(10).await;
+    let d = doc(&h, 1).await;
+    let a = put(&h, d, 1, Place::Last, "a").await.unwrap();
+    let v = me(1);
+    let g = v.write().unwrap();
+    let said = h
+        .item_put(
+            "Document",
+            d,
+            "paragraph",
+            Some((a.id, &a.content_etag)),
+            Place::First,
+            &given(&[("text", "x")]),
+            &g,
+            T0 + 2,
+        )
+        .await;
+    assert_eq!(said.unwrap_err().code(), "place-invalid");
+    assert_eq!(texts(&all(&h, d, 1).await), ["a"]);
 }

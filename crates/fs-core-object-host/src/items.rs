@@ -9,6 +9,9 @@
 //! still has the etag the caller handed in. Order keys are sparse ([`OrderKey`]); when no key fits, the parts of that one container are
 //! spread again in the SAME unit.
 //!
+//! A page cursor is not bound to its container: it holds only an order key and a part id, and every read of a container needs the caller's sight
+//! of THAT container first, so a cursor handed to another container finds nothing there (the keys it names are not in it).
+//!
 //! Pattern: Unit of work over the store (the same spine as `update`), keyset paging by (order key, id).
 
 use fs_core_door_client::Verified;
@@ -33,6 +36,9 @@ pub struct Item {
     pub key: OrderKey,
     /// The digest of the full row; hand it back to change, move or remove this part.
     pub etag: String,
+    /// The digest of the row without its position: hand it back to change the part's fields (a move of the order keys does not make it
+    /// stale).
+    pub content_etag: String,
     /// The part's own fields, by their kebab names, as text.
     pub values: Vec<(String, String)>,
 }
@@ -73,10 +79,23 @@ pub(crate) fn id_of(part: &PartSpec, row: &[Value]) -> Result<ObjectId, Refusal>
     }
 }
 
-/// The digest of the full canonical bytes of a row: every column in table order, each with its name, its kind and its length.
-pub(crate) fn etag(part: &PartSpec, row: &[Value]) -> String {
+/// What an etag covers: the whole row (a move and a remove compare this), or the row without its position (a content edit compares this,
+/// so a spread or a move of the order keys does not refuse an unrelated text edit).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Cover {
+    /// Every column.
+    Full,
+    /// Every column except the position.
+    Content,
+}
+
+/// The digest of the canonical bytes of a row: the covered columns in table order, each with its name, its kind and its length.
+pub(crate) fn etag(part: &PartSpec, row: &[Value], cover: Cover) -> String {
     let mut h = Sha256::new();
     for (c, v) in part.table.cols.iter().zip(row) {
+        if cover == Cover::Content && c.name == "position" {
+            continue;
+        }
         h.update((c.name.len() as u64).to_be_bytes());
         h.update(c.name.as_bytes());
         match v {
@@ -122,7 +141,8 @@ pub(crate) fn item_of(part: &PartSpec, row: &[Value]) -> Result<Item, Refusal> {
     Ok(Item {
         id: id_of(part, row)?,
         key: key_of(part, row)?,
-        etag: etag(part, row),
+        etag: etag(part, row, Cover::Full),
+        content_etag: etag(part, row, Cover::Content),
         values,
     })
 }
