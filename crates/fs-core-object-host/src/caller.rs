@@ -9,17 +9,21 @@ use fs_core_value::{PartyKind, PersonRef};
 use crate::Refusal;
 
 /// The person the call acts as. A delegated stamp is refused (until the intersection of both rights exists), and so is every way of
-/// acting but a person (no guess: an AI stays an AI).
+/// acting but a person (no guess: an AI stays an AI). A RUN writes as its principal person only when the chain started with a person
+/// (`origin_acting == Person`): a run that an AI or a machine started stays refused, the principal being the one who is accountable,
+/// not the one who acted.
 pub(crate) fn person(call: &Verified) -> Result<PersonRef, Refusal> {
     let stamp = call.stamp();
     if stamp.delegated().is_some() {
         return Err(Refusal::DelegatedNotServed);
     }
-    if !matches!(stamp.acting(), Acting::Person) {
-        return Err(Refusal::ActorNotPerson);
-    }
+    let id = match stamp.acting() {
+        Acting::Person => stamp.caller().clone(),
+        Acting::Run if stamp.origin_acting() == Acting::Person => stamp.principal().clone(),
+        _ => return Err(Refusal::ActorNotPerson),
+    };
     Ok(PersonRef {
-        id: stamp.caller().clone(),
+        id,
         kind: PartyKind::Person,
         frozen_copy: None,
     })

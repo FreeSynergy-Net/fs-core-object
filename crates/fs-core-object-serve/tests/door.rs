@@ -5,7 +5,7 @@ mod support;
 
 use capnp::message::ReaderOptions;
 use capnp::serialize;
-use fs_core_command::{Command, Mode, ParamName, Target, encode as encode_command};
+use fs_core_command::{Command, Mode, Param, ParamName, Target, encode as encode_command};
 use fs_core_connector::{Answer, Handler};
 use fs_core_contract::Acting;
 use fs_core_contract::records_capnp::page;
@@ -66,7 +66,7 @@ fn word(word: &str, params: &[(&str, &str)]) -> Vec<u8> {
     };
     let params = params
         .iter()
-        .map(|(n, v)| (ParamName::parse(n).unwrap(), (*v).to_owned()))
+        .map(|(n, v)| (ParamName::parse(n).unwrap(), Param::Text((*v).to_owned())))
         .collect();
     encode_command(&Command::new(Mode::Act, target, params).unwrap()).unwrap()
 }
