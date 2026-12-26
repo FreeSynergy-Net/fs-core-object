@@ -7,7 +7,7 @@ use fs_core_value::ObjectId;
 use fs_objects::{Reading, RowWrite};
 
 /// The extras of one unit.
-#[derive(Default)]
+#[derive(Default, Debug)]
 pub(crate) struct Extra<'a> {
     /// The id of the new object, when the word needs it before the unit is built (a name row carries it).
     pub(crate) object: Option<ObjectId>,

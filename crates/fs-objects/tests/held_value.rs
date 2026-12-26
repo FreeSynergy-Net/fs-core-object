@@ -97,3 +97,38 @@ async fn a_unit_holding_a_stale_value_writes_nothing_and_a_current_one_passes() 
         .unwrap();
     assert_eq!(fs_objects::codec::get_int(&rows[0], 0).unwrap(), 2);
 }
+
+#[tokio::test]
+async fn a_reading_names_an_integer_column_of_its_table_or_the_unit_is_refused() {
+    let store = Store::open(":memory:", 0).await.unwrap();
+    store.register_domain(&DOMAIN, 0).await.unwrap();
+    let actor = common::actor();
+    let object = new_id(T0).unwrap();
+    for column in ["object", "nothing", "seq FROM objects --"] {
+        let unit = Unit {
+            object,
+            put: Put::Create {
+                kind: "Counter",
+                name: "c",
+            },
+            activity: Kind::Create,
+            actor: &actor,
+            now: T0,
+            rows: Vec::new(),
+            changes: Vec::new(),
+            stamp: Stamp::default(),
+            requires: Vec::new(),
+            readings: vec![Reading {
+                table: &COUNTER,
+                id: object,
+                column,
+                value: None,
+            }],
+            removes: Vec::new(),
+        };
+        assert!(
+            matches!(put_and_log(&store, &unit).await, Err(Error::Invalid(_))),
+            "{column}"
+        );
+    }
+}

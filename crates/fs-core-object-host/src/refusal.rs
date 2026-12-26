@@ -22,13 +22,13 @@ pub enum Refusal {
     RecordUnseen,
     /// A column name that has no kebab spelling on the wire (it must be lower-case words of letters and digits joined by `_`).
     ColumnName(String),
-    /// The module is registered already, or the host readings the most modules it may.
+    /// The module is registered already, or the host holds the most modules it may.
     ModuleExists(String),
     /// A kind is added to a module that is not registered.
     ModuleUnknown(String),
     /// The kind has no owned part of this name.
     PartUnknown(String),
-    /// The container readings the most parts of this name it may.
+    /// The container holds the most parts of this name it may.
     PartFull(String),
     /// No part of this id in this container (absent, another container's and not seen answer the same).
     ItemUnseen,
@@ -67,7 +67,7 @@ pub enum Refusal {
     BuildSlotsUsedUp,
     /// A reference field points at a kind that is neither in the sheet nor registered.
     ReferenceTargetUnknown(String),
-    /// The kind does not offer this generic word (its sheet lists no word set that readings it); the module's own words do the work.
+    /// The kind does not offer this generic word (its sheet lists no word set that holds it); the module's own words do the work.
     WordNotOffered(String),
     /// The kind is not a kind of members (its description has no `members`).
     NotMembers(String),
@@ -79,6 +79,10 @@ pub enum Refusal {
     TreeTooDeep,
     /// A move that would put a folder below itself.
     MoveCycle,
+    /// A root has no folder to leave: it cannot be moved.
+    RootCannotMove,
+    /// The name is held by a member in the trash: restore or purge that one first.
+    NameInTrash,
     /// Folders of the tree moved at the same time and the move kept losing; nothing was written.
     TreeMoved,
     /// A move into a tree of another name format (a change of format is a copy into a new tree).
@@ -127,6 +131,8 @@ impl Refusal {
             Self::NameTaken => "name-taken",
             Self::TreeTooDeep => "tree-too-deep",
             Self::TreeMoved => "tree-moved",
+            Self::RootCannotMove => "root-cannot-move",
+            Self::NameInTrash => "name-in-trash",
             Self::MoveCycle => "move-cycle",
             Self::FormatDiffers => "format-differs",
             Self::Unavailable => "store-unavailable",
