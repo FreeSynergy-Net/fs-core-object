@@ -15,8 +15,17 @@ use crate::backend::Compiled;
 use crate::date_data::registry_for;
 use crate::texts::Language;
 
+/// The most tags kept: a caller asking for a thousand distinct tags cannot grow the table without end (it starts again when full).
+const MOST_KNOWN: usize = 256;
+
 /// The probe: grouping always, so a language that groups late (es) still shows its group symbol.
 const PROBE: &str = "{$n :number useGrouping=always}";
+
+/// The symbols worked out so far, by tag.
+fn known() -> &'static Mutex<HashMap<String, Option<NumberSymbols>>> {
+    static KNOWN: OnceLock<Mutex<HashMap<String, Option<NumberSymbols>>>> = OnceLock::new();
+    KNOWN.get_or_init(|| Mutex::new(HashMap::new()))
+}
 
 /// The decimal and the grouping symbol of a language (CLDR).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,8 +47,7 @@ impl NumberSymbols {
     /// The symbols of one tag, worked out once per process: the probe compiles and formats a message, and the number format is
     /// asked for per cell and per default `Say`.
     fn of_tag(tag: &str) -> Option<Self> {
-        static KNOWN: OnceLock<Mutex<HashMap<String, Option<NumberSymbols>>>> = OnceLock::new();
-        let known = KNOWN.get_or_init(|| Mutex::new(HashMap::new()));
+        let known = known();
         if let Some(found) = known
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -48,10 +56,12 @@ impl NumberSymbols {
             return *found;
         }
         let symbols = Self::probe(tag).and_then(|shown| Self::read(&shown));
-        known
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(tag.to_owned(), symbols);
+        let mut table = known.lock().unwrap_or_else(PoisonError::into_inner);
+        if table.len() >= MOST_KNOWN {
+            table.clear();
+        }
+        table.insert(tag.to_owned(), symbols);
+        drop(table);
         symbols
     }
 
@@ -77,7 +87,12 @@ impl NumberSymbols {
             return None;
         }
         let decimal = chars[chars.len() - 2];
-        let grouping = Some(chars[1]).filter(|c| !c.is_ascii_digit());
+        // the grouping symbol is the first non-digit before the decimal one: `1,234,567.5` and the Indian `12,34,567.5` both
+        // show it there (its position in the string is not fixed)
+        let grouping = chars[..chars.len() - 2]
+            .iter()
+            .copied()
+            .find(|c| !c.is_ascii_digit());
         // the digits between must be ASCII, and a symbol is one character (a digit where a symbol should be: not this shape)
         let plain = chars
             .iter()
@@ -102,5 +117,24 @@ mod tests {
         assert_eq!(of("de-CH").decimal, '.');
         assert_eq!(of("fr").decimal, ',');
         assert_eq!(of("fr").grouping, Some('\u{202f}'));
+    }
+
+    #[test]
+    fn the_grouping_is_found_where_the_language_puts_it() {
+        // en-IN groups the last three digits, then twos: `12,34,567.5`; the first group is the second character
+        let shown = NumberSymbols::read("12,34,567.5").unwrap();
+        assert_eq!((shown.decimal, shown.grouping), ('.', Some(',')));
+        // no grouping at all
+        assert_eq!(NumberSymbols::read("1234567.5").unwrap().grouping, None);
+    }
+
+    #[test]
+    fn the_table_stays_bounded() {
+        for n in 0..(MOST_KNOWN * 2) {
+            let _ = NumberSymbols::of_tag(&format!("x-t{n}"));
+        }
+        let size = known().lock().unwrap_or_else(PoisonError::into_inner).len();
+        assert!(size <= MOST_KNOWN, "{size} entries");
+        assert!(NumberSymbols::of_tag("en").is_some());
     }
 }
