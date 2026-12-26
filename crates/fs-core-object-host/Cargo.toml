@@ -13,8 +13,8 @@ publish = ["freesynergy"]
 samples = ["dep:toml"]
 
 [dependencies]
-fs-core-value = { version = "0.1.0", registry = "freesynergy" }
-fs-core-time = { version = "0.4.0", registry = "freesynergy" }
+fs-core-value = { version = "0.3.0", registry = "freesynergy" }
+fs-core-time = { version = "0.3.0", registry = "freesynergy" }
 fs-core-contract = { version = "0.1.0", registry = "freesynergy" }
 fs-core-door-client = { version = "0.1.0", registry = "freesynergy" }
 fs-format-fsp = { version = "0.1.0", registry = "freesynergy" }
@@ -27,6 +27,7 @@ toml = { version = "1", features = ["preserve_order"], optional = true }
 tokio = { version = "1", default-features = false, features = ["sync"] }
 
 [dev-dependencies]
+fs-core-connector = { version = "0.1.0", registry = "freesynergy" }
 ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
 tokio = { version = "1", features = ["full"] }
 trybuild = "=1.0.128"

@@ -11,6 +11,7 @@ use fs_core_object_host::Refusal;
 use fs_objects::codec::parse_id;
 
 use crate::encode;
+use crate::param_text::text;
 use crate::serving::{Served, Serving, now_millis};
 
 impl Serving {
@@ -31,9 +32,13 @@ impl Serving {
         let (mut id, mut expect, mut fields) = (None, None, Vec::new());
         for (name, value) in command.params() {
             match name.as_str() {
-                "id" => id = Some(parse_id(value).ok_or("id-invalid")?),
-                "expect" => expect = Some(value.parse::<u64>().map_err(|_| "expect-invalid")?),
-                other => fields.push((other.to_owned(), value.clone())),
+                "id" => id = Some(parse_id(text(value)?).ok_or("id-invalid")?),
+                "expect" => {
+                    expect = Some(text(value)?.parse::<u64>().map_err(|_| "expect-invalid")?);
+                }
+                other => {
+                    fields.push((other.to_owned(), text(value)?.to_owned()));
+                }
             }
         }
         let id = id.ok_or("id-missing")?;

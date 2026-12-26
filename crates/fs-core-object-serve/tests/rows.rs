@@ -52,7 +52,8 @@ fn only_a_person_writes_or_reads_and_a_stopped_door_stops_a_write() {
     let rt = Runtime::new().unwrap();
     let s = serving(&rt);
     let create = word("tasks", "create", &[("title", "x"), ("done", "0")]);
-    for acting in [Acting::Ai, Acting::Machine, Acting::Run] {
+    // A run that a person started writes as its principal (host rows, tests/caller_run.rs); the serve line only needs the other ways.
+    for acting in [Acting::Ai, Acting::Machine] {
         assert_eq!(
             refused(&s.handle(&caller(1, acting, None, true), &create)),
             "actor-not-a-person"
