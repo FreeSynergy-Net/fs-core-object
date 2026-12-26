@@ -24,6 +24,11 @@ fn source(column: &str) -> KindSource {
             FieldData::optional(column, FieldType::Text),
         ],
         parts: vec![PartSource {
+            unique: vec![],
+            names: vec![],
+            refs: vec![],
+            read_only: vec![],
+            one_of: None,
             name: "row".into(),
             max: 3,
             fields: vec![FieldData::optional(column, FieldType::Text)],

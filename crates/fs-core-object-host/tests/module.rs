@@ -65,6 +65,11 @@ fn notes() -> KindSource {
             FieldData::optional("related", FieldType::Ref),
         ],
         parts: vec![PartSource {
+            unique: vec![],
+            names: vec![],
+            refs: vec![],
+            read_only: vec![],
+            one_of: None,
             name: "step".into(),
             max: 3,
             fields: vec![FieldData::required("label", FieldType::Text)],
