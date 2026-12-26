@@ -249,7 +249,7 @@ async fn two_puts_at_the_end_get_two_ordered_keys_and_a_batch_over_the_bound_is_
         .await
         .unwrap();
     let steps = ids(&h, w, "step").await;
-    let keys: Vec<_> = steps.iter().map(|i| i.key).collect();
+    let keys: Vec<_> = steps.iter().map(|i| i.key.clone()).collect();
     assert_eq!(steps.len(), 3);
     assert!(keys.windows(2).all(|p| p[0] < p[1]), "{keys:?}");
     // the two parts of the kind hold 20 rows each: a batch of 41 cannot be valid

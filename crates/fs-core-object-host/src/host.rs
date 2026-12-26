@@ -4,7 +4,7 @@
 
 use fs_core_value::ObjectId;
 use fs_core_value::PersonRef;
-use fs_objects::codec::id_value;
+use fs_objects::codec::{id_value, text};
 use fs_objects::log::Kind;
 use fs_objects::read::Cursor;
 use fs_objects::{Put, RowWrite, Stamp, Store, Unit, new_id, put_and_log};
@@ -206,6 +206,7 @@ impl ObjectHost {
                 ("id", id_value(part_id)),
                 ("object", id_value(object)),
                 ("position", Value::Integer(i64::from(group.number))),
+                ("rank", text(&crate::rank::of_number(group.number))),
             ];
             let prefix = format!("{}-{}-", group.part.name, group.number);
             let (values, logged) = parts::row_of(group.part.table, &ids, &group.fields, &prefix)?;
