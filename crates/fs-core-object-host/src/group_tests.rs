@@ -1,7 +1,9 @@
-//! The people of a group: the rows of the group words (H1). The consent rows are written straight into the store, as the flow that makes
+//! The people of a group: the rows of the group words (H1). The consent rows are written with the row builder, as the flow that makes
 //! them (an invitation, a request to join) is another head.
 //!
-//! Pattern: Test double by hand - a consent row is inserted with the store's own connection.
+//! Pattern: Test double by hand - a consent row is written by a unit built here.
+
+#![allow(clippy::many_single_char_names)]
 
 use crate::support::{call, me, person};
 use crate::{GroupSpec, KindData, ObjectHost};
@@ -178,7 +180,7 @@ async fn a_person_leaves_by_their_own_act_and_nobody_leaves_for_another() {
     let v2 = me(2);
     let w2 = v2.write().unwrap();
     h.group_leave("Circle", g, &w2, T0 + 3).await.unwrap();
-    assert!(people(&h, g).await.is_empty());
+    assert_eq!(people(&h, g).await, Vec::<Reference>::new());
 }
 
 #[tokio::test]
@@ -242,7 +244,7 @@ async fn a_purged_group_takes_its_people_and_an_ai_writes_nothing() {
         .query("SELECT 1 FROM fs_group_person", Vec::new())
         .await
         .unwrap();
-    assert!(rows.is_empty());
+    assert_eq!(rows.len(), 0);
 }
 
 #[tokio::test]
