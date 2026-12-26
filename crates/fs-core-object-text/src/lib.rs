@@ -20,7 +20,7 @@ mod words;
 
 pub use args::{Args, Value};
 pub use date_names::{DateNames, Weekday, Width};
-pub use language_chain::{chain, english, from_posix};
+pub use language_chain::{chain, english, from_posix, wider};
 pub use language_live::{
     Follower, LanguageChoice, LanguageOwner, LanguageWindow, RevisionNotHigher, Shown,
 };
