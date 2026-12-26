@@ -118,7 +118,7 @@ impl ObjectHost {
         grant: &WriteGrant<'_>,
         now: i64,
     ) -> Result<(), Refusal> {
-        self.items_apply_with(kind, container, &[], ops, grant, now)
+        self.items_apply_with(kind, container, None, &[], ops, grant, now)
             .await
     }
 
@@ -130,16 +130,27 @@ impl ObjectHost {
     /// # Errors
     /// As [`ObjectHost::items_apply`], and the refusals of a record field (`field-unknown`, `field-read-only`, `value-invalid`,
     /// `reference-unseen`).
+    #[allow(clippy::too_many_arguments)]
     pub async fn items_apply_with(
         &self,
         kind: &str,
         container: ObjectId,
+        expect: Option<u64>,
         own: &[(String, String)],
         ops: &[ItemOp],
         grant: &WriteGrant<'_>,
         now: i64,
     ) -> Result<(), Refusal> {
         let spec = self.kind(kind)?;
+        // The record's own fields are written under the revision the CALLER read (a stale form never overwrites newer fields): without
+        // it a call with `own` is refused, and a lost race on it is `changed`, never retried.
+        let expect = match (own.is_empty(), expect) {
+            (true, _) => None,
+            (false, Some(e)) => {
+                Some(fs_core_value::Revision::from_number(e).ok_or(Refusal::Changed)?)
+            }
+            (false, None) => return Err(Refusal::MissingField("expect".to_owned())),
+        };
         // The bound is data: the parts of the kind can hold at most the sum of their maxima, so a batch longer than that cannot be valid.
         let most = spec
             .parts
@@ -152,7 +163,7 @@ impl ObjectHost {
             .iter()
             .filter_map(|o| o.item_id().map(|id| (o.part(), id)))
             .any(|key| !named.insert(key));
-        if ops.is_empty() || ops.len() > most || named_twice {
+        if (ops.is_empty() && own.is_empty()) || ops.len() > most || named_twice {
             return Err(Refusal::Invalid(vec![fs_objects::Problem {
                 field: "items".to_owned(),
                 reason: "batch-invalid".to_owned(),
@@ -163,13 +174,13 @@ impl ObjectHost {
         let mut tries = 0;
         loop {
             match self
-                .batch_attempt(&spec, container, own, ops, &actor, now)
+                .batch_attempt(&spec, container, (expect, own), ops, &actor, now)
                 .await
             {
                 // Only a write that lost a race on the container's revision is read and tried again; an etag the CALLER handed in that
                 // is stale is the caller's answer (`changed`) at once.
                 Err(Tried(Refusal::Changed | Refusal::OrderRaced, true))
-                    if tries < self.limits.max_retries =>
+                    if tries < self.limits.max_retries && own.is_empty() =>
                 {
                     tries += 1;
                 }
@@ -183,7 +194,7 @@ impl ObjectHost {
         &self,
         spec: &crate::KindData,
         container: ObjectId,
-        own: &[(String, String)],
+        (expect, own): (Option<fs_core_value::Revision>, &[(String, String)]),
         ops: &[ItemOp],
         actor: &fs_core_value::PersonRef,
         now: i64,
@@ -261,7 +272,10 @@ impl ObjectHost {
         let unit = Unit {
             object: container,
             put: Put::Update {
-                expect: revision.ok_or(Refusal::Unavailable)?,
+                expect: match (expect, revision) {
+                    (Some(r), _) | (None, Some(r)) => r,
+                    (None, None) => self.record_revision(spec, container, actor).await?,
+                },
                 name: title.as_deref(),
             },
             activity: Kind::Update,
