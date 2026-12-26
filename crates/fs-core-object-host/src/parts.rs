@@ -32,6 +32,8 @@ pub struct PartSpec {
     pub rules: crate::part_rules::PartRules,
     /// Only the module's own words write this part (`native_only` in the sheet): every generic word that would write it is refused.
     pub native_only: bool,
+    /// The part is APPEND-ONLY (`append_only` in the sheet; always also `native_only`): rows only go on at the end, by `part_append`.
+    pub append_only: bool,
 }
 
 impl PartSpec {
@@ -44,7 +46,15 @@ impl PartSpec {
             max,
             rules: crate::part_rules::PartRules::default(),
             native_only: false,
+            append_only: false,
         }
+    }
+
+    /// This part is append-only: written only by `part_append`, rows never changed or removed (it must be `native_only` too).
+    #[must_use]
+    pub fn append_only(mut self, append_only: bool) -> Self {
+        self.append_only = append_only;
+        self
     }
 
     /// This part written by the module's own words only.
@@ -157,7 +167,7 @@ pub(crate) fn is_read_only(spec: &KindData, name: &str) -> bool {
 }
 
 /// `<part>-<n>-<field>`: the part, its number (1 to `max`) and the column.
-fn part_field(spec: &KindData, name: &str) -> Option<(PartSpec, u32, &'static Col)> {
+pub(crate) fn part_field(spec: &KindData, name: &str) -> Option<(PartSpec, u32, &'static Col)> {
     spec.parts.iter().find_map(|p| {
         let rest = name.strip_prefix(p.name.as_str())?.strip_prefix('-')?;
         let (n, field) = rest.split_once('-')?;
