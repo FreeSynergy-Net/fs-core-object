@@ -39,6 +39,7 @@ mod marking;
 mod narrowing;
 mod object;
 mod opaque;
+mod order_key;
 mod provenance;
 mod reference;
 mod share;
@@ -52,7 +53,7 @@ pub use composite::{
     Composite, CompositeError, CompositeKind, Held, SlotSpec, at_least_as_strict_as_its_slots,
 };
 pub use composite_words::{CompositePlanned, CompositeWordError};
-pub use container::{ContainerError, OrderKey, Page, PageCursor, PageLimit, Place, Storage};
+pub use container::{ContainerError, Page, PageCursor, PageLimit, Place, Storage};
 pub use declaration::{
     AiCeiling, Declaration, RoleName, Share, Sight, SlotRule, Widens, declaration_of,
 };
@@ -74,6 +75,7 @@ pub use object::{Object, Planned};
 pub use opaque::{
     BadFormatName, FormatName, MAX_OPAQUE_BYTES, MAX_OPAQUE_PARTS, OpaqueCaps, OpaqueKeep,
 };
+pub use order_key::OrderKey;
 pub use provenance::Provenance;
 pub use reference::ReferenceSpec;
 pub use share::{ShareChoices, ShareError, ShareRow, SharedView};
