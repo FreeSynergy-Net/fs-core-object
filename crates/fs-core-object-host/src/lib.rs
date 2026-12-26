@@ -77,6 +77,8 @@ mod requirements;
 #[cfg(feature = "samples")]
 mod samples;
 mod sight;
+#[cfg(test)]
+mod sight_tests;
 mod sql_words;
 #[cfg(test)]
 #[path = "../tests/support/mod.rs"]
