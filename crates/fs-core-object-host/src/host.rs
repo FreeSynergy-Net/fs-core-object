@@ -206,7 +206,7 @@ impl ObjectHost {
                 ("id", id_value(part_id)),
                 ("object", id_value(object)),
                 ("position", Value::Integer(i64::from(group.number))),
-                ("rank", text(&crate::rank::of_number(group.number))),
+                ("rank", text(&crate::rank::of_number(group.number)?)),
             ];
             let prefix = format!("{}-{}-", group.part.name, group.number);
             let (values, logged) = parts::row_of(group.part.table, &ids, &group.fields, &prefix)?;
