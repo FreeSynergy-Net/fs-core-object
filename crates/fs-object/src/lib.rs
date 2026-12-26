@@ -35,6 +35,7 @@ mod ids;
 mod kind;
 mod lens;
 mod lift;
+mod live;
 mod marking;
 mod narrowing;
 mod object;
@@ -66,6 +67,7 @@ pub use ids::ActivityId;
 pub use kind::{CheckToken, DEFAULT_MAX_RAW_BYTES, Declared, Kind, RAW_BYTES_CEILING};
 pub use lens::{Lens, round_trip_holds};
 pub use lift::{Lift, PutBack, PutBackError};
+pub use live::{LiveRefusal, LiveSource};
 pub use marking::Marking;
 pub use narrowing::{
     Authority, Chooser, Floor, Narrowing, NarrowingError, NarrowingPoint, NarrowingRefusal,
