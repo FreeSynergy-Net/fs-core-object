@@ -116,7 +116,7 @@ impl ObjectHost {
             }]));
         }
         spec.offers("update")?;
-        let actor = caller::person(grant.call())?;
+        let actor = caller::person_or_run(grant.call())?;
         let mut tries = 0;
         loop {
             match self

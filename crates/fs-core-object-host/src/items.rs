@@ -222,7 +222,7 @@ impl ObjectHost {
     ) -> Result<Page<Item>, Refusal> {
         let spec = self.kind(kind)?;
         spec.offers("items")?;
-        let who = caller::person(call)?;
+        let who = caller::person_or_run(call)?;
         let part = part_of(&spec, part)?;
         if after.is_some_and(|a| a.container() != container) {
             return Err(fs_object::ContainerError::BadCursor.into());
