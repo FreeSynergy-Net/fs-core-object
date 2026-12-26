@@ -10,6 +10,7 @@ use fs_objects::read::{Cursor, MAX_PAGE};
 use tokio::runtime::Handle;
 
 use crate::encode;
+use crate::param_text::text;
 
 /// A module whose words `create` and `list` this host serves, and the kind they work on.
 #[derive(Clone, Copy, Debug)]
@@ -121,8 +122,8 @@ impl Serving {
         let fields: Vec<(String, String)> = command
             .params()
             .iter()
-            .map(|(name, value)| (name.as_str().to_owned(), value.clone()))
-            .collect();
+            .map(|(name, value)| Ok((name.as_str().to_owned(), text(value)?.to_owned())))
+            .collect::<Result<_, &'static str>>()?;
         let now = now_millis().ok_or("clock-unavailable")?;
         let made = self
             .runtime
@@ -143,14 +144,15 @@ impl Serving {
         for (name, value) in command.params() {
             match name.as_str() {
                 "limit" => {
-                    limit = value
+                    limit = text(value)?
                         .parse::<usize>()
                         .ok()
                         .filter(|n| (1..=MAX_PAGE).contains(n))
                         .ok_or("limit-invalid")?;
                 }
                 "after" => {
-                    after = Some(Cursor::from_bytes(value.as_bytes()).ok_or("cursor-invalid")?);
+                    after =
+                        Some(Cursor::from_bytes(text(value)?.as_bytes()).ok_or("cursor-invalid")?);
                 }
                 _ => return Err("field-unknown"),
             }
