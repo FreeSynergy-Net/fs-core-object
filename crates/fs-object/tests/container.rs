@@ -125,12 +125,20 @@ fn a_stored_key_that_is_empty_has_a_foreign_character_or_ends_in_zero_is_refused
 #[test]
 fn a_cursor_survives_its_text_and_only_its_own_text_parses() {
     let id = some_id();
-    let cursor = PageCursor::after(OrderKey::first(), id);
+    let cursor = PageCursor::after(id, OrderKey::first(), id);
     let again = PageCursor::parse(&cursor.to_text()).unwrap();
     assert_eq!(again, cursor);
+    assert_eq!(again.container(), id);
     assert_eq!(again.key(), &OrderKey::first());
     assert_eq!(again.id(), id);
-    for bad in ["", "c2.1.x", "c1.", "c1.V", &format!("c1.V.{id}.x")] {
+    for bad in [
+        "",
+        "c2.1.x",
+        "c1.",
+        "c1.V",
+        &format!("c1.{id}.V"),
+        &format!("c1.{id}.V.{id}.x"),
+    ] {
         assert_eq!(
             PageCursor::parse(bad),
             Err(ContainerError::BadCursor),
@@ -139,9 +147,9 @@ fn a_cursor_survives_its_text_and_only_its_own_text_parses() {
     }
     // A forged key is the named refusal of the key, never a page.
     for bad in [
-        format!("c1.0.{id}"),
-        format!("c1.-3.{id}"),
-        format!("c1.a0.{id}"),
+        format!("c1.{id}.0.{id}"),
+        format!("c1.{id}.-3.{id}"),
+        format!("c1.{id}.a0.{id}"),
     ] {
         assert_eq!(
             PageCursor::parse(&bad),

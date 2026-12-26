@@ -29,6 +29,7 @@ const STEP: Table = Table {
         Col::req("id", Ref),
         Col::req("object", Ref),
         Col::req("position", Int),
+        Col::req("rank", Text),
         Col::req("label", Text),
         Col::opt("effort", Int),
     ],
@@ -36,7 +37,7 @@ const STEP: Table = Table {
         "PRIMARY KEY (id)",
         "FOREIGN KEY (object) REFERENCES objects(id) ON DELETE CASCADE",
     ],
-    indexes: &[],
+    indexes: &["CREATE UNIQUE INDEX plans_step_rank_unique ON plans_step (object, rank)"],
 };
 pub fn plan_spec() -> KindData {
     KindData::new("Plan", &PLAN, "title")

@@ -6,11 +6,10 @@
 //!
 //! The etag and the container's revision are read in ONE locked read; the unit then writes under that revision, so a racing writer makes the
 //! write answer `changed`, and the word retries a bounded number of times (the bound is [`crate::Limits::max_retries`]) only while the part
-//! still has the etag the caller handed in. Order keys are sparse ([`OrderKey`]); when no key fits, the parts of that one container are
-//! spread again in the SAME unit.
+//! still has the etag the caller handed in. Order keys are fractional text keys ([`OrderKey`]) in the `rank` column; a move writes ONE row.
 //!
-//! A page cursor is not bound to its container: it holds only an order key and a part id, and every read of a container needs the caller's sight
-//! of THAT container first, so a cursor handed to another container gives only the parts of a container the caller already sees (the keyset names a place in the order, not a container).
+//! A page cursor is bound to its container: it holds the container, the order key and the part id, and a cursor handed to another container
+//! is refused (`cursor-invalid`); every read of a container needs the caller's sight of THAT container first as well.
 //!
 //! Pattern: Unit of work over the store (the same spine as `update`), keyset paging by (order key, id).
 
@@ -21,7 +20,7 @@ use fs_objects::codec::{get_int, id_value, text};
 use sha2::{Digest, Sha256};
 use turso::Value;
 
-use crate::change_rows::{all_columns, position_of};
+use crate::change_rows::{all_columns, rank_of};
 use crate::host::kebab;
 use crate::kind_data::KindData;
 use crate::parts::PartSpec;
@@ -68,8 +67,8 @@ pub(crate) fn col(part: &PartSpec, name: &str) -> usize {
 }
 
 pub(crate) fn key_of(part: &PartSpec, row: &[Value]) -> Result<OrderKey, Refusal> {
-    match row.get(position_of(part)) {
-        Some(Value::Integer(k)) => Ok(OrderKey::from_stored(*k)?),
+    match row.get(rank_of(part)) {
+        Some(Value::Text(k)) => Ok(OrderKey::from_stored(k)?),
         _ => Err(Refusal::Unavailable),
     }
 }
@@ -95,7 +94,7 @@ pub(crate) enum Cover {
 pub(crate) fn etag(part: &PartSpec, row: &[Value], cover: Cover) -> String {
     let mut h = Sha256::new();
     for (c, v) in part.table.cols.iter().zip(row) {
-        if cover == Cover::Content && c.name == "position" {
+        if cover == Cover::Content && matches!(c.name, "position" | "rank") {
             continue;
         }
         h.update((c.name.len() as u64).to_be_bytes());
@@ -137,7 +136,7 @@ pub(crate) fn item_of(part: &PartSpec, row: &[Value]) -> Result<Item, Refusal> {
         .cols
         .iter()
         .zip(row)
-        .filter(|(c, _)| !matches!(c.name, "id" | "object" | "position"))
+        .filter(|(c, _)| !matches!(c.name, "id" | "object" | "position" | "rank"))
         .filter_map(|(c, v)| fields::show_col(c, v).map(|t| (kebab(c.name), t)))
         .collect();
     Ok(Item {
@@ -184,7 +183,7 @@ impl ObjectHost {
             .and_then(Revision::from_number)
             .ok_or(Refusal::Unavailable)?;
         let psql = format!(
-            "SELECT {} FROM {} WHERE object = ? ORDER BY position, id",
+            "SELECT {} FROM {} WHERE object = ? ORDER BY rank, id",
             all_columns(part.table),
             part.table.name
         );
@@ -225,13 +224,16 @@ impl ObjectHost {
         spec.offers("items")?;
         let who = caller::person(call)?;
         let part = part_of(&spec, part)?;
+        if after.is_some_and(|a| a.container() != container) {
+            return Err(fs_object::ContainerError::BadCursor.into());
+        }
         let loaded = self.load(&spec, &part, container, &who, true).await?;
         let cap = limit.get().min(self.limits.max_page.max(1));
         let mut items = Vec::new();
         let mut more = false;
         for row in &loaded.rows {
             let (key, id) = (key_of(&part, row)?, id_of(&part, row)?);
-            if after.is_some_and(|a| (key, id) <= (a.key(), a.id())) {
+            if after.is_some_and(|a| (&key, id) <= (a.key(), a.id())) {
                 continue;
             }
             if items.len() == cap {
@@ -241,7 +243,7 @@ impl ObjectHost {
             items.push(item_of(&part, row)?);
         }
         let next = if more {
-            items.last().map(|i| PageCursor::after(i.key, i.id))
+            items.last().map(|i| PageCursor::after(container, i.key.clone(), i.id))
         } else {
             None
         };

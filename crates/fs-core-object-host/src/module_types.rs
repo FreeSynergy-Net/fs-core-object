@@ -18,6 +18,8 @@ pub struct Limits {
     pub max_name: usize,
     /// How many times an item word retries when a racing writer moved the container's revision between its read and its write.
     pub max_retries: usize,
+    /// The longest order key of a part row, in characters (at most [`fs_object::OrderKey::MAX_LEN`]); a longer key is `rank-too-long`.
+    pub max_key_len: usize,
     /// The most items one page of `items` holds, whatever the caller asked for.
     pub max_page: usize,
     /// The most rows one owned part may be declared with (`max` of a part); the sheet format has the same ceiling.
@@ -34,6 +36,7 @@ impl Default for Limits {
             max_fields: 64,
             max_name: 48,
             max_retries: 3,
+            max_key_len: fs_object::OrderKey::MAX_LEN,
             max_page: 100,
             max_part_rows: fs_core_format_sheet::MAX_PART_ROWS as usize,
             max_nest_nodes: 4096,
