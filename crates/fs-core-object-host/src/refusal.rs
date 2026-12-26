@@ -148,6 +148,8 @@ pub enum Refusal {
     LayerReadOnly,
     /// The person has an own entry for this slot in the trash: restore or purge it first (the id is named).
     CopyInTrash(fs_core_value::ObjectId),
+    /// A part is append-only but not `native_only`: a generic word could write it.
+    AppendNeedsNative(String),
     /// The store cannot do it now.
     Unavailable,
 }
@@ -226,6 +228,7 @@ impl Refusal {
             Self::NotLayered(_) => "not-layered",
             Self::LayerReadOnly => "layer-read-only",
             Self::CopyInTrash(_) => "copy-in-trash",
+            Self::AppendNeedsNative(_) => "append-needs-native",
             Self::Unavailable => "store-unavailable",
         }
     }
