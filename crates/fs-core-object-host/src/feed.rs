@@ -6,6 +6,9 @@
 //! cursor handed to another container shows only that container's entries the asker may see. The before-image of a change is the old
 //! value the log holds ([`FieldChange`]); nothing is kept anywhere else.
 //!
+//! The entries of a trashed object stay in the feed (a delete is an entry like any other, and the owner sees what was trashed). Members
+//! with their own parent column are not in the scope yet.
+//!
 //! Pattern: Keyset paging over the activity id; sight as a condition of the query (never a filter after it).
 
 use fs_core_door_client::Verified;
