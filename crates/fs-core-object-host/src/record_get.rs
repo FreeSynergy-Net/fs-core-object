@@ -1,0 +1,47 @@
+//! `get`: ONE record of a kind, with the sight of `list`.
+//!
+//! Pattern: Read through the one sight renderer ([`crate::sight::Seen`]).
+
+use fs_core_door_client::Verified;
+use fs_core_value::ObjectId;
+use fs_objects::codec::id_value;
+
+use crate::host::RecordRow;
+use crate::{ObjectHost, Refusal, caller, parts};
+
+impl ObjectHost {
+    /// The one live record `id` of `kind` that the person of `call` may see (the sight of `list`); absent, trashed, of another kind and
+    /// not seen are ONE answer, `record-unseen`.
+    pub async fn get(
+        &self,
+        kind: &str,
+        id: ObjectId,
+        call: &Verified,
+    ) -> Result<RecordRow, Refusal> {
+        let spec = self.kind(kind)?;
+        spec.offers("get")?;
+        let person = caller::person(call)?;
+        let (clause, values) = crate::sight::Seen::of_kind(&spec, &person).clause();
+        let c = self.store.read().await;
+        let sql = format!(
+            "SELECT o.name, o.rev FROM objects o WHERE o.id = ? AND o.type = ? AND o.deleted IS NULL{clause}"
+        );
+        let mut params = vec![id_value(id), fs_objects::codec::text(&spec.kind)];
+        params.extend(values);
+        let found = c.query(&sql, params).await?;
+        let row = found.first().ok_or(Refusal::RecordUnseen)?;
+        let name = fs_objects::codec::get_text(row, 0)?;
+        let revision =
+            u64::try_from(fs_objects::codec::get_int(row, 1)?).map_err(|_| Refusal::Unavailable)?;
+        let mut values = parts::shown(&c, spec.table, "", &id).await?;
+        for part in &spec.parts {
+            values.extend(parts::shown_parts(&c, part, &id).await?);
+        }
+        Ok(RecordRow {
+            id,
+            name,
+            revision,
+            values,
+        })
+    }
+}
