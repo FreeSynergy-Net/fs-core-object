@@ -161,7 +161,7 @@ impl ObjectHost {
         reading: bool,
     ) -> Result<Loaded, Refusal> {
         let c = self.store.read().await;
-        let sees_all = reading && spec.is_shared();
+        let sees_all = reading && crate::sight::sees_all(spec);
         let (sql, params) = if sees_all {
             (
                 "SELECT o.rev FROM objects o WHERE o.id = ? AND o.type = ? AND o.deleted IS NULL",
