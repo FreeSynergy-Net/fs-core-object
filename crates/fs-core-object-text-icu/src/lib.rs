@@ -33,6 +33,8 @@ mod number_symbols;
 mod package_files;
 mod packed;
 #[cfg(feature = "compile")]
+mod single;
+#[cfg(feature = "compile")]
 mod source;
 #[cfg(feature = "compile")]
 mod sources;
@@ -48,6 +50,8 @@ pub use date_names_neutral::NeutralDateNames;
 pub use number_symbols::NumberSymbols;
 pub use package_files::{PackageDir, PackageFiles, PackedBytes};
 pub use packed::LoadError;
+#[cfg(feature = "compile")]
+pub use single::MessageRefused;
 #[cfg(feature = "compile")]
 pub use source::Source;
 pub use texts::Mf2Texts;

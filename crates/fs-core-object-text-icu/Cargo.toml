@@ -54,6 +54,9 @@ required-features = ["compile"]
 name = "dates"
 required-features = ["compile"]
 [[test]]
+name = "single"
+required-features = ["compile"]
+[[test]]
 name = "texts"
 required-features = ["compile"]
 
