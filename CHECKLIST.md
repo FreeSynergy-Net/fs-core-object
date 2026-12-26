@@ -51,3 +51,4 @@
 49. [ ] 26.12. A sheet's `read_only` and `refs` entries are not checked against its fields (a misspelled `read_only` name protects nothing): refuse an entry that names no field of the kind (`register_module`, plan step).
 50. [ ] 26.12. A malformed table name and a too-large module are refused with `column-name-invalid`, and the used-up build slots (too many modules) answer `module-exists`; give each a code of its own that names the cause.
 51. [ ] 26.12. Refuse any module prefix that starts with `fs_` (today only the bare `fs` and `objects` are refused, so module `fs-x` gets prefix `fs_x` inside the system namespace; the overlap check leaves the own domain out). Row: `fs-x` and `fs_x` refused, nothing built.
+52. [ ] 26.12. Add `Declared::MAX_RAW_BYTES` to `declaration_of` when a host or form needs to show a kind's limit. The kind crates that hold long texts (document, message) declare their own bound when they move to this head.
