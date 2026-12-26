@@ -170,3 +170,15 @@ async fn a_module_with_too_many_tables_or_a_table_name_too_long_is_refused_with_
         "table-name-invalid"
     );
 }
+
+#[tokio::test]
+async fn a_module_prefix_in_the_system_namespace_is_refused_and_nothing_is_built() {
+    let h = empty_host().await;
+    for module in ["fs", "fs-x", "fs_x", "fs_x_y", "objects"] {
+        let refused = h.register_module(module, &[one_kind("K")], 0).await;
+        assert_eq!(code(refused), "column-name-invalid", "{module}");
+    }
+    assert_eq!(h.kind_version("K"), None);
+    // A name that only starts with the letters is a module like any other.
+    assert_eq!(h.register_module("fsx", &[one_kind("K")], 0).await, Ok(()));
+}

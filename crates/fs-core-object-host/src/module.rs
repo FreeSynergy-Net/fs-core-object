@@ -194,6 +194,7 @@ impl ObjectHost {
         let prefix = snake(module, limits.max_name)?;
         if fs_objects::registry::RESERVED.contains(&prefix.as_str())
             || prefix == "fs"
+            || prefix.starts_with("fs_")
             || prefix == "objects"
         {
             return Err(Refusal::ColumnName(module.to_owned()));

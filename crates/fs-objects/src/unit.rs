@@ -94,7 +94,9 @@ pub struct Require<'a> {
 pub struct Unit<'a> {
     /// The object.
     pub object: ObjectId,
-    /// The envelope step.
+    /// The envelope step. Every unit has exactly one, and every step of it gives the object a new revision (a create is the first, an
+    /// update, a trash and a restore add one): the host reads part rows outside the transaction and relies on that. A way to write rows
+    /// without a put would reopen that race, so there is none.
     pub put: Put<'a>,
     /// The kind of the activity (AS2 word).
     pub activity: Kind,
