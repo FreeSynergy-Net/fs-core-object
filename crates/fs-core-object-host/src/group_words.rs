@@ -1,5 +1,5 @@
 //! The words of the people of a group: `group_create` (a group of the host's own truth), `group_member_add` (an owner takes in a person
-//! who consented), `group_member_remove`, `group_leave` (a person goes out by their own act) and `group_members` (the owner's listing, in group_page.rs).
+//! who consented), `group_member_remove`, `group_leave` (a person goes out by their own act) and `group_members` (the owner's listing, in `group_page.rs`).
 //!
 //! A person edge is a row of a host-owned table, written in ONE unit with a new revision of the group and an `Update` activity on it
 //! (field `person`, the row key the person), so the log and the feed carry it like any other change. The group's revision is read inside

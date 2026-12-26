@@ -82,6 +82,10 @@ pub(crate) fn person_row<'a>(
 }
 
 /// The row of a consent: `via` is one of [`CONSENT_WORDS`].
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the consent flow, the next head, writes it")
+)]
 pub(crate) fn consent_row<'a>(
     id: ObjectId,
     group: ObjectId,

@@ -2,6 +2,8 @@
 //!
 //! Pattern: Keyset paging (the cursor is the last person of the page).
 
+use std::fmt::Write as _;
+
 use fs_core_door_client::Verified;
 use fs_core_value::{ObjectId, Reference};
 use fs_objects::codec::{get_int, get_text, id_value, text};
@@ -58,7 +60,7 @@ impl ObjectHost {
             sql.push_str(" AND person > ?");
             params.push(text(&a.canonical()));
         }
-        sql.push_str(&format!(" ORDER BY person LIMIT {}", take + 1));
+        let _ = write!(sql, " ORDER BY person LIMIT {}", take + 1);
         let rows = c.query(&sql, params).await?;
         let mut persons = Vec::new();
         for r in rows.iter().take(take) {
