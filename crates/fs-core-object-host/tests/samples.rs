@@ -1,71 +1,81 @@
-//! The sample start: records of a `samples.toml` through the ordinary create, into a fresh store only; any problem is a named code.
+//! (feature `samples`) The sample start: records of a `samples.toml` through the ordinary create, as the fixed sample person, into a
+//! fresh store only, in file order; any problem is a named code.
+
+#![cfg(feature = "samples")]
 
 mod plans_fixture;
 mod support;
 
-use fs_core_object_host::{SampleProblem, SampleSet};
-use fs_core_value::{PartyKind, PersonRef};
-use plans_fixture::plans;
-use support::{As, person};
+use fs_core_object_host::{ObjectHost, SAMPLE_PERSON, SampleProblem, SampleSet};
+use fs_core_value::Reference;
+use plans_fixture::{plan_kinds, plans_store};
+use support::{As, call_as};
 
 const T0: i64 = 1_794_823_200_000;
 
-fn sample_person() -> PersonRef {
-    PersonRef {
-        id: person(7),
-        kind: PartyKind::Person,
-        frozen_copy: None,
-    }
-}
-
+/// The tag comes FIRST in the file and the plan after it: the kinds run in file order (not alphabetical), so `@urgent` is already known.
 const GOOD: &str = r#"
 source = "plans.sample"
+
+[[tag]]
+id = "urgent"
+title = "urgent"
 
 [[plan]]
 id = "trip"
 title = "Trip"
 due-date = 1000
+tag = "@urgent"
 step-1-label = "book"
 step-2-label = "pack"
 
 [[plan]]
 title = "Sub trip"
 parent = "@trip"
-
-[[tag]]
-title = "urgent"
 "#;
 
+async fn start(text: &str) -> Result<ObjectHost, SampleProblem> {
+    let set = SampleSet::parse(text)?;
+    ObjectHost::new_with_samples(plans_store(":memory:").await, plan_kinds(), &set, T0).await
+}
+
 #[tokio::test]
-async fn the_sample_records_are_made_with_their_parts_and_references() {
-    let h = plans().await;
-    let set = SampleSet::parse(GOOD).unwrap();
-    assert_eq!(set.len(), 3);
-    let ids = h.seed(&set, &sample_person(), T0).await.unwrap();
-    assert_eq!(ids.len(), 3);
-    // The sample person owns them: they are listed for that person and nobody else.
-    assert_eq!(
-        h.list_as("Plan", 7, None, 10).await.unwrap().records.len(),
-        2
-    );
-    assert_eq!(
-        h.list_as("Plan", 1, None, 10).await.unwrap().records.len(),
-        0
-    );
-    let shown = h.list_as("Plan", 7, None, 10).await.unwrap().records;
+async fn the_sample_records_are_made_in_file_order_as_the_sample_person() {
+    let h = start(GOOD).await.unwrap();
+    let sample = call_as(Reference::parse(SAMPLE_PERSON).unwrap());
+    let shown = h.list("Plan", &sample, None, 10).await.unwrap().records;
+    assert_eq!(shown.len(), 2);
     let trip = shown.iter().find(|r| r.name == "Trip").unwrap();
     assert!(trip.values.contains(&("due-date".into(), "1000".into())));
     assert!(
         trip.values
             .contains(&("step-2-label".into(), "pack".into()))
     );
+    assert!(trip.values.iter().any(|(n, _)| n == "tag"));
     let sub = shown.iter().find(|r| r.name == "Sub trip").unwrap();
-    assert!(sub.values.contains(&("parent".into(), ids[0].to_string())));
-    // A second start into the same store is refused: a sample never goes into a store that holds objects.
+    assert!(sub.values.iter().any(|(n, v)| n == "parent" && v.len() > 8));
+    // Nobody else owns them: an ordinary person lists no plan (the plan kind is not shared).
     assert_eq!(
-        h.seed(&set, &sample_person(), T0).await.unwrap_err(),
-        SampleProblem::StoreNotEmpty
+        h.list_as("Plan", 1, None, 10).await.unwrap().records.len(),
+        0
     );
+}
+
+#[tokio::test]
+async fn a_store_that_holds_objects_is_never_seeded() {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("samples-not-empty.db");
+    let _ = std::fs::remove_file(&dir);
+    let path = dir.to_str().unwrap();
+    {
+        let h = ObjectHost::new(plans_store(path).await, plan_kinds()).unwrap();
+        h.create_as("Plan", &[("title".into(), "real".into())], 1, T0)
+            .await
+            .unwrap();
+    }
+    let set = SampleSet::parse(GOOD).unwrap();
+    let again = ObjectHost::new_with_samples(plans_store(path).await, plan_kinds(), &set, T0).await;
+    assert_eq!(again.err(), Some(SampleProblem::StoreNotEmpty));
+    let _ = std::fs::remove_file(&dir);
 }
 
 #[tokio::test]
@@ -78,30 +88,19 @@ async fn a_bad_sample_is_a_named_problem_and_an_empty_set_is_no_start() {
         shape("[[plan]]\nid = \"a\"\n[[plan]]\nid = \"a\""),
         "sample-shape"
     );
-    let h = plans().await;
-    let person = sample_person();
-    let run = |text: &'static str| {
-        let (h, person) = (&h, &person);
-        async move {
-            h.seed(&SampleSet::parse(text).unwrap(), person, T0)
-                .await
-                .unwrap_err()
-        }
-    };
+    let problem = |text: &'static str| async move { start(text).await.err().unwrap() };
     assert_eq!(
-        run("[[nothing]]\ntitle = \"x\"").await,
+        problem("[[nothing]]\ntitle = \"x\"").await,
         SampleProblem::KindUnknown("nothing".into())
     );
     assert_eq!(
-        run("[[plan]]\ntitle = \"x\"\nparent = \"@ghost\"").await,
+        problem("[[plan]]\ntitle = \"x\"\nparent = \"@ghost\"").await,
         SampleProblem::ReferenceUnknown("ghost".into())
     );
-    let refused = run("[[plan]]\ntitle = \"ok\"\n[[plan]]\ntitle = \"x\"\ncolor = \"red\"").await;
     assert_eq!(
-        refused,
+        problem("[[plan]]\ntitle = \"ok\"\n[[plan]]\ntitle = \"x\"\ncolor = \"red\"").await,
         SampleProblem::Refused("plan".into(), 2, "field-unknown")
     );
-    let empty = SampleSet::parse("source = \"x\"").unwrap();
-    assert!(empty.is_empty());
-    assert_eq!(h.seed(&empty, &person, T0).await.unwrap(), Vec::new());
+    // An empty set starts a host with no record.
+    assert!(start("source = \"x\"").await.is_ok());
 }

@@ -20,10 +20,15 @@ mod fields;
 mod host;
 mod parts;
 mod refusal;
+#[cfg(feature = "samples")]
 mod samples;
 mod update;
 
 pub use host::{Created, KindSpec, ObjectHost, RecordRow, RecordsPage};
 pub use parts::{PartSpec, RefSpec, check_kinds};
 pub use refusal::Refusal;
-pub use samples::{SampleProblem, SampleSet};
+#[cfg(feature = "samples")]
+pub use samples::{SAMPLE_PERSON, SampleProblem, SampleSet};
+
+/// Whether this build carries the sample start (feature `samples`): a normal build does not.
+pub const HAS_SAMPLES: bool = cfg!(feature = "samples");

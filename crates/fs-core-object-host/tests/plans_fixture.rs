@@ -1,6 +1,6 @@
 //! The plans fixture of the host tests: a kind with a part, references, a read-only field and a shared tag kind.
 
-#![allow(dead_code, clippy::missing_panics_doc)]
+#![allow(dead_code, clippy::missing_panics_doc, clippy::must_use_candidate)]
 
 use fs_core_object_host::{KindSpec, ObjectHost, PartSpec, RefSpec};
 use fs_objects::spec::Logical::{Int, Ref, Text, Utc};
@@ -86,7 +86,16 @@ const TAG_SPEC: KindSpec = KindSpec {
 };
 
 pub async fn plans() -> ObjectHost {
-    let store = Store::open(":memory:", 0).await.unwrap();
+    ObjectHost::new(plans_store(":memory:").await, plan_kinds()).unwrap()
+}
+
+pub fn plan_kinds() -> Vec<KindSpec> {
+    vec![PLAN_SPEC, TAG_SPEC]
+}
+
+/// A store at `path` with the tables of the plans registered.
+pub async fn plans_store(path: &str) -> Store {
+    let store = Store::open(path, 0).await.unwrap();
     let domain = Domain::new(
         "plans",
         "plans",
@@ -94,5 +103,5 @@ pub async fn plans() -> ObjectHost {
         &[Step::Create(&[PLAN, STEP, TAG])],
     );
     store.register_domain(&domain, 0).await.unwrap();
-    ObjectHost::new(store, vec![PLAN_SPEC, TAG_SPEC]).unwrap()
+    store
 }

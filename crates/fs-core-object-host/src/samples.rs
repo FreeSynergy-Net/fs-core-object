@@ -6,15 +6,33 @@
 //! key `id` is the stable name of the record in the set, never a field; a value `@name` is a reference to the record of that name made
 //! EARLIER in the set. Anything else (a list, a table, a name used twice, a table that is no list of records) is refused.
 //!
-//! Every record goes through the same checks as a create and is written as a record of the sample person. The store must be empty:
+//! Every record goes through the same checks as a create and is written as a record of the fixed sample person ([`SAMPLE_PERSON`]); the
+//! sample start exists only as a way to BUILD a host (`ObjectHost::new_with_samples`) and only in a build with the feature `samples`. The store must be empty:
 //! a sample is never put into a real store. ANY error means no start: the caller drops the half-filled store (fail closed).
 //!
 //! Pattern: Parse, don't validate (the text becomes records or a named problem), Template over `create_for`.
 
 use fs_core_value::{ObjectId, PersonRef};
+use fs_objects::Store;
 use toml::{Table, Value};
 
+use fs_core_value::{PartyKind, Reference};
+
+use crate::host::KindSpec;
 use crate::{ObjectHost, Refusal};
+
+/// The sample person: the owner of every sample record, a reference the door never issues. Nobody can pick another owner for a sample, and a
+/// person reads the samples only by acting as this person (the sample or demo composition root signs its stamps as it).
+pub const SAMPLE_PERSON: &str = "urn:uuid:00000000-0000-7000-8000-000000005a31";
+
+fn sample_owner() -> PersonRef {
+    PersonRef {
+        id: Reference::parse(SAMPLE_PERSON)
+            .unwrap_or_else(|_| unreachable!("a constant reference")),
+        kind: PartyKind::Person,
+        frozen_copy: None,
+    }
+}
 
 /// Why a sample start does not happen: a stable code, never a sentence.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,6 +48,8 @@ pub enum SampleProblem {
     Refused(String, usize, &'static str),
     /// The store holds objects already: a sample is never written into a real store.
     StoreNotEmpty,
+    /// The kinds of the host are refused (a column with no wire spelling): the code of the refusal.
+    Kinds(&'static str),
     /// The store could not be asked.
     Unavailable,
 }
@@ -44,6 +64,7 @@ impl SampleProblem {
             Self::ReferenceUnknown(_) => "sample-reference-unknown",
             Self::Refused(..) => "sample-refused",
             Self::StoreNotEmpty => "sample-store-not-empty",
+            Self::Kinds(_) => "sample-kinds-refused",
             Self::Unavailable => "sample-unavailable",
         }
     }
@@ -152,14 +173,25 @@ impl SampleSet {
 }
 
 impl ObjectHost {
-    /// The sample start: makes every record of `set` as a record of `owner` (the sample person), at `now`, in file order. Answers the ids
-    /// in the same order.
+    /// A host over `store` serving `kinds` that STARTS with the records of `set`, made as records of the SAMPLE PERSON ([`SAMPLE_PERSON`], fixed), at `now`,
+    /// in file order. The sample start is only a way to build a host: it cannot be called on a host that already serves.
     ///
     /// The store must hold no object yet. ANY error means no start: nothing is rolled back here, the caller drops the store.
     ///
     /// # Errors
     /// [`SampleProblem`], with the code of the refusal that stopped it.
-    pub async fn seed(
+    pub async fn new_with_samples(
+        store: Store,
+        kinds: Vec<KindSpec>,
+        set: &SampleSet,
+        now: i64,
+    ) -> Result<Self, SampleProblem> {
+        let host = Self::new(store, kinds).map_err(|r| SampleProblem::Kinds(r.code()))?;
+        host.seed(set, &sample_owner(), now).await?;
+        Ok(host)
+    }
+
+    async fn seed(
         &self,
         set: &SampleSet,
         owner: &PersonRef,

@@ -116,3 +116,8 @@ pub fn call(n: u8, acting: Acting, for_person: Option<u8>, writes_open: bool) ->
 pub fn me(n: u8) -> Verified {
     call(n, Acting::Person, None, true)
 }
+
+/// A verified call of exactly this caller acting as a person, writes open.
+pub fn call_as(caller: Reference) -> Verified {
+    verified_with(parts(caller), true)
+}
