@@ -3,8 +3,10 @@
 //!
 //! Pattern: Value Object - plain data of the bounds a sheet is held to.
 
-/// The bounds of what a sheet may ask for, as data.
+/// The bounds of what a sheet may ask for, as data. Not exhaustive: a new bound is a new field, so a caller starts from `Limits::default()`
+/// and sets the fields it changes.
 #[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
 pub struct Limits {
     /// How many modules a host may register (each leaks its tables once).
     pub max_modules: usize,

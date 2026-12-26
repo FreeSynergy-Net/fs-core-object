@@ -180,10 +180,8 @@ async fn an_added_kind_the_store_refuses_uses_up_a_build_slot() {
     };
     let first = host(&path).await;
     first.register_module("notes", &[note()], 0).await.unwrap();
-    let limits = fs_core_object_host::Limits {
-        max_modules: 4,
-        ..fs_core_object_host::Limits::default()
-    };
+    let mut limits = fs_core_object_host::Limits::default();
+    limits.max_modules = 4;
     let second = host(&path).await.with_limits(limits);
     second.register_module("notes", &[note()], 0).await.unwrap();
     first.add_kinds("notes", &[task()], 0).await.unwrap();
