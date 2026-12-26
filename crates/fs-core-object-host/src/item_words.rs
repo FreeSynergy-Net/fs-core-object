@@ -11,7 +11,6 @@ use fs_core_value::{ObjectId, PersonRef};
 use fs_object::{OrderKey, Place};
 use fs_objects::log::Kind;
 use fs_objects::{Need, Put, Stamp, Unit, put_and_log};
-use turso::Value;
 
 use crate::change_rows::{RECORD, record};
 use crate::item_plans::{Act, Ctx};
@@ -59,7 +58,7 @@ fn only_the_container_moved(act: &Act, loaded: &Loaded, part: &PartSpec) -> bool
 
 impl ObjectHost {
     /// Creates a part of `container` (`item = None`, placed by `place`) or replaces the named fields of an existing part (`item = Some((id,
-    /// etag))`, `place` must then be `Place::Last`: a replace keeps the part where it is, `place-invalid` otherwise), as the person of
+    /// content_etag))`, the `content_etag` of the part as read: the one for field edits, which a move does not make stale, `place` must then be `Place::Last`: a replace keeps the part where it is, `place-invalid` otherwise), as the person of
     /// `grant`. Returns the part as it is now.
     ///
     /// The etag covers every column of the row. A spread of the container's order keys (when none fits) changes the etag of EVERY part of
@@ -183,7 +182,7 @@ impl ObjectHost {
         let written = plan
             .rows
             .iter()
-            .find(|r| r.values.first().is_some_and(|v| matches!(v, Value::Text(t) if fs_objects::codec::parse_id(t) == Some(plan.target))))
+            .find(|r| id_of(ctx.part, &r.values).is_ok_and(|x| x == plan.target))
             .map(|r| item_of(ctx.part, &r.values))
             .transpose()?;
         let unit = Unit {

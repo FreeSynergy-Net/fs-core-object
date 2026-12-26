@@ -10,7 +10,7 @@
 //! spread again in the SAME unit.
 //!
 //! A page cursor is not bound to its container: it holds only an order key and a part id, and every read of a container needs the caller's sight
-//! of THAT container first, so a cursor handed to another container finds nothing there (the keys it names are not in it).
+//! of THAT container first, so a cursor handed to another container gives only the parts of a container the caller already sees (the keyset names a place in the order, not a container).
 //!
 //! Pattern: Unit of work over the store (the same spine as `update`), keyset paging by (order key, id).
 
