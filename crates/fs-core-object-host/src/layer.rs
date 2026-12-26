@@ -27,9 +27,12 @@ pub(crate) const OWN: &str = "own";
 )]
 pub(crate) const SHIPPED_HOLDER: &str = "urn:freesynergy:layer:shipped";
 /// The fixed `holder` of an installation entry.
-#[expect(
-    dead_code,
-    reason = "the installation layer words, a later head, write it"
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the installation layer words, a later head, write it"
+    )
 )]
 pub(crate) const INSTALLATION_HOLDER: &str = "urn:freesynergy:layer:installation";
 
