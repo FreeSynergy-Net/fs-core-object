@@ -114,6 +114,24 @@ pub enum Refusal {
     NotMember,
     /// Nobody asked the person (no pending invitation or request of their own): a person enters only by their own act.
     ConsentMissing,
+    /// A nest that would put a group below itself (the one bit that a path exists; no id is named).
+    NestCycle,
+    /// A nest deeper than the kind's `max_depth`.
+    NestTooDeep,
+    /// A walk of the nests met more groups than the host allows.
+    NestTooWide,
+    /// Nestings of the same groups raced and the nest kept losing; nothing was written.
+    NestRaced,
+    /// A nest the asker may not be told the reason of (too deep, too wide or held twice, through a group the asker does not see).
+    NestRefused,
+    /// The two groups are tied by a nest or a list already (a pair has one relation only).
+    GroupHeldTwice,
+    /// The two groups are of kinds of different name spaces: they may not be nested.
+    GroupSpaceDiffers,
+    /// The holder's side has not approved this nest (no stored approval).
+    ApprovalMissing,
+    /// The group is not nested in the other.
+    NotNested,
     /// The store cannot do it now.
     Unavailable,
 }
@@ -175,6 +193,15 @@ impl Refusal {
             Self::AlreadyMember => "already-member",
             Self::NotMember => "not-member",
             Self::ConsentMissing => "consent-missing",
+            Self::NestCycle => "nest-cycle",
+            Self::NestTooDeep => "nest-too-deep",
+            Self::NestTooWide => "nest-too-wide",
+            Self::NestRaced => "nest-raced",
+            Self::NestRefused => "nest-refused",
+            Self::GroupHeldTwice => "group-held-twice",
+            Self::GroupSpaceDiffers => "group-space-differs",
+            Self::ApprovalMissing => "approval-missing",
+            Self::NotNested => "not-nested",
             Self::Unavailable => "store-unavailable",
         }
     }

@@ -186,6 +186,7 @@ impl ObjectHost {
             max_retries: limits.max_retries.min(top.max_retries),
             max_page: limits.max_page.min(top.max_page),
             max_part_rows: limits.max_part_rows.min(top.max_part_rows),
+            max_nest_nodes: limits.max_nest_nodes.min(top.max_nest_nodes),
         };
         self
     }

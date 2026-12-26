@@ -56,6 +56,11 @@ impl GroupSpec {
         self
     }
 
+    /// The name space of `kind`: the one the spec names, or the kind itself.
+    pub(crate) fn space_of(&self, kind: &str) -> String {
+        self.space.clone().unwrap_or_else(|| kind.to_owned())
+    }
+
     /// The two columns, as the table names them.
     pub(crate) fn columns(&self) -> impl Iterator<Item = &str> {
         [&self.origin, &self.external]
