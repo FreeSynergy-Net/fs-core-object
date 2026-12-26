@@ -1,88 +1,65 @@
-//! The identifier [`ActivityId`] (`UUIDv7`, ADR 0027) and the factory [`new_object_id`] for the [`ObjectId`] of fs-core-value. A refused input is a [`ModelError`](crate::ModelError).
+//! The identifier [`ActivityId`] (`UUIDv7`, ADR 0027). A refused input is a [`ModelError`](crate::ModelError).
 //!
-//! Pattern: Newtype — distinct id types so an object id can never be passed where an activity id
-//! is expected; the `uuid_id!` macro keeps both definitions identical.
+//! Pattern: Newtype - a distinct id type, so an object id can never be passed where an activity id is expected. The model makes no id:
+//! ids come from the store's one id factory (`fs_objects::new_id`), the model only reads and shows them.
 
 use std::fmt;
 use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
-use uuid::Uuid;
 
-use fs_core_value::ObjectId;
-
+use crate::uuid_text;
 use crate::{ModelError, Result};
 
-macro_rules! uuid_id {
-    ($(#[$m:meta])* $name:ident) => {
-        $(#[$m])*
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-        #[serde(transparent)]
-        pub struct $name(Uuid);
-
-        impl $name {
-            /// Parse from a UUID; only version 7 is accepted (ADR 0027).
-            pub fn from_uuid(u: Uuid) -> Result<Self> {
-                if u.get_version_num() == 7 {
-                    Ok(Self(u))
-                } else {
-                    Err(ModelError::Invalid(format!("{u} is not a UUIDv7")))
-                }
-            }
-            /// The underlying UUID.
-            pub fn as_uuid(&self) -> Uuid { self.0 }
-        }
-        impl fmt::Display for $name {
-            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { self.0.hyphenated().fmt(f) }
-        }
-        impl FromStr for $name {
-            type Err = ModelError;
-            fn from_str(s: &str) -> Result<Self> {
-                let s = s.strip_prefix("urn:uuid:").unwrap_or(s);
-                let u = Uuid::parse_str(s).map_err(|e| ModelError::Invalid(e.to_string()))?;
-                Self::from_uuid(u)
-            }
-        }
-    };
-}
-
-uuid_id!(
-    /// Identifier of an activity-log entry: `UUIDv7`, so id order is log order.
-    ActivityId
-);
-
-/// A fresh, time-ordered object id (`UUIDv7`, from the clock and the randomness of the process).
-///
-/// The model needs one only to build a new object; the store makes its ids with its own monotonic factory.
-///
-/// # Panics
-/// Never: a `UUIDv7` of the `uuid` crate is always an id of version 7.
-#[must_use]
-pub fn new_object_id() -> ObjectId {
-    ObjectId::from_bytes(*Uuid::now_v7().as_bytes()).expect("a UUIDv7 is a valid object id")
-}
+/// Identifier of an activity-log entry: `UUIDv7`, so id order is log order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct ActivityId([u8; 16]);
 
 impl ActivityId {
-    /// A fresh id. Callers that need strict monotonicity within a process
-    /// (the backends do) use [`ActivityId::next_after`].
-    pub fn new() -> Self {
-        Self(Uuid::now_v7())
-    }
-
-    /// A fresh id that is strictly greater than `last`.
-    pub fn next_after(last: Option<ActivityId>) -> Self {
-        let fresh = Uuid::now_v7();
-        match last {
-            Some(l) if fresh <= l.0 => {
-                // Same millisecond (or clock step back): increment the random tail.
-                Self(Uuid::from_u128(l.0.as_u128() + 1))
-            }
-            _ => Self(fresh),
+    /// The id of 16 bytes; only version 7 is accepted (ADR 0027).
+    pub fn from_bytes(bytes: [u8; 16]) -> Result<Self> {
+        if bytes[6] >> 4 == 7 {
+            Ok(Self(bytes))
+        } else {
+            Err(ModelError::Invalid(format!(
+                "{} is not a UUIDv7",
+                uuid_text::hyphenated(&bytes)
+            )))
         }
     }
+
+    /// The 16 bytes.
+    #[must_use]
+    pub const fn as_bytes(&self) -> &[u8; 16] {
+        &self.0
+    }
 }
-impl Default for ActivityId {
-    fn default() -> Self {
-        Self::new()
+
+impl fmt::Display for ActivityId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&uuid_text::hyphenated(&self.0))
+    }
+}
+
+impl FromStr for ActivityId {
+    type Err = ModelError;
+    fn from_str(s: &str) -> Result<Self> {
+        let bytes =
+            uuid_text::parse(s).ok_or_else(|| ModelError::Invalid(format!("`{s}` is no UUID")))?;
+        Self::from_bytes(bytes)
+    }
+}
+
+impl Serialize for ActivityId {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
+        s.collect_str(self)
+    }
+}
+
+impl<'de> Deserialize<'de> for ActivityId {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
+        String::deserialize(d)?
+            .parse()
+            .map_err(serde::de::Error::custom)
     }
 }

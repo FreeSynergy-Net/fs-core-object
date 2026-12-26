@@ -4,7 +4,7 @@
 mod common;
 
 use common::composite_kit::{NAME_SLOT, Name, leaf};
-use fs_object::new_object_id;
+use common::new_object_id;
 use fs_object::{
     AiCeiling, CheckToken, Composite, CompositeError, CompositeKind, Declared, Marking,
     ReferenceSpec, RowError, Share, Sight, SlotError, SlotRow, SlotRule, SlotSpec, SlotValue,
@@ -196,10 +196,10 @@ fn a_stored_row_that_breaks_the_shape_of_a_reference_slot_is_refused() {
 fn a_composite_with_a_reference_makes_and_a_required_reference_is_checked() {
     let mut slots = ada();
     slots.put_ref::<Address>("home", new_object_id()).unwrap();
-    let made = Composite::<Person>::make_from_slots(&slots).unwrap();
+    let made = Composite::<Person>::make_from_slots(common::new_object_id(), &slots).unwrap();
     assert_eq!(made.plan.rows().len(), 2);
     assert!(matches!(
-        Composite::<Person>::make_from_slots(&Slots::new()),
+        Composite::<Person>::make_from_slots(common::new_object_id(), &Slots::new()),
         Err(CompositeError::Missing("name"))
     ));
 }

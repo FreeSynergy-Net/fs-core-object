@@ -4,7 +4,7 @@
 mod common;
 
 use common::composite_kit::{Contact, NAME_SLOT, PHONE_SLOT};
-use fs_object::new_object_id;
+use common::new_object_id;
 use fs_object::{
     ActorId, AiCeiling, Authority, CheckToken, Chooser, CompositeKind, Declared, DoorProof, Floor,
     InPerson, Marking, Narrowing, NarrowingError, NarrowingPoint, NarrowingRegistry, Seat, Sight,

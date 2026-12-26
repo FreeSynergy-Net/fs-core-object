@@ -178,7 +178,7 @@ fn the_creator_is_the_seat_or_the_store_never_the_payload() {
 #[test]
 fn a_copy_has_the_provenance_of_what_was_lifted() {
     let lift = Lift::new(&person(1, true), "b1", digest("old"));
-    let at = chrono::DateTime::from_timestamp(1_800_000_000, 0).unwrap();
+    let at = fs_core_time::Utc::from_millis(1_800_000_000_000);
     let origin = lift.provenance(actor(2), at);
     assert_eq!(
         (origin.source_home, origin.source_block.as_str()),

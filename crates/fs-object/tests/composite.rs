@@ -14,7 +14,7 @@ fn a_composite_is_made_from_checked_leaf_objects() {
         .put("phones", &leaf::<Phone>("+4930"))
         .unwrap();
     slots.put("phones", &leaf::<Phone>("+4931")).unwrap();
-    let made = Composite::<Contact>::make_from_slots(&slots)
+    let made = Composite::<Contact>::make_from_slots(common::new_object_id(), &slots)
         .expect("a composite")
         .composite;
     assert_eq!(made.text(), "Ada|+4930,+4931");
@@ -24,7 +24,7 @@ fn a_composite_is_made_from_checked_leaf_objects() {
 fn a_required_slot_must_have_a_value_and_the_slot_rules_hold() {
     let mut slots = Slots::<Contact>::new();
     assert!(matches!(
-        Composite::<Contact>::make_from_slots(&slots).map(|p| p.composite),
+        Composite::<Contact>::make_from_slots(common::new_object_id(), &slots).map(|p| p.composite),
         Err(CompositeError::Missing("name"))
     ));
     assert_eq!(
@@ -46,7 +46,8 @@ fn a_required_slot_must_have_a_value_and_the_slot_rules_hold() {
 fn the_cross_slot_check_runs_and_a_sensitive_composite_gives_nothing_back() {
     let mut slots = Slots::<Contact>::new();
     slots.put("name", &leaf::<Name>("nobody")).unwrap();
-    let err = Composite::<Contact>::make_from_slots(&slots).expect_err("refused");
+    let err = Composite::<Contact>::make_from_slots(common::new_object_id(), &slots)
+        .expect_err("refused");
     assert_eq!(format!("{err:?}"), "Problem(masked)");
     let CompositeError::Problem(held) = err else {
         panic!("a problem")
@@ -54,7 +55,7 @@ fn the_cross_slot_check_runs_and_a_sensitive_composite_gives_nothing_back() {
     assert!(held.problem().is_none());
     let mut ok = Slots::<Contact>::new();
     ok.put("name", &leaf::<Name>("Ada")).unwrap();
-    let made = Composite::<Contact>::make_from_slots(&ok)
+    let made = Composite::<Contact>::make_from_slots(common::new_object_id(), &ok)
         .unwrap()
         .composite;
     assert!(!format!("{made:?}").contains("Ada"));

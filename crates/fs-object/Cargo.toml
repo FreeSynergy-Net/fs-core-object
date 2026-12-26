@@ -17,14 +17,8 @@ door-mint = []
 fs-core-value = { version = "0.1.0", registry = "freesynergy", features = ["serde"] }
 # No store, no runtime, no database: only the data types and their JSON names.
 serde = { version = "1", features = ["derive"] }
-uuid = { version = "1", features = ["v7", "serde"] }
-chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
+fs-core-time = { version = "0.1.0", registry = "freesynergy" }
 sha2 = "0.11.0"
-
-# Browser only (wasm32-unknown-unknown): ids get their random bytes from Web Crypto (`globalThis.crypto.getRandomValues`).
-# No weak fallback: without it the call panics. No effect on other targets.
-[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
-uuid = { version = "1", default-features = false, features = ["js"] }
 
 [dev-dependencies]
 # The tests of this crate act as the door: the self dependency enables the mint feature for them only.

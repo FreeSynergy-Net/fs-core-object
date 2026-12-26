@@ -4,7 +4,7 @@
 mod common;
 
 use common::composite_kit::{Contact, Name, Phone, leaf};
-use fs_object::new_object_id;
+use common::new_object_id;
 use fs_object::{
     Composite, CompositeWordError, Refused, RowError, SlotError, SlotRow, SlotValue, Slots, Word,
 };
@@ -19,7 +19,7 @@ fn ada() -> Slots<Contact> {
 
 #[test]
 fn create_carries_the_slot_rows_in_slot_order_with_the_kind_and_its_version() {
-    let made = Composite::<Contact>::make_from_slots(&ada()).unwrap();
+    let made = Composite::<Contact>::make_from_slots(common::new_object_id(), &ada()).unwrap();
     assert_eq!(made.plan.word(), Word::Create);
     assert_eq!(made.plan.text(), Some("Ada|+4930,+4931"));
     let rows = made.plan.rows();
@@ -41,7 +41,7 @@ fn create_carries_the_slot_rows_in_slot_order_with_the_kind_and_its_version() {
 
 #[test]
 fn change_delete_restore_purge_are_the_same_set_as_an_object() {
-    let first = Composite::<Contact>::make_from_slots(&ada())
+    let first = Composite::<Contact>::make_from_slots(common::new_object_id(), &ada())
         .unwrap()
         .composite;
     let mut other = Slots::<Contact>::new();
@@ -70,7 +70,7 @@ fn change_delete_restore_purge_are_the_same_set_as_an_object() {
 
 #[test]
 fn rows_read_back_into_the_same_composite_and_every_row_is_checked_again() {
-    let made = Composite::<Contact>::make_from_slots(&ada()).unwrap();
+    let made = Composite::<Contact>::make_from_slots(common::new_object_id(), &ada()).unwrap();
     let rows: Vec<SlotRow> = made.plan.rows().to_vec();
     let slots = Slots::<Contact>::from_rows(&rows, |_| true).unwrap();
     let read = Composite::<Contact>::restore_from(

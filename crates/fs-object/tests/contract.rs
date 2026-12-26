@@ -3,28 +3,30 @@
 
 mod common;
 
+use common::new_object_id;
 use common::{Digits, NotDigits};
-use fs_object::new_object_id;
 use fs_object::{MakeError, Object, Refused, Revision, Word, WordError};
 
 #[test]
 fn make_runs_the_check_and_a_failing_text_makes_no_object() {
-    let planned = Object::<Digits>::make("1234").unwrap();
+    let planned = Object::<Digits>::make(common::new_object_id(), "1234").unwrap();
     assert_eq!(planned.object.text(), "1234");
     assert_eq!(planned.object.revision(), Revision::first());
     assert_eq!(planned.plan.word(), Word::Create);
     assert_eq!(planned.plan.text(), Some("1234"));
     assert!(matches!(
-        Object::<Digits>::make("12a4"),
+        Object::<Digits>::make(common::new_object_id(), "12a4"),
         Err(MakeError::Problem(refusal)) if refusal.problem() == Some(&NotDigits("12a4".into()))
     ));
-    assert!(Object::<Digits>::make("").is_err());
-    assert!(Object::<Digits>::make("123456789").is_err());
+    assert!(Object::<Digits>::make(common::new_object_id(), "").is_err());
+    assert!(Object::<Digits>::make(common::new_object_id(), "123456789").is_err());
 }
 
 #[test]
 fn change_checks_the_new_text_and_raises_the_revision() {
-    let object = Object::<Digits>::make("1").unwrap().object;
+    let object = Object::<Digits>::make(common::new_object_id(), "1")
+        .unwrap()
+        .object;
     let changed = object.change("22").unwrap();
     assert_eq!(changed.object.id(), object.id());
     assert_eq!(changed.object.revision().number(), 2);
@@ -35,7 +37,9 @@ fn change_checks_the_new_text_and_raises_the_revision() {
 
 #[test]
 fn the_words_follow_the_state() {
-    let live = Object::<Digits>::make("7").unwrap().object;
+    let live = Object::<Digits>::make(common::new_object_id(), "7")
+        .unwrap()
+        .object;
     assert_eq!(live.restore().unwrap_err(), Refused::NotDeleted);
     assert_eq!(live.purge().unwrap_err(), Refused::NotDeleted);
 
@@ -61,7 +65,9 @@ fn the_words_follow_the_state() {
 
 #[test]
 fn serde_goes_through_the_check() {
-    let object = Object::<Digits>::make("42").unwrap().object;
+    let object = Object::<Digits>::make(common::new_object_id(), "42")
+        .unwrap()
+        .object;
     let json = serde_json::to_string(&object).unwrap();
     let back: Object<Digits> = serde_json::from_str(&json).unwrap();
     assert_eq!(back, object);

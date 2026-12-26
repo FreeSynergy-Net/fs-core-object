@@ -9,7 +9,7 @@ use std::fmt;
 use crate::composite::{Composite, CompositeError, CompositeKind};
 use crate::slots::Slots;
 use crate::words::{Refused, Word, WritePlan};
-use crate::{ObjectId, Revision, new_object_id};
+use crate::{ObjectId, Revision};
 
 /// A composite after a record word, together with what the word wants written.
 pub struct CompositePlanned<C: CompositeKind> {
@@ -47,12 +47,15 @@ impl<C: CompositeKind> fmt::Debug for CompositeWordError<C> {
 }
 
 impl<C: CompositeKind> Composite<C> {
-    /// Make a new composite from its slots: the required slots are there, the sealed check runs once; the plan is a `Create` with the
+    /// Make a new composite with the given `id` (from the store's id factory) from its slots: the required slots are there, the sealed check runs once; the plan is a `Create` with the
     /// slot rows.
-    pub fn make_from_slots(slots: &Slots<C>) -> Result<CompositePlanned<C>, CompositeError<C>> {
+    pub fn make_from_slots(
+        id: ObjectId,
+        slots: &Slots<C>,
+    ) -> Result<CompositePlanned<C>, CompositeError<C>> {
         let value = Self::check(slots)?;
         let composite = Self {
-            id: new_object_id(),
+            id,
             revision: Revision::first(),
             deleted: false,
             value,

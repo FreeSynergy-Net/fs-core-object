@@ -35,3 +35,16 @@ impl Kind for Digits {
         value.clone()
     }
 }
+
+/// A fresh object id for a test: the model makes none (ids come from the store's factory), so a test counts its own, version 7.
+#[allow(dead_code)]
+pub fn new_object_id() -> fs_object::ObjectId {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    let mut bytes = [0_u8; 16];
+    bytes[8..].copy_from_slice(&n.to_be_bytes());
+    bytes[6] = 0x70;
+    bytes[8] |= 0x80;
+    fs_object::ObjectId::from_bytes(bytes).expect("a version 7 id")
+}

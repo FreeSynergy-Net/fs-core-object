@@ -12,7 +12,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::kind::{CheckToken, Kind};
 use crate::words::{MakeError, Refusal, Refused, Word, WordError, WritePlan};
-use crate::{Marking, ObjectId, Revision, new_object_id};
+use crate::{Marking, ObjectId, Revision};
 
 /// An object after a record word, together with what the word wants written.
 pub struct Planned<K: Kind> {
@@ -98,15 +98,16 @@ impl<K: Kind> PartialEq for Object<K> {
 }
 
 impl<K: Kind> Object<K> {
-    /// Make a new object from a raw text: runs the check of the kind once; a text that fails makes no object.
-    pub fn make(raw: &str) -> Result<Planned<K>, MakeError<K>> {
+    /// Make a new object with the given `id` (from the store's id factory) from a raw text: runs the check of the kind once; a text that
+    /// fails makes no object.
+    pub fn make(id: ObjectId, raw: &str) -> Result<Planned<K>, MakeError<K>> {
         if K::MARKING == Marking::Secret {
             return Err(MakeError::SecretNeedsVault);
         }
         let value = K::check(&CheckToken::new(), raw)
             .map_err(|why| MakeError::Problem(Refusal::new(why)))?;
         let object = Self {
-            id: new_object_id(),
+            id,
             revision: Revision::first(),
             deleted: false,
             value,

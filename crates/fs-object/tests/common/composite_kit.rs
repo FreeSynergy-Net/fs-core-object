@@ -104,5 +104,7 @@ impl CompositeKind for Contact {
 }
 
 pub fn leaf<K: Kind>(raw: &str) -> Object<K> {
-    Object::<K>::make(raw).expect("a leaf").object
+    Object::<K>::make(super::new_object_id(), raw)
+        .expect("a leaf")
+        .object
 }

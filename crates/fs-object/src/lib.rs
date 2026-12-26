@@ -42,6 +42,7 @@ mod provenance;
 mod reference;
 mod share;
 mod slots;
+mod uuid_text;
 mod words;
 
 pub use actor::ActorId;
@@ -58,7 +59,7 @@ pub use door::{Acting, DoorProof, InPerson, Seat, StoreProof};
 pub use envelope::{DpvCategory, Envelope, Timestamp};
 pub use error::{ModelError, Result};
 pub use fs_core_value::{ObjectId, Revision};
-pub use ids::{ActivityId, new_object_id};
+pub use ids::ActivityId;
 pub use kind::{CheckToken, Declared, Kind};
 pub use lens::{Lens, round_trip_holds};
 pub use lift::{Lift, PutBack, PutBackError};

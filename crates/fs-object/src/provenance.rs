@@ -19,6 +19,7 @@ pub struct Provenance {
     /// Who copied it.
     pub who: ActorId,
     /// When it was copied.
+    #[serde(with = "crate::envelope::millis")]
     pub at: Timestamp,
 }
 

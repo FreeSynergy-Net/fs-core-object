@@ -1,5 +1,6 @@
 //! The marking at run time: a sensitive value is masked in Debug, plans and errors; a secret kind is refused loudly.
 
+mod common;
 use fs_object::{CheckToken, Declared, Kind, MakeError, Marking, Object, WordError};
 
 struct Pin;
@@ -43,7 +44,7 @@ impl Kind for Token {
 
 #[test]
 fn a_sensitive_value_is_masked_in_debug_of_the_object_the_plan_and_the_planned() {
-    let planned = Object::<Pin>::make("1234").unwrap();
+    let planned = Object::<Pin>::make(common::new_object_id(), "1234").unwrap();
     for shown in [
         format!("{:?}", planned.object),
         format!("{:?}", planned.plan),
@@ -59,11 +60,13 @@ fn a_sensitive_value_is_masked_in_debug_of_the_object_the_plan_and_the_planned()
 
 #[test]
 fn a_problem_of_a_sensitive_kind_never_echoes_the_raw_text() {
-    let made = Object::<Pin>::make("99x9").unwrap_err();
+    let made = Object::<Pin>::make(common::new_object_id(), "99x9").unwrap_err();
     assert!(!format!("{made}").contains("99x9"));
     assert!(!format!("{made:?}").contains("99x9"));
 
-    let object = Object::<Pin>::make("1234").unwrap().object;
+    let object = Object::<Pin>::make(common::new_object_id(), "1234")
+        .unwrap()
+        .object;
     let changed = object.change("55y5").unwrap_err();
     assert!(matches!(&changed, WordError::Problem(refusal) if refusal.problem().is_none()));
     assert!(matches!(&made, MakeError::Problem(refusal) if refusal.problem().is_none()));
@@ -73,13 +76,13 @@ fn a_problem_of_a_sensitive_kind_never_echoes_the_raw_text() {
 
 #[test]
 fn a_secret_kind_is_refused_loudly_and_the_raw_text_is_nowhere() {
-    let made = Object::<Token>::make("s3cret-value").unwrap_err();
+    let made = Object::<Token>::make(common::new_object_id(), "s3cret-value").unwrap_err();
     assert!(matches!(made, MakeError::SecretNeedsVault));
     assert!(format!("{made}").contains("secret-needs-vault"));
     assert!(!format!("{made}").contains("s3cret-value"));
     assert!(!format!("{made:?}").contains("s3cret-value"));
 
-    let id = fs_object::new_object_id();
+    let id = common::new_object_id();
     let revision = fs_object::Revision::first();
     let restored = Object::<Token>::restore_from(id, revision, false, "s3cret-value").unwrap_err();
     assert!(matches!(restored, MakeError::SecretNeedsVault));
