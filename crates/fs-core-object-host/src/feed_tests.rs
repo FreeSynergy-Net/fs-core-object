@@ -153,3 +153,15 @@ async fn the_feed_of_a_container_holds_what_is_below_it_for_what_the_asker_sees(
         "the other person's note is not in the feed"
     );
 }
+
+#[tokio::test]
+async fn a_damaged_cycle_in_the_tree_ends_the_walk_and_repeats_no_entry() {
+    let h = host().await;
+    let top = make_kind(&h, "Note", 1, "top").await;
+    let inner = make_kind(&h, "Note", 1, "inner").await;
+    place(&h, top, &[inner]).await;
+    place(&h, inner, &[top]).await;
+    let v = me(1);
+    let page = h.feed(top, &v, None, 50).await.unwrap();
+    assert_eq!(page.entries.len(), 2, "one Create each, none twice");
+}

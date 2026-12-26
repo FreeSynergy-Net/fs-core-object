@@ -6,6 +6,9 @@
 //! cursor handed to another container shows only that container's entries the asker may see. The before-image of a change is the old
 //! value the log holds ([`FieldChange`]); nothing is kept anywhere else.
 //!
+//! The scope is the CURRENT tree: an object that was moved into the container brings its whole history with it, and one that was moved out
+//! takes it along.
+//!
 //! Trash: a live object's entries are shown to whoever sees it; the entries of a TRASHED object are shown to its owner only (the owner sees
 //! what was trashed, a stranger's trashed record is hidden as `list` hides it). The walk below the container descends through live
 //! containers only, so everything below a trashed container is hidden with it. Members with their own parent column are not in the scope yet.
@@ -176,6 +179,9 @@ async fn scope_of(
     owner: &Value,
 ) -> Result<Vec<ObjectId>, Refusal> {
     let mut all = vec![container];
+    // One container row per child makes the walk a tree; a second parent row (a damaged store) must not repeat an entry.
+    let mut seen: std::collections::HashSet<ObjectId> =
+        std::collections::HashSet::from([container]);
     let mut level = vec![container];
     while !level.is_empty() {
         let mut next = Vec::new();
@@ -194,6 +200,9 @@ async fn scope_of(
                 .await?;
             for r in &rows {
                 let child = get_id(r, 0)?;
+                if !seen.insert(child) {
+                    continue;
+                }
                 all.push(child);
                 // A trashed child (the asker's own) is shown, but the walk goes no deeper through it.
                 if get_opt_int(r, 1)?.is_none() {
