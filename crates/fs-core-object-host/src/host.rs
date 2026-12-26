@@ -6,7 +6,7 @@ use fs_core_value::ObjectId;
 use fs_core_value::PersonRef;
 use fs_objects::codec::id_value;
 use fs_objects::log::Kind;
-use fs_objects::read::{Cursor, Sight, list};
+use fs_objects::read::{Cursor, list};
 use fs_objects::{Put, RowWrite, Stamp, Store, Unit, new_id, put_and_log};
 use std::sync::{Arc, PoisonError, RwLock};
 
@@ -250,12 +250,7 @@ impl ObjectHost {
         let spec = self.kind(kind)?;
         spec.offers("list")?;
         let person = caller::person(call)?;
-        // A shared kind is read by every person (the same flag that lets everyone refer to it); any other kind by its owner only.
-        let sight = if spec.is_shared() {
-            Sight::All
-        } else {
-            Sight::Owners(vec![person])
-        };
+        let sight = crate::sight::sight_for(&spec, &person);
         let c = self.store.read().await;
         let page = list(&c, &spec.kind, &sight, after, limit).await?;
         let mut records = Vec::with_capacity(page.items.len());

@@ -92,7 +92,7 @@ impl ObjectHost {
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .iter()
-            .filter(|k| k.is_shared())
+            .filter(|k| crate::sight::sees_all(k))
             .map(|k| k.kind.clone())
             .collect();
         // The kinds whose records are members of a tree: their rows below a container are part of its scope.

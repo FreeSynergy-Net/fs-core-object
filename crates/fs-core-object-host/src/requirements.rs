@@ -34,7 +34,7 @@ impl ObjectHost {
                 .read()
                 .unwrap_or_else(PoisonError::into_inner)
                 .iter()
-                .any(|k| k.kind == declared.target && k.is_shared());
+                .any(|k| k.kind == declared.target && crate::sight::sees_all(k));
             out.push(Require {
                 field: name,
                 need: Need::Live,
