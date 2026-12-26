@@ -24,6 +24,8 @@ pub enum Refusal {
     ColumnName(String),
     /// The module is registered already, or the host holds the most modules it may.
     ModuleExists(String),
+    /// A kind is added to a module that is not registered.
+    ModuleUnknown(String),
     /// Two kinds (or a kind and one of its parts) write the same table: their rows would mix.
     TableShared(String),
     /// A kind of this name is already served: a second description of it is refused.
@@ -68,6 +70,7 @@ impl Refusal {
             Self::RecordUnseen => "record-unseen",
             Self::ColumnName(_) => "column-name-invalid",
             Self::ModuleExists(_) => "module-exists",
+            Self::ModuleUnknown(_) => "module-unknown",
             Self::TableShared(_) => "table-shared",
             Self::KindExists(_) => "kind-exists",
             Self::ReadOnly(_) => "field-read-only",

@@ -1,0 +1,58 @@
+//! Adding kinds to a module that is registered already: the new kinds' tables become one appended step of the module's domain.
+//!
+//! The checks and the build are the ones of a first registration ([`ObjectHost::register_module`]); the module must be known, a kind that
+//! exists is refused, nothing is changed when anything is refused. A kind added later takes a build slot like a module does, so retrying
+//! cannot grow the memory.
+//!
+//! Pattern: Command - one appended migration step per added kind; the steps already applied never change.
+
+use fs_core_format_sheet::KindSource;
+use fs_objects::Step;
+
+use crate::module::{build_module, leak};
+use crate::module_plan::{plan_module, snake};
+use crate::{ObjectHost, Refusal};
+
+impl ObjectHost {
+    /// Adds `kinds` (from a sheet) to the registered module `module`: builds their tables from the fields, appends one step per kind to the
+    /// module's domain in the store and adds the kinds to the running host. The tables of the module so far and its applied steps stay as they
+    /// are. Read again at the next start, the whole sheet (the earlier kinds first, the added ones after, in the same order) gives the same steps.
+    ///
+    /// # Errors
+    /// [`Refusal::ModuleUnknown`] when the module is not registered, and the refusals of [`ObjectHost::register_module`] for a name or type
+    /// that is not allowed ([`Refusal::ColumnName`]), a kind or table that exists ([`Refusal::KindExists`], [`Refusal::TableShared`]),
+    /// [`Refusal::BuildSlotsUsedUp`] and [`Refusal::Unavailable`] when the store refuses.
+    pub async fn add_kinds(
+        &self,
+        module: &str,
+        kinds: &[KindSource],
+        now: i64,
+    ) -> Result<(), Refusal> {
+        let limits = self.limits;
+        let prefix = snake(module, limits.max_name)?;
+        let mut builds = self.builds.lock().await;
+        let plans = plan_module(&prefix, module, kinds, &limits)?;
+        self.check_new(&prefix, false, &plans, &limits)?;
+        if *builds >= limits.max_modules {
+            return Err(Refusal::BuildSlotsUsedUp);
+        }
+        *builds += 1;
+        let (groups, data) = build_module(&plans, &limits);
+        let (mut tables, mut steps) = {
+            let modules = self
+                .modules
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            modules
+                .iter()
+                .find(|m| m.prefix == prefix)
+                .map(|m| (m.tables.clone(), m.steps.clone()))
+                .ok_or_else(|| Refusal::ModuleUnknown(prefix.clone()))?
+        };
+        for group in &groups {
+            tables.extend(group.iter().copied());
+            steps.push(Step::Create(leak(group.clone().into_boxed_slice())));
+        }
+        self.register_built(&prefix, tables, steps, data, now).await
+    }
+}

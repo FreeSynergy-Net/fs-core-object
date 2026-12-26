@@ -21,6 +21,7 @@ mod host;
 mod kind_checks;
 mod kind_data;
 mod module;
+mod module_add;
 mod module_plan;
 mod module_types;
 mod parts;

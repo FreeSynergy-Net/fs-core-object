@@ -52,8 +52,8 @@ pub struct RecordsPage {
 pub struct ObjectHost {
     pub(crate) store: Store,
     pub(crate) kinds: RwLock<Vec<Arc<KindData>>>,
-    /// The prefixes of the modules registered from a sheet.
-    pub(crate) modules: std::sync::Mutex<Vec<String>>,
+    /// The modules registered from a sheet, with the tables and steps they hold so far (a kind added later appends one step).
+    pub(crate) modules: std::sync::Mutex<Vec<crate::module::Registered>>,
     /// The bounds of what a sheet may ask for (the host setting; never above the compiled numbers).
     pub(crate) limits: crate::Limits,
     /// One module registration at a time over the whole call; holds how many table sets were built (leaked) so far.
