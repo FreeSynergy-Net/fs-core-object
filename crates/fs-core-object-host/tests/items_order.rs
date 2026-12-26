@@ -138,3 +138,49 @@ async fn repeated_inserts_at_one_inner_spot_end_in_rank_too_long_never_in_a_stor
     let keys: Vec<&str> = now.iter().map(|i| i.key.as_str()).collect();
     assert!(keys.windows(2).all(|w| w[0] < w[1]));
 }
+
+#[tokio::test]
+async fn front_inserts_cross_the_digit_and_letter_boundaries_in_order() {
+    let h = host(70).await;
+    let d = doc(&h, 1).await;
+    put(&h, d, 1, Place::Last, "last").await.unwrap();
+    // 66 puts at the front walk the key down through `9` to `A` and `Z` to `a` of the integer part: digits < capitals < small letters.
+    let mut want = vec!["last".to_owned()];
+    for n in 0..66 {
+        let t = format!("f{n:02}");
+        put(&h, d, 1, Place::First, &t).await.unwrap();
+        want.insert(0, t);
+    }
+    let now = all(&h, d, 1).await;
+    assert_eq!(
+        texts(&now),
+        want.iter().map(String::as_str).collect::<Vec<_>>()
+    );
+    let keys: Vec<&str> = now.iter().map(|i| i.key.as_str()).collect();
+    assert!(keys.windows(2).all(|w| w[0] < w[1]), "{keys:?}");
+}
+
+#[tokio::test]
+async fn a_batch_with_two_puts_at_one_inner_place_keeps_both_and_the_order() {
+    use fs_core_object_host::ItemOp;
+    let h = host(10).await;
+    let d = doc(&h, 1).await;
+    let a = put(&h, d, 1, Place::Last, "a").await.unwrap();
+    put(&h, d, 1, Place::Last, "z").await.unwrap();
+    let v = me(1);
+    let g = v.write().unwrap();
+    let op = |t: &str| ItemOp::Put {
+        part: "paragraph".into(),
+        item: None,
+        place: Place::After(a.id),
+        given: items_fixture::given(&[("text", t)]),
+    };
+    h.items_apply("Document", d, &[op("x"), op("y")], &g, T0 + 5)
+        .await
+        .unwrap();
+    let now = all(&h, d, 1).await;
+    // The second put at the same place lands right after `a`, before the first.
+    assert_eq!(texts(&now), ["a", "y", "x", "z"]);
+    let keys: Vec<&str> = now.iter().map(|i| i.key.as_str()).collect();
+    assert!(keys.windows(2).all(|w| w[0] < w[1]), "{keys:?}");
+}
