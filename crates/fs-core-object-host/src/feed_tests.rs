@@ -137,7 +137,7 @@ async fn a_redacted_entry_stays_without_its_changes() {
     let v = me(1);
     let page = h.feed(top, &v, None, 10).await.unwrap();
     assert_eq!(page.entries.len(), 1);
-    assert!(page.entries[0].changes.is_empty());
+    assert_eq!(page.entries[0].changes.len(), 0);
 }
 
 #[tokio::test]
