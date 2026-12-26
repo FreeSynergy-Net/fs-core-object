@@ -15,4 +15,6 @@ pub(crate) struct Extra<'a> {
     pub(crate) rows: Vec<RowWrite<'a>>,
     /// Values read earlier that must still hold at the write.
     pub(crate) readings: Vec<Reading<'a>>,
+    /// The stamp of the unit (who, in which run): the way a write came, for the log.
+    pub(crate) stamp: fs_objects::Stamp,
 }
