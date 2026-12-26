@@ -95,6 +95,8 @@ impl KindData {
     #[must_use]
     pub fn layered(mut self, spec: crate::layer::LayerSpec) -> Self {
         self.read_only.extend(spec.columns().map(kebab));
+        // A copy points at the entry it was made from: an entry of this very kind.
+        self.refs.push(RefSpec::new(&kebab(&spec.base), &self.kind));
         self.layered = Some(spec);
         self
     }
