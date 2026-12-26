@@ -5,7 +5,7 @@
 use crate::Refusal;
 use crate::module_hist::{Hist, check_drops, check_history, default_literal};
 use crate::module_types::Limits;
-use fs_core_format_sheet::{FieldData, FieldType, KindSource, PartSource, Sees};
+use fs_format_fsp::{FieldData, FieldType, KindSource, PartSource, Sees};
 
 /// `name` as a column or table word: lower-case letters and digits joined by `_` (a `-` of the wire is turned into `_`), within `max`.
 pub(crate) fn snake(name: &str, max: usize) -> Result<String, Refusal> {

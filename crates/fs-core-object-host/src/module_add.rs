@@ -9,7 +9,7 @@
 //!
 //! Pattern: Command - one appended migration step per added kind; the steps already applied never change.
 
-use fs_core_format_sheet::KindSource;
+use fs_format_fsp::KindSource;
 
 use crate::module_build::build_module;
 use crate::module_plan::{plan_module, snake};
