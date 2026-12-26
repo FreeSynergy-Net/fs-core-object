@@ -155,6 +155,35 @@ pub(super) async fn register_with(
             new: d.prefix.to_owned(),
         });
     }
+    if several {
+        let others = store
+            .read()
+            .await
+            .query(
+                "SELECT prefix FROM fs_domain WHERE prefix NOT IN (?, ?)",
+                vec![text(OWN), text(d.prefix)],
+            )
+            .await?;
+        for row in &others {
+            let p = get_text(row, 0)?;
+            if p.starts_with(&lead) || d.prefix.starts_with(&format!("{p}_")) {
+                return Err(invalid("prefix", "overlaps the prefix of another domain"));
+            }
+        }
+        for t in d.tables {
+            let owned = store
+                .read()
+                .await
+                .query(
+                    "SELECT 1 FROM fs_column WHERE tbl = ? AND domain <> ? LIMIT 1",
+                    vec![text(t.name), text(d.prefix)],
+                )
+                .await?;
+            if !owned.is_empty() {
+                return Err(invalid("tables", "a table of another domain"));
+            }
+        }
+    }
     run(store, d, now).await
 }
 

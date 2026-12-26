@@ -4,7 +4,8 @@
 //! Every name that comes from data is checked BEFORE any SQL is built: the module name (its checked snake form is the table prefix), the
 //! kind, field and part names (lower snake case within a byte bound, the wire spells `_` as `-`), the field types (a closed set), the
 //! counts (as data, [`Limits`]). The tables are made `&'static` (leaked) only after every check passed, and at most [`Limits::max_modules`]
-//! times, so a caller cannot grow the memory by retrying. The call is not a word on the wire.
+//! times over the life of the host (a build slot is taken before the leak, also for a sheet the store then refuses), so a caller cannot
+//! grow the memory by retrying. One registration runs at a time. The call is not a word on the wire.
 //!
 //! Pattern: Builder (data in, `KindData` and tables out) over the store's registration of a domain.
 
@@ -110,7 +111,7 @@ impl ObjectHost {
                 .modules
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if modules.iter().any(|m| m == prefix) || modules.len() >= limits.max_modules {
+            if modules.iter().any(|m| m == prefix) {
                 return Err(Refusal::ModuleExists(prefix.to_owned()));
             }
         }
@@ -162,7 +163,7 @@ impl ObjectHost {
         kinds: &[KindSource],
         now: i64,
     ) -> Result<(), Refusal> {
-        let limits = Limits::default();
+        let limits = self.limits;
         let prefix = snake(module, limits.max_name)?;
         if fs_objects::registry::RESERVED.contains(&prefix.as_str())
             || prefix == "fs"
@@ -170,10 +171,16 @@ impl ObjectHost {
         {
             return Err(Refusal::ColumnName(module.to_owned()));
         }
+        // One registration at a time over the whole call; the guard counts the builds.
+        let mut builds = self.builds.lock().await;
         // 1. check everything, build nothing
         let plans = plan_module(&prefix, module, kinds, &limits)?;
         self.check_new(&prefix, &plans, &limits)?;
-        // 2. build (leak) only now
+        // 2. take a build slot (also used up when the store refuses below), then build (leak)
+        if *builds >= limits.max_modules {
+            return Err(Refusal::ModuleExists(prefix));
+        }
+        *builds += 1;
         let (tables, data) = build_module(&plans, &limits);
         let tables: &'static [Table] = leak(tables.into_boxed_slice());
         let steps: &'static [Step] = leak(vec![Step::Create(tables)].into_boxed_slice());

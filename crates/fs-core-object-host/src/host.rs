@@ -52,6 +52,10 @@ pub struct ObjectHost {
     pub(crate) kinds: RwLock<Vec<Arc<KindData>>>,
     /// The prefixes of the modules registered from a sheet.
     pub(crate) modules: std::sync::Mutex<Vec<String>>,
+    /// The bounds of what a sheet may ask for (the host setting; never above the compiled numbers).
+    pub(crate) limits: crate::Limits,
+    /// One module registration at a time over the whole call; holds how many table sets were built (leaked) so far.
+    pub(crate) builds: tokio::sync::Mutex<usize>,
 }
 
 impl ObjectHost {
@@ -74,7 +78,22 @@ impl ObjectHost {
             store,
             kinds: RwLock::new(kinds),
             modules: std::sync::Mutex::new(Vec::new()),
+            limits: crate::Limits::default(),
+            builds: tokio::sync::Mutex::new(0),
         })
+    }
+
+    /// The host setting for the bounds of a module's sheet. Every number is cut to the compiled ceiling ([`Limits::default`]).
+    #[must_use]
+    pub fn with_limits(mut self, limits: crate::Limits) -> Self {
+        let top = crate::Limits::default();
+        self.limits = crate::Limits {
+            max_modules: limits.max_modules.min(top.max_modules),
+            max_tables: limits.max_tables.min(top.max_tables),
+            max_fields: limits.max_fields.min(top.max_fields),
+            max_name: limits.max_name.min(top.max_name),
+        };
+        self
     }
 
     /// Adds a kind to a running host: the kind comes from a module's sheet, with no change to the host. The kind key must be new (a second
