@@ -22,7 +22,7 @@ pub fn check_kinds(kinds: &[KindData]) -> Result<(), Refusal> {
         for col in table.cols {
             let ok = is_snake(col.name);
             // `id` and `expect` are the reserved parameter names of the change words.
-            if !ok || col.name == "expect" {
+            if !ok || col.name == "expect" || col.name == "module_word" {
                 return Err(Refusal::ColumnName(col.name.to_owned()));
             }
         }

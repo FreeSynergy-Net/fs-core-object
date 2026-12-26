@@ -181,3 +181,34 @@ async fn a_prefix_has_one_key_and_a_listed_name_must_be_read_only_and_a_field() 
         "word-written-invalid"
     );
 }
+
+#[tokio::test]
+async fn a_kind_described_in_code_has_no_module_and_the_log_name_is_reserved() {
+    use fs_format_fsp::FieldData;
+    let (h, key, _d) = setup().await;
+    // A code kind cannot claim a module: its `module` is not settable from outside, so the key of `writing` writes nothing of it.
+    let mut other = plans_fixture::plan_spec().word_written(&[]);
+    other.kind = "Plan3".into();
+    assert_eq!(other.word_written.len(), 0);
+    let v = me(1);
+    let g = v.write().unwrap();
+    let r = h
+        .module_apply(
+            "Plan",
+            fs_objects::new_id(T0).unwrap(),
+            &key,
+            None,
+            &[],
+            &[],
+            &g,
+            T0,
+        )
+        .await;
+    assert_eq!(r.unwrap_err().code(), "kind-unknown");
+    // The log line of a module write is named `module-word`: a column of that name is refused in a sheet.
+    let mut k = notes();
+    k.fields
+        .push(FieldData::optional("module-word", FieldType::Text));
+    let r = h.register_module("second", &[k], 0).await;
+    assert!(r.is_err());
+}
