@@ -53,6 +53,7 @@ mod module_build;
 mod module_hist;
 mod module_plan;
 mod module_types;
+pub mod offer;
 mod part_append;
 mod part_rules;
 mod parts;

@@ -4,11 +4,11 @@
 
 mod support;
 
-use fs_core_format_sheet::{
-    AiAccess, ColumnNames, FieldData, FieldType, KindSource, OneOf, PartSource, Sees, WordSet,
-};
 use fs_core_object_host::{ItemOp, KindData, ObjectHost};
 use fs_core_value::ObjectId;
+use fs_format_fsp::{
+    AiAccess, ColumnNames, FieldData, FieldType, KindSource, OneOf, PartSource, Sees, WordSet,
+};
 use fs_object::Place;
 use fs_objects::Store;
 use support::{As, me};

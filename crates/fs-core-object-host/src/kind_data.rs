@@ -2,7 +2,7 @@
 //!
 //! Pattern: Value Object with a Builder - plain data about a kind, built by chained methods.
 
-use fs_core_format_sheet::{AiAccess, Sees, WordSet};
+use fs_format_fsp::{AiAccess, Sees, WordSet};
 use fs_objects::Table;
 
 use crate::host::kebab;
@@ -177,9 +177,7 @@ impl KindData {
         shown: &str,
         value: &str,
     ) -> Result<(), crate::Refusal> {
-        if self.name_columns.iter().any(|n| n == generic)
-            && !fs_core_format_sheet::is_name_value(value)
-        {
+        if self.name_columns.iter().any(|n| n == generic) && !fs_format_fsp::is_name_value(value) {
             return Err(crate::Refusal::Invalid(vec![fs_objects::Problem {
                 field: shown.to_owned(),
                 reason: "name-syntax".to_owned(),

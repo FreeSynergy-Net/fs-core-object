@@ -5,7 +5,7 @@
 
 use crate::Refusal;
 use crate::module_plan::Plan;
-use fs_core_format_sheet::{FieldType, KindSource, PartSource, Scalar, Sees};
+use fs_format_fsp::{FieldType, KindSource, PartSource, Scalar, Sees};
 
 /// One column with its history, live or retired (the steps of a kind are derived from these).
 pub(crate) struct Hist {

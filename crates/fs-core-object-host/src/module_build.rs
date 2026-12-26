@@ -3,7 +3,7 @@
 //!
 //! Pattern: Builder - plans in, tables and `KindData` out.
 
-use fs_core_format_sheet::FieldType;
+use fs_format_fsp::FieldType;
 use fs_objects::spec::Logical;
 use fs_objects::{Col, Table};
 
@@ -14,7 +14,7 @@ use crate::part_rules::{NamesRule, OneOfRule, PartRules};
 use crate::parts::PartSpec;
 
 /// The rules of a part as the host holds them.
-fn rules_of(part: &fs_core_format_sheet::PartSource) -> PartRules {
+fn rules_of(part: &fs_format_fsp::PartSource) -> PartRules {
     PartRules {
         unique: part.unique.clone(),
         names: part
