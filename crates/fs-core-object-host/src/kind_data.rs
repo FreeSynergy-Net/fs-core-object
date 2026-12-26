@@ -27,7 +27,7 @@ pub struct KindData {
     /// The kind each reference field points at; a reference field with no entry is refused (fail closed).
     pub refs: Vec<RefSpec>,
     /// Who sees a record beyond its owner. `Sees::Shared` (a language, a theme): every person may refer to AND read its records; every
-    /// other shape is read and referred to by the owner only until the host evaluates it (`Flag` and `Native` fail closed, never wider).
+    /// other shape is read and referred to by the owner only until the host evaluates it (`Flag`, `Via` and `Native` fail closed, never wider).
     pub sees: Sees,
     /// The generic word sets the kind offers.
     pub sets: Vec<WordSet>,

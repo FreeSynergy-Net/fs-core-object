@@ -104,6 +104,19 @@ async fn a_shape_the_host_does_not_evaluate_serves_the_owner_only() {
     for (name, sees) in [
         ("Native", Sees::Native),
         ("Flagged", Sees::Flag("published".into())),
+        (
+            "Via",
+            Sees::Via {
+                membership: "Membership".into(),
+                link: "conversation".into(),
+                who: "person".into(),
+                on: Some("context".into()),
+                at: None,
+                from: None,
+                until: None,
+                unless: None,
+            },
+        ),
     ] {
         let h = empty_host().await;
         h.register_module(
