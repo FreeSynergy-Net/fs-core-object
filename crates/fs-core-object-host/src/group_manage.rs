@@ -1,0 +1,189 @@
+//! Who may manage a group: its OWNER, or (one hop only) an effective member of its managers group. The rule is ONE pure function
+//! ([`GroupManage::may_manage`]); the host reads its inputs in ONE query ([`ObjectHost::rights_of`]) so the owner and the managers a decision
+//! relies on were true at the same moment.
+//!
+//! The managers group counts only while it is LIVE and of the same name space: a trashed, purged, other-space or unset managers group is no
+//! managers at all (fail closed). The walk that decides whether a person is an effective member uses HOST sight (every edge) but never
+//! goes through a trashed group, so a rights decision never rests on a group that is in the trash. A mirrored group follows the same rule;
+//! the writing words refuse it as before.
+//!
+//! Pattern: Specification (the pure rule) over a Value object (the rights read in one unit).
+
+use std::collections::BTreeSet;
+
+use fs_core_value::{ObjectId, Reference};
+use fs_objects::codec::{get_int, get_opt_text, get_text, id_value, parse_id, text};
+
+use crate::group_managers_tables::MANAGERS;
+use crate::group_spec::{MAX_DEPTH_CEILING, ORIGIN_MIRRORED};
+use crate::{ObjectHost, Refusal};
+
+/// The ids one query takes at once.
+const CHUNK: usize = 400;
+
+/// Where the actor stands towards the managers group of a group, as far as the rule needs it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ManagersView {
+    /// No managers: none is set, or the set one is trashed, purged or of another name space.
+    NoManagers,
+    /// A live managers group, and the actor is an effective member of it.
+    Manager,
+    /// A live managers group, and the actor is not in it.
+    NotManager,
+}
+
+/// The rule of who manages a group.
+///
+/// Pattern: Specification - one pure rule, the same for every word that writes the edges of a group.
+pub struct GroupManage;
+
+impl GroupManage {
+    /// Whether `actor` manages a group owned by `group_owner` whose managers stand as `managers`: the owner, or a member of the managers
+    /// group. The managers group's own managers have no say here (one hop).
+    #[must_use]
+    pub fn may_manage(actor: &Reference, group_owner: &Reference, managers: ManagersView) -> bool {
+        actor == group_owner || managers == ManagersView::Manager
+    }
+}
+
+/// What the rights of a group rest on, read in ONE query.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ManageRights {
+    /// The revision of the group (what a write under these rights compares and sets).
+    pub revision: u64,
+    /// The owner of the group.
+    pub owner: Reference,
+    /// Whether the identity service is the truth of the group (the writing words refuse it).
+    pub mirrored: bool,
+    /// The managers group, only while it is live and of the same name space.
+    pub managers: Option<ObjectId>,
+    /// The managers group as it is stored, live or not (the log of a change shows it).
+    pub stored: Option<ObjectId>,
+}
+
+/// A decision and the rights it was made under.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ManageDecision {
+    /// Whether the actor may manage the group.
+    pub may: bool,
+    /// The rights read for it.
+    pub rights: ManageRights,
+}
+
+impl ObjectHost {
+    /// The rights of the live group `group` of `kind`: revision, owner, origin and the managers hop, from ONE query (so they are of one
+    /// moment). The group is `record-unseen` when absent, trashed or of another kind.
+    pub(crate) async fn rights_of(
+        &self,
+        kind: &str,
+        group: ObjectId,
+    ) -> Result<ManageRights, Refusal> {
+        let (spec, g) = self.group_of_kind(kind)?;
+        self.group_managers_tables(0).await?;
+        let sql = format!(
+            "SELECT o.rev, o.attributed_to_id, t.{}, m.managers, mo.type \
+             FROM objects o JOIN {} t ON t.object = o.id \
+             LEFT JOIN {} m ON m.object = o.id \
+             LEFT JOIN objects mo ON mo.id = m.managers AND mo.deleted IS NULL \
+             WHERE o.id = ? AND o.type = ? AND o.deleted IS NULL",
+            g.origin, spec.table.name, MANAGERS.name
+        );
+        let rows = {
+            let c = self.store.read().await;
+            c.query(&sql, vec![id_value(group), text(&spec.kind)])
+                .await?
+        };
+        let row = rows.first().ok_or(Refusal::RecordUnseen)?;
+        let stored = get_opt_text(row, 3)?
+            .map(|t| parse_id(&t).ok_or(Refusal::Unavailable))
+            .transpose()?;
+        let managers = match (stored, get_opt_text(row, 4)?) {
+            (Some(id), Some(managers_kind)) => self
+                .group_of_kind(&managers_kind)
+                .ok()
+                .filter(|(_, mg)| mg.space_of(&managers_kind) == g.space_of(kind))
+                .map(|_| id),
+            _ => None,
+        };
+        Ok(ManageRights {
+            revision: u64::try_from(get_int(row, 0)?).map_err(|_| Refusal::Unavailable)?,
+            owner: Reference::parse(&get_text(row, 1)?).map_err(|_| Refusal::Unavailable)?,
+            mirrored: get_text(row, 2)? == ORIGIN_MIRRORED,
+            managers,
+            stored,
+        })
+    }
+
+    /// Whether `actor` may manage `group` of `kind`, with the rights the answer rests on (read once: the decision is the rule applied to
+    /// exactly these rights). A group that does not exist or is trashed is `record-unseen`.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "the person words of the group kind call it in place of the owner comparison, a later head"
+        )
+    )]
+    pub(crate) async fn group_may_manage(
+        &self,
+        kind: &str,
+        group: ObjectId,
+        actor: &Reference,
+    ) -> Result<ManageDecision, Refusal> {
+        let rights = self.rights_of(kind, group).await?;
+        let view = match rights.managers {
+            None => ManagersView::NoManagers,
+            Some(m) if self.effective_member(m, actor).await? => ManagersView::Manager,
+            Some(_) => ManagersView::NotManager,
+        };
+        Ok(ManageDecision {
+            may: GroupManage::may_manage(actor, &rights.owner, view),
+            rights,
+        })
+    }
+
+    /// Whether `person` is in the live group `start` or in a live group below it (a group it holds, over nest edges). The walk never
+    /// goes through a trashed group and is bounded by the compiled depth and `Limits::max_nest_nodes`; a graph over a bound answers no.
+    pub(crate) async fn effective_member(
+        &self,
+        start: ObjectId,
+        person: &Reference,
+    ) -> Result<bool, Refusal> {
+        self.group_tables(0).await?;
+        let who = text(&person.canonical());
+        let mut seen = BTreeSet::from([start]);
+        let mut frontier = vec![start];
+        let mut levels = 0;
+        while !frontier.is_empty() {
+            let c = self.store.read().await;
+            let mut next = Vec::new();
+            for chunk in frontier.chunks(CHUNK) {
+                let marks = vec!["?"; chunk.len()].join(", ");
+                let ids = || chunk.iter().map(|i| id_value(*i));
+                let sql = format!(
+                    "SELECT 1 FROM fs_group_person WHERE person = ? AND object IN ({marks}) LIMIT 1"
+                );
+                let mut params = vec![who.clone()];
+                params.extend(ids());
+                if !c.query(&sql, params).await?.is_empty() {
+                    return Ok(true);
+                }
+                let sql = format!(
+                    "SELECT n.held FROM fs_group_nest n JOIN objects o ON o.id = n.held \
+                     WHERE n.object IN ({marks}) AND o.deleted IS NULL"
+                );
+                for row in c.query(&sql, ids().collect()).await? {
+                    let id = fs_objects::codec::get_id(&row, 0)?;
+                    if seen.insert(id) {
+                        next.push(id);
+                    }
+                }
+            }
+            levels += 1;
+            if seen.len() > self.limits.max_nest_nodes || levels > u32::from(MAX_DEPTH_CEILING) {
+                return Ok(false);
+            }
+            frontier = next;
+        }
+        Ok(false)
+    }
+}
