@@ -6,24 +6,19 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ed25519_dalek::{Signer, SigningKey};
+use fs_core_connector::{ConnectionFacts, Signed};
 use fs_core_contract::canonical::{DOMAIN_TAG, encode};
 use fs_core_contract::names::HostName;
-use fs_core_contract::{
-    Acting, BootId, ConnectionId, PeerFacts, Stamp, StampParts, Ticks, TicksSource,
-};
-use fs_core_door_client::{
-    ConnectionFacts, DoorClient, EPOCH_DOMAIN_TAG, Signed, SignedEpoch, Verified, epoch_bytes,
-};
+use fs_core_contract::{Acting, ConnectionId, PeerFacts, Stamp, StampParts};
+use fs_core_door_client::{DoorClient, EPOCH_DOMAIN_TAG, SignedEpoch, Verified, epoch_bytes};
+use fs_core_time::{BootId, Ticks, TicksSource};
 use fs_core_value::{CheckedName, Reference};
 
 struct Clock;
 
 impl TicksSource for Clock {
-    fn boot(&self) -> Option<BootId> {
-        BootId::parse("boot-1").ok()
-    }
-    fn now(&self) -> Option<Ticks> {
-        Some(ms(200_000))
+    fn read(&self) -> Option<(BootId, Ticks)> {
+        Some((BootId::parse("boot-1").ok()?, ms(200_000)))
     }
 }
 
@@ -52,6 +47,8 @@ fn parts(caller: Reference) -> StampParts {
         principal: caller.clone(),
         caller,
         acting: Acting::Person,
+        origin_acting: Acting::Person,
+        origin_seat: None,
         seat: None,
         delegated: None,
         audience: HostName::parse("host-x").unwrap(),
@@ -101,6 +98,11 @@ fn verified_with(p: StampParts, writes_open: bool) -> Verified {
 pub fn call(n: u8, acting: Acting, for_person: Option<u8>, writes_open: bool) -> Verified {
     let mut p = parts(person(n));
     p.acting = acting;
+    p.origin_acting = if acting == Acting::Run {
+        Acting::Person
+    } else {
+        acting
+    };
     p.delegated = for_person.map(person);
     // The door sets the principal from its own records: the caller alone, or the person the stamp acts for.
     if let Some(n) = for_person {
@@ -120,4 +122,14 @@ pub fn me(n: u8) -> Verified {
 /// A verified call of exactly this caller acting as a person, writes open.
 pub fn call_as(caller: Reference) -> Verified {
     verified_with(parts(caller), true)
+}
+
+/// A verified call of a RUN started by `origin` (the kind of actor that started the chain), accountable to person `principal`, caller
+/// person `n`; writes open.
+pub fn run_call(n: u8, origin: Acting, principal: u8) -> Verified {
+    let mut p = parts(person(n));
+    p.acting = Acting::Run;
+    p.origin_acting = origin;
+    p.principal = person(principal);
+    verified_with(p, true)
 }
