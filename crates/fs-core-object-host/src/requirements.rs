@@ -21,7 +21,7 @@ impl ObjectHost {
         actor: &'a PersonRef,
     ) -> Result<Vec<Require<'a>>, Refusal> {
         let mut out = Vec::new();
-        for (name, generic, typed) in parts::references(spec, sorted) {
+        for (name, generic, typed) in crate::ref_spec::references(spec, sorted) {
             let declared = spec
                 .refs
                 .iter()

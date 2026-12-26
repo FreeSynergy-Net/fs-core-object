@@ -1,5 +1,7 @@
 //! The FORCED orders of a crossing move: the steps of a move run by hand with the other move committed in between, so nothing depends on
-//! timing. (The thread race in tests/members.rs is a smoke test only.)
+//! timing. (The thread race in `tests/members_moves.rs` is a smoke test only.)
+//!
+//! Pattern: Test double by hand - the steps of one word are called one by one so the other word can commit between them.
 
 #![allow(clippy::many_single_char_names)]
 
