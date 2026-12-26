@@ -88,3 +88,31 @@ fn a_decider_that_allows_nothing_refuses_every_create_and_list() {
         assert_eq!(refused(&s.handle(&me, &word)), "word-not-allowed");
     }
 }
+
+/// A person who may read a kind but not write it: the shape of a shared kind (languages), whose records only its maintainers create.
+struct ReadersOnly;
+
+impl Decide for ReadersOnly {
+    fn may(&self, _: &Reference, _: &str, word: &str, _: &str) -> bool {
+        word == "list"
+    }
+}
+
+#[test]
+fn a_person_who_may_list_a_kind_but_not_create_it_creates_nothing() {
+    let rt = Runtime::new().unwrap();
+    let s = serving_with(&rt, Box::new(ReadersOnly));
+    let me = caller(1, Acting::Person, None, true);
+    let create = word("tasks", "create", &[("title", "x"), ("done", "0")]);
+    assert_eq!(refused(&s.handle(&me, &create)), "word-not-allowed");
+    let listed = body(s.handle(&me, &word("tasks", "list", &[])));
+    let msg = serialize::read_message(&mut &listed[..], ReaderOptions::new()).unwrap();
+    assert_eq!(
+        msg.get_root::<page::Reader>()
+            .unwrap()
+            .get_records()
+            .unwrap()
+            .len(),
+        0
+    );
+}
