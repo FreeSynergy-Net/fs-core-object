@@ -81,6 +81,9 @@ pub(crate) fn plan_table(
     let mut out = Vec::new();
     for f in fields {
         let col = snake(&f.name, limits.max_name)?;
+        if crate::sql_words::refused(&col) {
+            return Err(Refusal::ColumnName(f.name.clone()));
+        }
         let reserved = ["id", "object", "position", "expect"];
         if reserved.contains(&col.as_str())
             || out.iter().any(|(c, _, _): &(String, _, _)| *c == col)
