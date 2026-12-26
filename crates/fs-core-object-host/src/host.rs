@@ -71,6 +71,7 @@ impl ObjectHost {
     /// [`Refusal::ColumnName`] when a column has no wire spelling (`check_kinds`): no host starts with a bad kind.
     pub fn new(store: Store, kinds: Vec<KindData>) -> Result<Self, Refusal> {
         crate::kind_checks::check_kinds(&kinds)?;
+        crate::kind_checks::check_part_ceiling(&kinds, &crate::Limits::default())?;
         let mut seen: Vec<&str> = Vec::new();
         for k in &kinds {
             if seen.contains(&k.kind.as_str()) {
@@ -99,6 +100,7 @@ impl ObjectHost {
     /// [`Refusal::KindExists`] or [`Refusal::ColumnName`].
     pub fn register_kind(&self, kind: KindData) -> Result<(), Refusal> {
         crate::kind_checks::check_kinds(std::slice::from_ref(&kind))?;
+        crate::kind_checks::check_part_ceiling(std::slice::from_ref(&kind), &self.limits)?;
         let mut kinds = self.kinds.write().unwrap_or_else(PoisonError::into_inner);
         if kinds.iter().any(|k| k.kind == kind.kind) {
             return Err(Refusal::KindExists(kind.kind));

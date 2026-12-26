@@ -127,6 +127,12 @@ pub(crate) fn plan_module<'a>(
             if part.max == 0 {
                 return Err(Refusal::ColumnName(part.name.clone()));
             }
+            if part.max as usize > limits.max_part_rows {
+                return Err(Refusal::ModuleTooLarge(format!(
+                    "{}.{}",
+                    kind.kind, part.name
+                )));
+            }
             part_plans.push((
                 part,
                 plan_table(format!("{prefix}_{k}_{p}"), true, &part.fields, limits)?,
