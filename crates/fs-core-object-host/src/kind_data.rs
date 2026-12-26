@@ -48,7 +48,12 @@ impl KindData {
             parts: Vec::new(),
             refs: Vec::new(),
             sees: Sees::Owner,
-            sets: vec![WordSet::Records, WordSet::Trash, WordSet::Versions, WordSet::Read],
+            sets: vec![
+                WordSet::Records,
+                WordSet::Trash,
+                WordSet::Versions,
+                WordSet::Read,
+            ],
             ai_access: AiAccess::No,
         }
     }
@@ -86,7 +91,10 @@ impl KindData {
         if ok {
             Ok(())
         } else {
-            Err(crate::Refusal::WordNotOffered(format!("{}.{word}", self.kind)))
+            Err(crate::Refusal::WordNotOffered(format!(
+                "{}.{word}",
+                self.kind
+            )))
         }
     }
 

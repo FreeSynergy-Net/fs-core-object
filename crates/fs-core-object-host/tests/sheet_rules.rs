@@ -84,7 +84,14 @@ async fn a_word_the_sheet_does_not_offer_is_refused_and_the_offered_ones_work() 
         .create_as("Reading", &fields(&[("title", "x")]), 1, T0)
         .await;
     assert_eq!(made.unwrap_err().code(), "word-not-offered");
-    assert_eq!(h.list_as("Reading", 1, None, 10).await.unwrap().records.len(), 0);
+    assert_eq!(
+        h.list_as("Reading", 1, None, 10)
+            .await
+            .unwrap()
+            .records
+            .len(),
+        0
+    );
     // records without the trash set: create and list work, delete and restore are not offered
     let w = h
         .create_as("Writing", &fields(&[("title", "x")]), 1, T0)
@@ -96,7 +103,14 @@ async fn a_word_the_sheet_does_not_offer_is_refused_and_the_offered_ones_work() 
     assert_eq!(gone.unwrap_err().code(), "word-not-offered");
     let back = h.restore("Writing", w.id, &grant, T0).await;
     assert_eq!(back.unwrap_err().code(), "word-not-offered");
-    assert_eq!(h.list_as("Writing", 1, None, 10).await.unwrap().records.len(), 1);
+    assert_eq!(
+        h.list_as("Writing", 1, None, 10)
+            .await
+            .unwrap()
+            .records
+            .len(),
+        1
+    );
 }
 
 #[tokio::test]
@@ -119,21 +133,26 @@ async fn a_shape_the_host_does_not_evaluate_serves_the_owner_only() {
         ),
     ] {
         let h = empty_host().await;
-        h.register_module(
-            "seen",
-            &[kind(name, &all(), sees, None)],
-            0,
-        )
-        .await
-        .unwrap();
+        h.register_module("seen", &[kind(name, &all(), sees, None)], 0)
+            .await
+            .unwrap();
         // the record is even marked published by its owner: the generic list still shows it to the owner only
         let made = h
-            .create_as(name, &fields(&[("title", "mine"), ("published", "true")]), 1, T0)
+            .create_as(
+                name,
+                &fields(&[("title", "mine"), ("published", "true")]),
+                1,
+                T0,
+            )
             .await
             .unwrap();
         assert_eq!(h.list_as(name, 1, None, 10).await.unwrap().records.len(), 1);
         assert!(
-            h.list_as(name, 2, None, 10).await.unwrap().records.is_empty(),
+            h.list_as(name, 2, None, 10)
+                .await
+                .unwrap()
+                .records
+                .is_empty(),
             "{name}: another person sees nothing through the generic list"
         );
         // and another person cannot refer to it
