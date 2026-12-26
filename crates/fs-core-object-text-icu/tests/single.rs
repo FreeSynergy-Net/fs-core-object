@@ -1,7 +1,7 @@
 //! One single `MessageFormat` 2 message as `Words` (feature `compile`).
 
 use fs_core_object_text::{Args, TextId, Words};
-use fs_core_object_text_icu::{MessageRefused, Mf2Texts};
+use fs_core_object_text_icu::{MESSAGE_MAX_BYTES, MessageRefused, Mf2Texts};
 use fs_object_language_tag::Language;
 
 const FILES: &str = ".input {$n :number} .match $n one {{{$n} Datei}} * {{{$n} Dateien}}";
@@ -43,4 +43,18 @@ fn a_blank_or_broken_message_is_refused() {
         Mf2Texts::message(&de, &id(), &broken),
         Err(MessageRefused)
     ));
+}
+
+#[test]
+fn a_message_over_the_byte_bound_is_refused_before_it_is_compiled() {
+    let de = Language::parse("de").unwrap();
+    let long = format!("{{{{{}}}}}", "a".repeat(MESSAGE_MAX_BYTES));
+    assert!(matches!(
+        Mf2Texts::message(&de, &id(), &long),
+        Err(MessageRefused)
+    ));
+    // exactly at the bound is still taken (a valid message of that size)
+    let fits = format!("{{{{{}}}}}", "a".repeat(MESSAGE_MAX_BYTES - 4));
+    assert_eq!(fits.len(), MESSAGE_MAX_BYTES);
+    assert!(Mf2Texts::message(&de, &id(), &fits).is_ok());
 }

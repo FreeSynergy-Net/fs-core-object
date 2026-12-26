@@ -51,7 +51,7 @@ pub use number_symbols::NumberSymbols;
 pub use package_files::{PackageDir, PackageFiles, PackedBytes};
 pub use packed::LoadError;
 #[cfg(feature = "compile")]
-pub use single::MessageRefused;
+pub use single::{MESSAGE_MAX_BYTES, MessageRefused};
 #[cfg(feature = "compile")]
 pub use source::Source;
 pub use texts::Mf2Texts;
