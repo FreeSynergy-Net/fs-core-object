@@ -62,7 +62,8 @@ impl ObjectHost {
 
     /// Copies the entry `from` (one the asker may resolve) into the layer `to`: the same fields and parts, `base` = `from`, `base_revision`
     /// = its revision. A copy into `installation` is the installation owner's; a person has one own entry per slot (`copy-exists`), and
-    /// one in the trash blocks the copy (`copy-in-trash`, restore or purge it first; nothing is purged to make room).
+    /// one in the trash blocks the copy (`copy-in-trash`, restore or purge it first; nothing is purged to make room). The trash check is
+    /// made before the create: an entry that goes to the trash BETWEEN the check and the create still answers `copy-exists`.
     pub async fn layer_copy(
         &self,
         kind: &str,
