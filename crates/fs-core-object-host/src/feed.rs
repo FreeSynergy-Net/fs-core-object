@@ -21,7 +21,7 @@ use fs_objects::codec::{get_id, get_int, get_opt_int, get_text, id_value, parse_
 use fs_objects::log::{FieldChange, changes_of};
 use turso::Value;
 
-use crate::{ObjectHost, Refusal, caller};
+use crate::{KindData, ObjectHost, Refusal, caller};
 
 /// The most entries one page holds.
 const PAGE_MAX: usize = 200;
@@ -87,14 +87,14 @@ impl ObjectHost {
     ) -> Result<FeedPage, Refusal> {
         let actor = caller::person(call)?;
         let owner = text(&actor.id.canonical());
-        let shared: Vec<String> = self
+        let specs: Vec<KindData> = self
             .kinds
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .iter()
-            .filter(|k| crate::sight::sees_all(k))
-            .map(|k| k.kind.clone())
+            .map(|k| (**k).clone())
             .collect();
+        let (clause, seen_values) = crate::sight::Seen::of_kinds(&specs, &actor).clause();
         // The kinds whose records are members of a tree: their rows below a container are part of its scope.
         let under: Vec<(String, String)> = self
             .kinds
@@ -107,10 +107,9 @@ impl ObjectHost {
             })
             .collect();
         let c = self.store.read().await;
-        let (clause, extra) = seen_clause(&shared);
         // The container itself: seen, live and present, or the one answer.
-        let mut head = vec![id_value(container), owner.clone()];
-        head.extend(extra.iter().cloned());
+        let mut head = vec![id_value(container)];
+        head.extend(seen_values.iter().cloned());
         let sql = format!("SELECT 1 FROM objects o WHERE o.id = ? AND o.deleted IS NULL{clause}");
         if c.query(&sql, head).await?.is_empty() {
             return Err(Refusal::RecordUnseen);
@@ -123,8 +122,7 @@ impl ObjectHost {
             let marks = vec!["?"; ids.len()].join(",");
             let mut params: Vec<Value> = ids.iter().map(|i| id_value(*i)).collect();
             params.push(text(&from));
-            params.push(owner.clone());
-            params.extend(extra.iter().cloned());
+            params.extend(seen_values.iter().cloned());
             params.push(owner.clone());
             params.push(Value::Integer(i64::try_from(n + 1).unwrap_or(i64::MAX)));
             let sql = format!(
@@ -168,19 +166,6 @@ impl ObjectHost {
         }
         Ok(FeedPage { entries, next })
     }
-}
-
-/// The `AND ...` part that lets the asker see an object on the envelope aliased `o`: it is the asker's own, or of a shared kind. Its
-/// values come after the owner's text.
-fn seen_clause(shared: &[String]) -> (String, Vec<Value>) {
-    if shared.is_empty() {
-        return (" AND o.attributed_to_id = ?".to_owned(), Vec::new());
-    }
-    let marks = vec!["?"; shared.len()].join(",");
-    (
-        format!(" AND (o.attributed_to_id = ? OR o.type IN ({marks}))"),
-        shared.iter().map(|k| text(k)).collect(),
-    )
 }
 
 /// The container and every object below it in the tree of containers, level by level.
