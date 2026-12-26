@@ -161,23 +161,18 @@ impl ObjectHost {
         reading: bool,
     ) -> Result<Loaded, Refusal> {
         let c = self.store.read().await;
-        let sees_all = reading && crate::sight::sees_all(spec);
-        let (sql, params) = if sees_all {
-            (
-                "SELECT o.rev FROM objects o WHERE o.id = ? AND o.type = ? AND o.deleted IS NULL",
-                vec![id_value(container), text(&spec.kind)],
-            )
+        let seen_by = if reading {
+            crate::sight::Seen::of_kind(spec, who)
         } else {
-            (
-                "SELECT o.rev FROM objects o WHERE o.id = ? AND o.type = ? AND o.deleted IS NULL AND o.attributed_to_id = ?",
-                vec![
-                    id_value(container),
-                    text(&spec.kind),
-                    text(&who.id.canonical()),
-                ],
-            )
+            crate::sight::Seen::own(who)
         };
-        let seen = c.query(sql, params).await?;
+        let (clause, values) = seen_by.clause();
+        let sql = format!(
+            "SELECT o.rev FROM objects o WHERE o.id = ? AND o.type = ? AND o.deleted IS NULL{clause}"
+        );
+        let mut params = vec![id_value(container), text(&spec.kind)];
+        params.extend(values);
+        let seen = c.query(&sql, params).await?;
         let Some(row) = seen.first() else {
             return Err(Refusal::RecordUnseen);
         };
