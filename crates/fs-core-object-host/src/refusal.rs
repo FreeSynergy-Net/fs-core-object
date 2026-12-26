@@ -1,4 +1,6 @@
 //! Why a word of the host gave no result: a stable code, never a sentence.
+//!
+//! Pattern: Value Object - a closed list of reasons with stable codes.
 
 use fs_objects::{Error, Problem};
 

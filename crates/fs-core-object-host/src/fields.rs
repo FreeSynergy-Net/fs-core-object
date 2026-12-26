@@ -1,4 +1,6 @@
 //! Between the text of a field and the value of its column.
+//!
+//! Pattern: Interpreter - the text of a field is read into the value of its column.
 
 use fs_core_time::Utc;
 use fs_core_value::Reference;

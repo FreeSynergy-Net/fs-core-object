@@ -2,6 +2,8 @@
 //!
 //! `id` and `expect` are reserved parameter names; every other parameter of an `update` is a field (same names as `create`, a part row
 //! is named `<part>-<n>-<field>` and removed with `<part>-<n>-remove = true`). `delete` and `restore` take no field.
+//!
+//! Pattern: Adapter - the parameters of a change word become the host call.
 
 use fs_core_command::{Command, Mode};
 use fs_core_door_client::Verified;

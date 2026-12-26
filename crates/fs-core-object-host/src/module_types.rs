@@ -1,4 +1,6 @@
 //! The data a module's sheet hands to the host: field types, fields, parts, kinds and the bounds of what a sheet may ask for.
+//!
+//! Pattern: Value Object - plain data of the bounds a sheet is held to.
 
 /// The closed set of field types a sheet may name.
 #[derive(Clone, Debug, PartialEq, Eq)]

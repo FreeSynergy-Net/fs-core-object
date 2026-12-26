@@ -200,4 +200,17 @@ impl ObjectHost {
             .push(prefix);
         Ok(())
     }
+
+    /// The host setting for the bounds of a module's sheet. Every number is cut to the compiled ceiling ([`Limits::default`]).
+    #[must_use]
+    pub fn with_limits(mut self, limits: crate::Limits) -> Self {
+        let top = crate::Limits::default();
+        self.limits = crate::Limits {
+            max_modules: limits.max_modules.min(top.max_modules),
+            max_tables: limits.max_tables.min(top.max_tables),
+            max_fields: limits.max_fields.min(top.max_fields),
+            max_name: limits.max_name.min(top.max_name),
+        };
+        self
+    }
 }

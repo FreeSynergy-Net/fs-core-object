@@ -1,4 +1,6 @@
 //! Planning the tables of a sheet: every name, type and count is checked here and nothing is built (nothing leaked).
+//!
+//! Pattern: Builder - the checked plan of a module's tables, before anything is built.
 
 use crate::Refusal;
 use crate::module_types::{FieldData, FieldType, KindSource, Limits, PartSource};

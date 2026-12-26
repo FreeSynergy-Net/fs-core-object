@@ -1,4 +1,6 @@
 //! `KindData`: the one type of a kind, with the builder methods a test or a sheet reader uses.
+//!
+//! Pattern: Value Object with a Builder - plain data about a kind, built by chained methods.
 
 use fs_objects::Table;
 
