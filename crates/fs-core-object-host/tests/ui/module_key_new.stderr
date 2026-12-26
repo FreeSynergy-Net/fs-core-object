@@ -1,0 +1,10 @@
+error[E0624]: associated function `new` is private
+ --> tests/ui/module_key_new.rs:2:48
+  |
+2 |     let _key = fs_core_object_host::ModuleKey::new("notes");
+  |                                                ^^^ private associated function
+  |
+ ::: src/module_key.rs
+  |
+  |     pub(crate) fn new(prefix: &str) -> Self {
+  |     --------------------------------------- private associated function defined here

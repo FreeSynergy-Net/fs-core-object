@@ -36,6 +36,7 @@ fn kind(name: &str, parts: Vec<PartSource>) -> KindSource {
         forms: vec![],
         member: None,
         ordered_in: None,
+        word_written: vec![],
     }
 }
 
