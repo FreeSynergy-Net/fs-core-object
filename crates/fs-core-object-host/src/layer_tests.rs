@@ -172,7 +172,7 @@ async fn a_slot_holds_one_shipped_entry_and_the_layers_do_not_collide() {
             let actor = crate::caller::person(me(1).write().unwrap().call()).unwrap();
             h.create_trusted("Slot", &given, &actor, T0, &l.trusted(), Extra::default())
                 .await
-                .map_err(crate::layer::copy_exists)
+                .map_err(|e| crate::layer::copy_exists(e, &shelf(&ENTRY)))
         }
     };
     ship("package-a").await.unwrap();
@@ -180,4 +180,55 @@ async fn a_slot_holds_one_shipped_entry_and_the_layers_do_not_collide() {
     h.create_as("Slot", &title("install-module"), 1, T0 + 1)
         .await
         .unwrap();
+}
+
+#[tokio::test]
+async fn only_the_slot_index_makes_a_copy_exists_and_the_index_is_read_by_its_columns() {
+    use crate::Refusal;
+    use fs_objects::Problem;
+    let other = Refusal::Invalid(vec![Problem {
+        field: "store".to_owned(),
+        reason: "UNIQUE constraint failed: lay_entry.(origin)".to_owned(),
+    }]);
+    assert_eq!(
+        crate::layer::copy_exists(other.clone(), &shelf(&ENTRY)),
+        other
+    );
+    let slot = Refusal::Invalid(vec![Problem {
+        field: "store".to_owned(),
+        reason: "UNIQUE constraint failed: lay_entry.(title, layer, holder)".to_owned(),
+    }]);
+    assert_eq!(
+        crate::layer::copy_exists(slot, &shelf(&ENTRY)).code(),
+        "copy-exists"
+    );
+}
+
+#[tokio::test]
+async fn an_index_over_other_columns_or_a_longer_list_is_not_the_slot_index() {
+    entry_table!(
+        SHORT,
+        "lay_short",
+        &["CREATE UNIQUE INDEX lay_short_unique ON lay_short (title, holder)"]
+    );
+    entry_table!(
+        EXTRA,
+        "lay_extra",
+        &["CREATE UNIQUE INDEX lay_extra_unique ON lay_extra (title, layer, holder, origin)"]
+    );
+    entry_table!(
+        PLAIN,
+        "lay_plain",
+        &["CREATE INDEX lay_plain_unique ON lay_plain (title, layer, holder)"]
+    );
+    entry_table!(
+        ORDER,
+        "lay_order",
+        &["CREATE UNIQUE INDEX lay_order_unique ON lay_order (holder, title, layer)"]
+    );
+    for table in [&SHORT, &EXTRA, &PLAIN] {
+        let code = crate::check_kinds(&[shelf(table)]).unwrap_err().code();
+        assert_eq!(code, "layered-index-missing", "{}", table.name);
+    }
+    crate::check_kinds(&[shelf(&ORDER)]).unwrap();
 }
