@@ -4,10 +4,10 @@
 
 mod support;
 
-use fs_core_format_sheet::{
+use fs_core_object_host::{KindData, Limits, ObjectHost, PartSpec};
+use fs_format_fsp::{
     AiAccess, FieldData, FieldType, KindSource, MAX_PART_ROWS, PartSource, Sees, WordSet,
 };
-use fs_core_object_host::{KindData, Limits, ObjectHost, PartSpec};
 use fs_objects::spec::Logical::{Ref, Text};
 use fs_objects::{Col, Store, Table};
 
