@@ -4,7 +4,7 @@
 //! Pattern: Builder - the pieces of a change unit, built from the given fields and the current row.
 
 use fs_core_value::{ObjectId, PersonRef};
-use fs_objects::codec::id_value;
+use fs_objects::codec::{id_value, text};
 use fs_objects::log::{FieldChange, Kind};
 use fs_objects::log_codec::LogValue;
 use fs_objects::{Need, Put, Require, RowWrite, Stamp, Table, Unit, new_id};
@@ -123,6 +123,14 @@ pub(crate) fn lifecycle<'a>(
     }
 }
 
+pub(crate) fn rank_of(part: &PartSpec) -> usize {
+    part.table
+        .cols
+        .iter()
+        .position(|c| c.name == "rank")
+        .unwrap_or(usize::MAX)
+}
+
 pub(crate) fn position_of(part: &PartSpec) -> usize {
     part.table
         .cols
@@ -154,6 +162,7 @@ pub(crate) fn part_row<'a>(
             ("id", id_value(new_id(now)?)),
             ("object", id_value(object)),
             ("position", Value::Integer(i64::from(group.number))),
+            ("rank", text(&crate::rank::of_number(group.number))),
         ];
         let label = format!("{}-{}-", part.name, group.number);
         let (v, mut l) = parts::row_of(part.table, &own, &group.fields, &label)?;

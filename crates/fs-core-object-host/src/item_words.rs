@@ -14,6 +14,7 @@ use fs_objects::{Need, Put, Stamp, Unit, put_and_log};
 
 use crate::change_rows::{RECORD, record};
 use crate::host::kebab;
+use crate::item_place::is_rank_clash;
 use crate::item_plans::{Act, Ctx};
 use crate::items::{Cover, Item, Loaded, etag, id_of, item_of, part_of};
 use crate::kind_data::KindData;
@@ -155,9 +156,10 @@ impl ObjectHost {
                 loaded: &loaded,
                 given: &given,
                 now,
+                max_key_len: self.limits.max_key_len,
             };
             match self.item_attempt(&spec, &ctx, act, &actor).await {
-                Err(Refusal::Changed)
+                Err(Refusal::Changed | Refusal::OrderRaced)
                     if tries < self.limits.max_retries
                         && only_the_container_moved(act, &loaded, &part) =>
                 {
@@ -212,6 +214,7 @@ impl ObjectHost {
             fs_objects::Error::Required { field } => Refusal::ReferenceUnseen(field),
             fs_objects::Error::NotFound(_) => Refusal::RecordUnseen,
             fs_objects::Error::Changed { .. } => Refusal::Changed,
+            other if is_rank_clash(&other) => Refusal::OrderRaced,
             other => other.into(),
         })?;
         if let Some(item) = written {
