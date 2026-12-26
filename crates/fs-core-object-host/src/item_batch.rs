@@ -18,10 +18,10 @@ use fs_core_door_client::WriteGrant;
 use fs_core_value::ObjectId;
 use fs_object::Place;
 use fs_objects::log::{FieldChange, Kind};
-use fs_objects::{Need, Put, Require, RowRemove, RowWrite, Stamp, Unit, put_and_log};
-use turso::Value;
+use fs_objects::{Need, Put, Require, Stamp, Unit, put_and_log};
 
-use crate::change_rows::{RECORD, record};
+use crate::change_rows::record;
+use crate::item_batch_rows::{Gone, Written, merge, written_as_tried};
 use crate::item_plans::{Act, Ctx};
 use crate::item_words::checked_fields;
 use crate::items::{Loaded, id_of, part_of};
@@ -63,7 +63,7 @@ pub enum ItemOp {
 pub const MAX_BATCH: usize = 8192;
 
 /// A refusal of one attempt, and whether the write lost a race on the container's revision (so a new read may succeed).
-struct Tried(Refusal, bool);
+pub(crate) struct Tried(pub(crate) Refusal, pub(crate) bool);
 
 impl From<Refusal> for Tried {
     fn from(r: Refusal) -> Self {
@@ -78,6 +78,22 @@ impl ItemOp {
         }
     }
 
+    /// The part, the plan act and the given fields of the operation.
+    fn split(&self) -> (&String, Act, &[(String, String)]) {
+        match self {
+            Self::Put {
+                part,
+                item,
+                place,
+                given,
+            } => (part, Act::Put(item.clone(), *place), given.as_slice()),
+            Self::Move { part, item, place } => {
+                (part, Act::Move(item.0, item.1.clone(), *place), &[][..])
+            }
+            Self::Remove { part, item } => (part, Act::Remove(item.0, item.1.clone()), &[][..]),
+        }
+    }
+
     /// The existing row the operation names (`None` for a new part).
     fn item_id(&self) -> Option<ObjectId> {
         match self {
@@ -86,9 +102,6 @@ impl ItemOp {
         }
     }
 }
-
-type Written = Vec<RowWrite<'static>>;
-type Gone = Vec<RowRemove<'static>>;
 
 impl ObjectHost {
     /// Runs `ops` on the parts of `container` (a record of `kind` the caller owns) in ONE unit: either every operation is written, or
@@ -101,6 +114,27 @@ impl ObjectHost {
         &self,
         kind: &str,
         container: ObjectId,
+        ops: &[ItemOp],
+        grant: &WriteGrant<'_>,
+        now: i64,
+    ) -> Result<(), Refusal> {
+        self.items_apply_with(kind, container, &[], ops, grant, now)
+            .await
+    }
+
+    /// `items_apply` and, in the SAME unit, the record's own fields: `own` names fields of the record row (the same names and checks
+    /// as `update`: a read-only field, a part field or an unknown name is refused), written with the part rows under one revision and
+    /// one activity, so either every part operation and every record field lands or nothing does. The record row is read again at
+    /// every attempt; a racing writer makes the write answer `changed` and the batch runs again, as for the parts alone.
+    ///
+    /// # Errors
+    /// As [`ObjectHost::items_apply`], and the refusals of a record field (`field-unknown`, `field-read-only`, `value-invalid`,
+    /// `reference-unseen`).
+    pub async fn items_apply_with(
+        &self,
+        kind: &str,
+        container: ObjectId,
+        own: &[(String, String)],
         ops: &[ItemOp],
         grant: &WriteGrant<'_>,
         now: i64,
@@ -128,7 +162,10 @@ impl ObjectHost {
         let actor = caller::person(grant.call())?;
         let mut tries = 0;
         loop {
-            match self.batch_attempt(&spec, container, ops, &actor, now).await {
+            match self
+                .batch_attempt(&spec, container, own, ops, &actor, now)
+                .await
+            {
                 // Only a write that lost a race on the container's revision is read and tried again; an etag the CALLER handed in that
                 // is stale is the caller's answer (`changed`) at once.
                 Err(Tried(Refusal::Changed | Refusal::OrderRaced, true))
@@ -146,6 +183,7 @@ impl ObjectHost {
         &self,
         spec: &crate::KindData,
         container: ObjectId,
+        own: &[(String, String)],
         ops: &[ItemOp],
         actor: &fs_core_value::PersonRef,
         now: i64,
@@ -156,20 +194,7 @@ impl ObjectHost {
         let mut revision = None;
         let mut requires: Vec<Require<'_>> = vec![record(spec, container, Need::Live, actor)];
         for op in ops {
-            let (name, act, given) = match op {
-                ItemOp::Put {
-                    part,
-                    item,
-                    place,
-                    given,
-                } => (part, Act::Put(item.clone(), *place), given.as_slice()),
-                ItemOp::Move { part, item, place } => {
-                    (part, Act::Move(item.0, item.1.clone(), *place), &[][..])
-                }
-                ItemOp::Remove { part, item } => {
-                    (part, Act::Remove(item.0, item.1.clone()), &[][..])
-                }
-            };
+            let (name, act, given) = op.split();
             let part = part_of(spec, name)?;
             if part.native_only {
                 return Err(Refusal::PartNativeOnly(part.name).into());
@@ -222,13 +247,22 @@ impl ObjectHost {
             merge(&mut rows, &mut gone, plan.rows, plan.gone);
             changes.extend(plan.changes);
         }
+        let title = self
+            .record_in_unit(
+                spec,
+                container,
+                own,
+                actor,
+                (&mut rows, &mut changes, &mut requires),
+            )
+            .await?;
         let all = work.first().map(|(_, l)| l.all.clone()).unwrap_or_default();
         crate::part_rules::verify(spec, all, &rows, &gone)?;
         let unit = Unit {
             object: container,
             put: Put::Update {
                 expect: revision.ok_or(Refusal::Unavailable)?,
-                name: None,
+                name: title.as_deref(),
             },
             activity: Kind::Update,
             actor,
@@ -244,39 +278,5 @@ impl ObjectHost {
             .await
             .map_err(written_as_tried)?;
         Ok(())
-    }
-}
-
-/// What a refused write is to the batch: only a lost race on the revision or on the order key is worth a new read.
-fn written_as_tried(e: fs_objects::Error) -> Tried {
-    match e {
-        fs_objects::Error::Required { field } if field == RECORD => {
-            Tried(Refusal::RecordUnseen, false)
-        }
-        fs_objects::Error::Required { field } => Tried(Refusal::ReferenceUnseen(field), false),
-        fs_objects::Error::NotFound(_) => Tried(Refusal::RecordUnseen, false),
-        fs_objects::Error::Changed { .. } => Tried(Refusal::Changed, true),
-        other if crate::item_place::is_rank_clash(&other) => Tried(Refusal::OrderRaced, true),
-        other => Tried(other.into(), false),
-    }
-}
-
-/// Adds one plan's rows and removals: a row written twice is kept once (the last), a row written and then removed is not written.
-fn merge(rows: &mut Written, gone: &mut Gone, new_rows: Written, new_gone: Gone) {
-    let same = |a: &RowWrite<'_>, b: &RowWrite<'_>| {
-        std::ptr::eq(a.table, b.table) && a.values.first() == b.values.first()
-    };
-    for r in new_rows {
-        match rows.iter().position(|x| same(x, &r)) {
-            Some(i) => rows[i] = r,
-            None => rows.push(r),
-        }
-    }
-    for g in new_gone {
-        rows.retain(|x| {
-            !(std::ptr::eq(x.table, g.table)
-                && matches!(x.values.first(), Some(Value::Text(t)) if fs_objects::codec::parse_id(t) == Some(g.id)))
-        });
-        gone.push(g);
     }
 }
