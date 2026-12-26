@@ -161,6 +161,11 @@ async fn a_module_with_too_many_tables_or_a_table_name_too_long_is_refused_with_
     let longest = |c: char| std::iter::repeat_n(c, 48).collect::<String>();
     let mut kind = one_kind(&longest('k'));
     kind.parts = vec![PartSource {
+        unique: vec![],
+        names: vec![],
+        refs: vec![],
+        read_only: vec![],
+        one_of: None,
         name: longest('p'),
         max: 2,
         fields: vec![FieldData::required("label", FieldType::Text)],

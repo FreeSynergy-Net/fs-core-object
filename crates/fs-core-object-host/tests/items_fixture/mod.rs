@@ -20,6 +20,11 @@ pub fn document(max: u32) -> KindSource {
         label: None,
         fields: vec![FieldData::required("title", FieldType::Text)],
         parts: vec![PartSource {
+            unique: vec![],
+            names: vec![],
+            refs: vec![],
+            read_only: vec![],
+            one_of: None,
             name: "paragraph".into(),
             max,
             fields: vec![
