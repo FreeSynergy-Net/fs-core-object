@@ -62,6 +62,8 @@ pub struct ObjectHost {
     pub(crate) member_tables: tokio::sync::OnceCell<()>,
     /// The people and the consents of the group words, registered when the first group word writes.
     pub(crate) group_tables: tokio::sync::OnceCell<()>,
+    /// Who owns the installation layer of the shelves (a person id), until groups replace it.
+    pub(crate) installation_owner: Option<String>,
     /// Set when the stored member keys were made by another release of the Unicode data than this host runs.
     pub(crate) keys_stale: std::sync::atomic::AtomicBool,
 }
@@ -91,6 +93,7 @@ impl ObjectHost {
             builds: tokio::sync::Mutex::new(0),
             member_tables: tokio::sync::OnceCell::new(),
             group_tables: tokio::sync::OnceCell::new(),
+            installation_owner: None,
             keys_stale: std::sync::atomic::AtomicBool::new(false),
         })
     }

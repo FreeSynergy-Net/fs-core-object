@@ -35,12 +35,17 @@ impl ObjectHost {
                 .unwrap_or_else(PoisonError::into_inner)
                 .iter()
                 .any(|k| k.kind == declared.target && crate::sight::sees_all(k));
+            // The entry a layered copy was made from is any entry the copy word saw: no owner is asked (the word checked the sight).
+            let copy_base = spec
+                .layered
+                .as_ref()
+                .is_some_and(|l| crate::host::kebab(&l.base) == generic);
             out.push(Require {
                 field: name,
                 need: Need::Live,
                 object,
                 kind: &declared.target,
-                owner: (!shared).then_some(actor),
+                owner: (!shared && !copy_base).then_some(actor),
             });
         }
         Ok(out)

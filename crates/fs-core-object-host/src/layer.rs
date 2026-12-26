@@ -27,13 +27,6 @@ pub(crate) const OWN: &str = "own";
 )]
 pub(crate) const SHIPPED_HOLDER: &str = "urn:freesynergy:layer:shipped";
 /// The fixed `holder` of an installation entry.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the installation layer words, a later head, write it"
-    )
-)]
 pub(crate) const INSTALLATION_HOLDER: &str = "urn:freesynergy:layer:installation";
 
 /// The columns a layered kind names, by their table names. All six are host-written: every generic word refuses them.
