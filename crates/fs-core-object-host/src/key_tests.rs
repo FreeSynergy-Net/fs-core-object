@@ -106,7 +106,7 @@ async fn keys_of_another_release_stop_the_writes_until_every_key_is_made_again()
         make(&again, Some(r), "Beta").await.unwrap_err().code(),
         "member-keys-stale"
     );
-    assert_eq!(again.member_rekey(T0).await.unwrap(), 1);
+    assert_eq!(again.member_rekey(T0, &[]).await.unwrap(), 1);
     assert_eq!(keys(&again).await, ["alpha"]);
     assert_eq!(
         make(&again, Some(r), "ALPHA").await.unwrap_err().code(),
@@ -142,14 +142,65 @@ async fn a_re_key_that_would_make_two_names_one_changes_nothing() {
     .await;
     let mut again = h;
     again.member_tables = tokio::sync::OnceCell::new();
-    assert_eq!(
-        again.member_rekey(T0).await.unwrap_err().code(),
-        "key-collision"
-    );
+    let Err(crate::Refusal::KeyCollision(ids)) = again.member_rekey(T0, &[]).await else {
+        panic!("a collision is refused");
+    };
+    assert_eq!(ids.len(), 2, "every member of the clashing group is named");
     assert_eq!(keys(&again).await, ["a", "b"], "nothing was changed");
     assert_eq!(
         make(&again, Some(r), "c").await.unwrap_err().code(),
         "member-keys-stale",
         "still stale"
     );
+    // The way out: the owner of one of them gives it another name, in the same transaction as the re-key.
+    assert_eq!(
+        again
+            .member_rekey(T0, &[(ids[0], "Other".to_owned())])
+            .await
+            .unwrap(),
+        2
+    );
+    assert_eq!(keys(&again).await, ["other", "same"]);
+    make(&again, Some(r), "c").await.unwrap();
+    // A rename that names no member (a root, or an id nobody has) changes nothing.
+    assert_eq!(
+        again
+            .member_rekey(T0, &[(r, "x".to_owned())])
+            .await
+            .unwrap_err()
+            .code(),
+        "record-unseen"
+    );
+}
+
+#[tokio::test]
+async fn a_re_key_that_swaps_two_keys_works_under_the_unique_name_index() {
+    let h = host().await;
+    let r = make(&h, None, "r").await.unwrap();
+    make(&h, Some(r), "x").await.unwrap();
+    make(&h, Some(r), "y").await.unwrap();
+    // Older data had the two keys the other way round.
+    for table in ["keys_folder", "fs_member_name"] {
+        // Two steps, because the index is checked row by row.
+        for statement in [
+            format!(
+                "UPDATE {table} SET name_key = 'tmp-' || name_key WHERE name_key IN ('x', 'y')"
+            ),
+            format!(
+                "UPDATE {table} SET name_key = CASE name_key WHEN 'tmp-x' THEN 'y' WHEN 'tmp-y' THEN 'x' ELSE name_key END"
+            ),
+        ] {
+            sql(&h, &statement, vec![]).await;
+        }
+    }
+    sql(
+        &h,
+        "UPDATE fs_member_meta SET value = '0.0.1' WHERE name = 'icu4x'",
+        vec![],
+    )
+    .await;
+    let mut again = h;
+    again.member_tables = tokio::sync::OnceCell::new();
+    assert_eq!(again.member_rekey(T0, &[]).await.unwrap(), 2);
+    assert_eq!(keys(&again).await, ["x", "y"]);
 }

@@ -82,8 +82,8 @@ pub enum Refusal {
     /// The compare keys were made by another release of the Unicode data than the one this host runs: the member words that write refuse
     /// until `member_rekey` has made every key again.
     KeysStale,
-    /// The re-key would give two members of one folder the same key; nothing was changed. The text names how many.
-    KeyCollision(usize),
+    /// The re-key would give two members of one folder the same key; nothing was changed. The ids name every member of a clashing group; answer with `renames`.
+    KeyCollision(Vec<fs_core_value::ObjectId>),
     /// A root stores a format word this host does not know.
     FormatUnknown,
     /// A root has no folder to leave: it cannot be moved.
