@@ -12,7 +12,7 @@ fn some_id() -> ObjectId {
 #[test]
 fn keys_made_one_after_the_other_and_between_keep_the_order() {
     let a = OrderKey::after(None).unwrap();
-    assert_eq!(a.as_str(), "V");
+    assert_eq!(a.as_str(), "a0");
     let b = OrderKey::after(Some(&a)).unwrap();
     let c = OrderKey::between(Some(&a), Some(&b)).unwrap();
     assert!(a < c && c < b);
@@ -29,14 +29,14 @@ fn a_list_filled_at_the_end_or_the_front_does_not_grow_a_key_much() {
         assert!(next > last);
         last = next;
     }
-    assert!(last.as_str().len() <= 8, "{}", last.as_str());
+    assert!(last.as_str().len() <= 3, "{}", last.as_str());
     let mut first = OrderKey::first();
     for _ in 0..200 {
         let before = OrderKey::before(&first).unwrap();
         assert!(before < first);
         first = before;
     }
-    assert!(first.as_str().len() <= 8, "{}", first.as_str());
+    assert!(first.as_str().len() <= 3, "{}", first.as_str());
 }
 
 #[test]
@@ -65,8 +65,8 @@ fn three_hundred_inserts_at_the_front_and_at_one_inner_spot_stay_ordered_and_a_l
     assert_eq!(sorted.len(), keys.len());
     assert!(sorted.iter().all(|k| k.as_str().len() <= OrderKey::MAX_LEN));
     // Inserting at one inner spot over and over ends in the named refusal, never a stored over-long key.
-    let mut hi = OrderKey::from_stored("2").unwrap();
-    let lo = OrderKey::from_stored("1").unwrap();
+    let mut hi = OrderKey::from_stored("a2").unwrap();
+    let lo = OrderKey::from_stored("a1").unwrap();
     let mut refused = false;
     for _ in 0..2000 {
         match OrderKey::between(Some(&lo), Some(&hi)) {
@@ -84,7 +84,7 @@ fn three_hundred_inserts_at_the_front_and_at_one_inner_spot_stay_ordered_and_a_l
 #[test]
 fn the_byte_order_of_a_key_is_the_order_between_meant() {
     // Digits, then upper case, then lower case: the store's BINARY order is the sort order.
-    for (low, high) in [("9", "A"), ("Z", "a"), ("1", "z"), ("zz", "zzz1")] {
+    for (low, high) in [("a9", "aA"), ("aZ", "aa"), ("a1", "az"), ("a1z", "a1zz1")] {
         let (l, h) = (
             OrderKey::from_stored(low).unwrap(),
             OrderKey::from_stored(high).unwrap(),
@@ -94,8 +94,8 @@ fn the_byte_order_of_a_key_is_the_order_between_meant() {
         assert!(l < mid && mid < h, "{low} < {} < {high}", mid.as_str());
     }
     let (high, low) = (
-        OrderKey::from_stored("b").unwrap(),
-        OrderKey::from_stored("a").unwrap(),
+        OrderKey::from_stored("a2").unwrap(),
+        OrderKey::from_stored("a1").unwrap(),
     );
     assert_eq!(
         OrderKey::between(Some(&high), Some(&low)),
@@ -109,7 +109,7 @@ fn the_byte_order_of_a_key_is_the_order_between_meant() {
 
 #[test]
 fn a_stored_key_that_is_empty_has_a_foreign_character_or_ends_in_zero_is_refused() {
-    for bad in ["", "a0", "a-b", "a b", "ä"] {
+    for bad in ["", "a", "9", "a00", "a10", "a-b", "a b", "ä"] {
         assert_eq!(
             OrderKey::from_stored(bad),
             Err(ContainerError::BadKey),
@@ -135,9 +135,9 @@ fn a_cursor_survives_its_text_and_only_its_own_text_parses() {
         "",
         "c2.1.x",
         "c1.",
-        "c1.V",
-        &format!("c1.{id}.V"),
-        &format!("c1.{id}.V.{id}.x"),
+        "c1.a0",
+        &format!("c1.{id}.a0"),
+        &format!("c1.{id}.a0.{id}.x"),
     ] {
         assert_eq!(
             PageCursor::parse(bad),
@@ -149,7 +149,7 @@ fn a_cursor_survives_its_text_and_only_its_own_text_parses() {
     for bad in [
         format!("c1.{id}.0.{id}"),
         format!("c1.{id}.-3.{id}"),
-        format!("c1.{id}.a0.{id}"),
+        format!("c1.{id}.a10.{id}"),
     ] {
         assert_eq!(
             PageCursor::parse(&bad),
@@ -171,4 +171,26 @@ fn the_page_limit_is_cut_to_the_bound_and_never_zero() {
 fn only_a_member_may_leave_its_container() {
     assert!(Storage::Members.child_may_change_container());
     assert!(!Storage::OwnedParts { max: 3 }.child_may_change_container());
+}
+
+#[test]
+fn a_hundred_thousand_appends_stay_short_and_strictly_increase_and_the_ends_of_the_range_hold() {
+    let mut last = OrderKey::first();
+    for _ in 0..100_000 {
+        let next = OrderKey::after(Some(&last)).unwrap();
+        assert!(next > last);
+        last = next;
+    }
+    assert!(last.as_str().len() <= 6, "{}", last.as_str());
+    let mut first = OrderKey::first();
+    for _ in 0..100_000 {
+        let before = OrderKey::before(&first).unwrap();
+        assert!(before < first);
+        first = before;
+    }
+    assert!(first.as_str().len() <= 6, "{}", first.as_str());
+    // A key made at the head of the range is again a key this type reads back.
+    for k in [&last, &first] {
+        assert_eq!(&OrderKey::from_stored(k.as_str()).unwrap(), k);
+    }
 }
