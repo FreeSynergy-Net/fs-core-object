@@ -10,7 +10,7 @@ use fs_core_value::{ObjectId, Revision};
 use fs_objects::codec::{get_id, get_int, id_value, text};
 use fs_objects::log::{FieldChange, Kind};
 use fs_objects::log_codec::LogValue;
-use fs_objects::{Need, Put, RowRemove, RowWrite, Stamp, Unit, put_and_log};
+use fs_objects::{Need, Put, RowRemove, RowWrite, Unit, put_and_log};
 use turso::Value;
 
 use crate::change_rows::{
@@ -46,7 +46,10 @@ impl ObjectHost {
             actor,
             now,
             &[],
-            crate::extra::Extra::default(),
+            crate::extra::Extra {
+                stamp: caller::stamp_of(grant.call()),
+                ..crate::extra::Extra::default()
+            },
         )
         .await
     }
@@ -158,7 +161,7 @@ impl ObjectHost {
             now,
             rows,
             changes,
-            stamp: Stamp::default(),
+            stamp: extra.stamp,
             requires,
             readings: extra.readings,
             removes: gone,

@@ -69,6 +69,7 @@ impl ObjectHost {
             own,
             trusted: &spec.word_written,
             by: Some(key.prefix()),
+            stamp: crate::caller::stamp_of(grant.call()),
         };
         self.apply_inner(kind, container, &how, ops, grant, now)
             .await
