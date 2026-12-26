@@ -31,6 +31,7 @@ mod group_walk;
 mod group_words;
 mod host;
 mod item_batch;
+mod item_batch_rows;
 mod item_place;
 mod item_plans;
 mod item_words;
