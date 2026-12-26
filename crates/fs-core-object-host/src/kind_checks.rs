@@ -27,6 +27,11 @@ pub fn check_kinds(kinds: &[KindData]) -> Result<(), Refusal> {
             }
         }
     }
+    for k in kinds {
+        if let Some(p) = k.parts.iter().find(|p| p.append_only && !p.native_only) {
+            return Err(Refusal::AppendNeedsNative(format!("{}.{}", k.kind, p.name)));
+        }
+    }
     crate::members::check(kinds)?;
     crate::group_spec::check(kinds)?;
     crate::layer::check(kinds)
