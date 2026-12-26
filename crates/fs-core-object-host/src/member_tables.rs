@@ -1,6 +1,6 @@
 //! The two tables the member words own, registered with the store the first time a member word writes: the NAMES of a folder (one row per
 //! member that has a parent, unique by (name space, parent, compare key), so a folder, a file and a link of one folder share one namespace
-//! when their kinds name the same space) and the SEQUENCE of a tree (one counter per root, which every move of a folder readings and bumps, so
+//! when their kinds name the same space) and the SEQUENCE of a tree (one counter per root, which every move of a folder reads and bumps, so
 //! two crossing moves cannot both pass the cycle check).
 //!
 //! Pattern: a host-owned domain, registered lazily (`OnceCell`); Unit rows and readings built here, never by the words themselves.
@@ -100,6 +100,29 @@ impl ObjectHost {
             })
             .await?;
         Ok(())
+    }
+
+    /// A refusal as the member words answer it: a taken name says whether the one that holds it is in the trash (`name-in-trash`, so the
+    /// person can restore or purge it), any other refusal stays what it is.
+    pub(crate) async fn name_refusal(
+        &self,
+        e: Refusal,
+        space: &str,
+        parent: Option<ObjectId>,
+        key: &str,
+    ) -> Refusal {
+        let e = crate::members::name_taken(e);
+        let (Refusal::NameTaken, Some(parent)) = (&e, parent) else {
+            return e;
+        };
+        let c = self.store.read().await;
+        let sql = "SELECT 1 FROM fs_member_name n JOIN objects o ON o.id = n.object \
+                   WHERE n.space = ? AND n.parent = ? AND n.name_key = ? AND o.deleted IS NOT NULL";
+        let params = vec![text(space), id_value(parent), text(key)];
+        match c.query(sql, params).await {
+            Ok(rows) if !rows.is_empty() => Refusal::NameInTrash,
+            _ => e,
+        }
     }
 
     /// The sequence of the tree of `root` as it is now (`None` = no move has been made in it yet).

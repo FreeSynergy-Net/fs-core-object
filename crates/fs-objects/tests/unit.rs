@@ -266,7 +266,7 @@ async fn a_requirement_that_does_not_hold_stops_the_whole_unit() {
         ),
     ];
     let mut written = 1;
-    for (n, (need, readings)) in cases.into_iter().enumerate() {
+    for (n, (need, holds)) in cases.into_iter().enumerate() {
         let make = Put::Create {
             kind: "Note",
             name: "x",
@@ -280,7 +280,7 @@ async fn a_requirement_that_does_not_hold_stops_the_whole_unit() {
         );
         u.requires = vec![need];
         let r = put_and_log(&s, &u).await;
-        if readings {
+        if holds {
             r.unwrap();
             written += 1;
         } else {

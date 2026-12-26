@@ -5,7 +5,7 @@
 
 use fs_core_value::{ObjectId, Revision};
 
-/// One failed check at a field. `reason` is a code, never a sentence. (Moves to `fs-core-code` when it readings the finding type.)
+/// One failed check at a field. `reason` is a code, never a sentence. (Moves to `fs-core-code` when it holds the finding type.)
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Problem {
     /// The field the check failed at.

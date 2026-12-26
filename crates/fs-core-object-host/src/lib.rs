@@ -25,6 +25,8 @@ mod item_words;
 mod items;
 mod kind_checks;
 mod kind_data;
+mod member_list;
+mod member_move;
 mod member_tables;
 mod member_walk;
 mod members;
@@ -35,6 +37,10 @@ mod module_plan;
 mod module_types;
 mod part_rules;
 mod parts;
+#[cfg(test)]
+extern crate self as fs_core_object_host;
+#[cfg(test)]
+mod race_tests;
 mod refusal;
 mod requirements;
 #[cfg(feature = "samples")]
@@ -46,7 +52,8 @@ pub use host::{Created, ObjectHost, RecordRow, RecordsPage};
 pub use items::Item;
 pub use kind_checks::{check_kinds, check_tables};
 pub use kind_data::KindData;
-pub use members::{Member, MemberSpec, MembersPage};
+pub use member_list::{Member, MembersPage};
+pub use members::MemberSpec;
 pub use module_types::Limits;
 pub use part_rules::{NamesRule, OneOfRule, PartRules};
 pub use parts::{PartSpec, RefSpec};

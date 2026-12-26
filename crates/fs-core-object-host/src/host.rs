@@ -56,7 +56,7 @@ pub struct ObjectHost {
     pub(crate) modules: std::sync::Mutex<Vec<crate::module::Registered>>,
     /// The bounds of what a sheet may ask for (the host setting; never above the compiled numbers).
     pub(crate) limits: crate::Limits,
-    /// One module registration at a time over the whole call; readings how many table sets were built (leaked) so far.
+    /// One module registration at a time over the whole call; holds how many table sets were built (leaked) so far.
     pub(crate) builds: tokio::sync::Mutex<usize>,
     /// The names and the tree sequences of the member words, registered when the first member word writes.
     pub(crate) member_tables: tokio::sync::OnceCell<()>,

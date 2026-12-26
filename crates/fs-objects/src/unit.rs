@@ -154,6 +154,13 @@ async fn require(c: &Conn<'_>, r: &Require<'_>) -> Result<()> {
 }
 
 async fn check_reading(c: &Conn<'_>, h: &Reading<'_>) -> Result<()> {
+    // The column name goes into the SQL text: it must be an integer column of this very table.
+    let int = h.table.cols.iter().any(|col| {
+        col.name == h.column && !col.derived && matches!(col.logical, super::spec::Logical::Int)
+    });
+    if !int {
+        return Err(super::codec::invalid("reading", "column-not-integer"));
+    }
     let sql = format!("SELECT {} FROM {} WHERE id = ?", h.column, h.table.name);
     let rows = c.query(&sql, vec![id_value(h.id)]).await?;
     let now = match rows.first().map(|r| r.first()) {
