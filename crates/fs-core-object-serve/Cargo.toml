@@ -9,10 +9,11 @@ rust-version.workspace = true
 publish = ["freesynergy"]
 
 [dependencies]
-fs-core-value = { version = "0.1.0", registry = "freesynergy" }
-fs-core-command = { version = "0.1.0", registry = "freesynergy" }
+fs-core-value = { version = "0.3.0", registry = "freesynergy" }
+fs-core-command = { version = "0.3.0", registry = "freesynergy" }
 fs-core-contract = { version = "0.1.0", registry = "freesynergy" }
 fs-core-connector = { version = "0.1.0", registry = "freesynergy" }
+fs-core-time = { version = "0.3.0", registry = "freesynergy" }
 fs-core-door-client = { version = "0.1.0", registry = "freesynergy" }
 fs-core-object-host = { path = "../fs-core-object-host", version = "0.9.0", registry = "freesynergy" }
 fs-objects = { path = "../fs-objects", version = "0.9.0", registry = "freesynergy" }

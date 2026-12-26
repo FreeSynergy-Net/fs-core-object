@@ -208,6 +208,7 @@ async fn a_derived_column_given_by_the_caller_is_refused_and_nothing_is_stored()
 }
 
 #[tokio::test]
+// A run that a person started writes as its principal (tests/caller_run.rs); a run that an AI or a machine started is refused there.
 async fn the_host_itself_refuses_a_delegated_or_non_person_call() {
     use fs_core_contract::Acting;
     let h = host().await;
@@ -216,7 +217,6 @@ async fn the_host_itself_refuses_a_delegated_or_non_person_call() {
         (Acting::Ai, Some(2), "delegated-not-served"),
         (Acting::Ai, None, "actor-not-a-person"),
         (Acting::Machine, None, "actor-not-a-person"),
-        (Acting::Run, None, "actor-not-a-person"),
     ] {
         let verified = support::call(1, acting, delegated, true);
         let grant = verified.write().unwrap();

@@ -15,6 +15,7 @@
 
 mod changing;
 mod encode;
+mod param_text;
 mod serving;
 
 pub use serving::{Decide, Served, Serving};
