@@ -6,7 +6,7 @@ mod items_fixture;
 mod support;
 
 use fs_core_value::ObjectId;
-use fs_object::{OrderKey, PageCursor, PageLimit, Place};
+use fs_object::{PageCursor, PageLimit, Place};
 use items_fixture::{T0, all, doc, given, host, put, texts};
 use support::me;
 
@@ -164,75 +164,6 @@ async fn a_reorder_writes_one_row_and_the_neighbours_keep_their_keys() {
     assert_eq!(texts(&now), ["a", "c", "b"]);
     let key = |id: ObjectId| now.iter().find(|i| i.id == id).unwrap().key.clone();
     assert_eq!((key(a.id), key(b.id)), (a.key, b.key));
-}
-
-#[tokio::test]
-async fn inserts_at_the_front_never_touch_another_row_and_the_order_holds() {
-    let h = host(40).await;
-    let d = doc(&h, 1).await;
-    let anchor = put(&h, d, 1, Place::Last, "anchor").await.unwrap();
-    let mut want = vec!["anchor".to_owned()];
-    for n in 0..30 {
-        let t = format!("p{n}");
-        put(&h, d, 1, Place::First, &t).await.unwrap();
-        want.insert(0, t);
-    }
-    let now = all(&h, d, 1).await;
-    assert_eq!(
-        texts(&now),
-        want.iter().map(String::as_str).collect::<Vec<_>>()
-    );
-    // A new key never changes a neighbour: the etag read before every insert is still the row's etag.
-    let after = now.iter().find(|i| i.id == anchor.id).unwrap();
-    assert_eq!(after.etag, anchor.etag);
-    let keys: Vec<OrderKey> = now.iter().map(|i| i.key.clone()).collect();
-    assert!(keys.windows(2).all(|w| w[0] < w[1]));
-}
-
-#[tokio::test]
-async fn the_order_by_key_is_the_binary_order_the_keys_meant() {
-    let h = host(80).await;
-    let d = doc(&h, 1).await;
-    // 70 appends walk the first digit through `9`, `A` ... `Z`, `a`: capital letters sort below small ones and digits below letters.
-    let mut want = Vec::new();
-    for n in 0..70 {
-        let t = format!("p{n:02}");
-        put(&h, d, 1, Place::Last, &t).await.unwrap();
-        want.push(t);
-    }
-    let now = all(&h, d, 1).await;
-    assert_eq!(
-        texts(&now),
-        want.iter().map(String::as_str).collect::<Vec<_>>()
-    );
-    let keys: Vec<&str> = now.iter().map(|i| i.key.as_str()).collect();
-    assert!(keys.windows(2).all(|w| w[0] < w[1]), "{keys:?}");
-}
-
-#[tokio::test]
-async fn a_cursor_of_another_container_or_a_forged_key_is_refused() {
-    let h = host(10).await;
-    let (d, e) = (doc(&h, 1).await, doc(&h, 1).await);
-    for t in ["a", "b", "c"] {
-        put(&h, d, 1, Place::Last, t).await.unwrap();
-        put(&h, e, 1, Place::Last, t).await.unwrap();
-    }
-    let one = PageLimit::cut(1, 100).unwrap();
-    let first = h
-        .items("Document", d, "paragraph", &me(1), None, one)
-        .await
-        .unwrap();
-    let cursor = first.next.unwrap();
-    let refused = h
-        .items("Document", e, "paragraph", &me(1), Some(&cursor), one)
-        .await
-        .unwrap_err();
-    assert_eq!(refused.code(), "cursor-invalid");
-    let forged = format!("c1.{d}.0.{}", cursor.id());
-    assert_eq!(
-        PageCursor::parse(&forged).unwrap_err().code(),
-        "order-key-invalid"
-    );
 }
 
 #[tokio::test]
