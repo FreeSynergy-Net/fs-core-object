@@ -59,6 +59,7 @@ mod part_append;
 mod part_rules;
 mod parts;
 mod rank;
+mod record_get;
 #[cfg(test)]
 extern crate self as fs_core_object_host;
 #[cfg(test)]
