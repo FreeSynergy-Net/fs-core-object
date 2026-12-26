@@ -1,8 +1,9 @@
 //! Tests of `Mf2Texts` (messages, plural, numbers, fallback chain) and `check_pairs` (each rule once, each with its
 //! counter-probe). The MF2 spec examples at the top are spot checks of the library, not the official conformance suite.
 
-use fs_core_object_text::{Args, Locale, TextId, Words};
+use fs_core_object_text::{Args, TextId, Words, english};
 use fs_core_object_text_icu::{Mf2Texts, Source, check_pairs};
+use fs_object_language_tag::Language;
 
 const EN: &str = "\
 # English
@@ -39,7 +40,7 @@ const SOURCES: &[Source] = &[
 ];
 
 fn say(locale: &str, id: &str, args: &Args) -> String {
-    Mf2Texts::new(SOURCES, &Locale::parse(locale).unwrap())
+    Mf2Texts::new(SOURCES, &Language::parse(locale).unwrap())
         .say(&TextId::new(id), args)
         .text()
         .to_owned()
@@ -94,9 +95,9 @@ fn a_text_missing_in_the_language_comes_in_english_and_one_missing_everywhere_sh
         language: "en",
         text: "x = Only in English",
     }];
-    let de = Mf2Texts::new(&en_only, &Locale::parse("de").unwrap());
+    let de = Mf2Texts::new(&en_only, &Language::parse("de").unwrap());
     assert_eq!(de.plain("x"), "Only in English");
-    let said = Mf2Texts::new(SOURCES, &Locale::parse("de").unwrap())
+    let said = Mf2Texts::new(SOURCES, &Language::parse("de").unwrap())
         .say(&TextId::new("nowhere"), &Args::new());
     assert!(!said.is_found());
     assert_eq!(said.text(), "nowhere");
@@ -109,7 +110,7 @@ fn a_text_missing_in_the_language_comes_in_english_and_one_missing_everywhere_sh
 
 #[test]
 fn a_missing_value_is_a_missing_text_not_a_hole() {
-    let said = Mf2Texts::new(SOURCES, &Locale::english()).say(&TextId::new("hello"), &Args::new());
+    let said = Mf2Texts::new(SOURCES, &english()).say(&TextId::new("hello"), &Args::new());
     assert!(!said.is_found(), "no `name` given: {said}");
 }
 
@@ -187,7 +188,7 @@ fn a_source_language_is_normalised_so_de_at_in_any_case_is_the_same() {
         ["no source for de".to_owned()],
         "de-AT is not de"
     );
-    let texts = Mf2Texts::new(&[en, de], &Locale::parse("de-AT").unwrap());
+    let texts = Mf2Texts::new(&[en, de], &Language::parse("de-AT").unwrap());
     assert_eq!(
         texts.plain("a"),
         "Ein A",

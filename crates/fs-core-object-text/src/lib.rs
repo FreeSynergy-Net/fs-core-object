@@ -1,4 +1,4 @@
-//! The words of FreeSynergy, the part every window and every program needs: which language (`Locale`), which text
+//! The words of FreeSynergy, the part every window and every program needs: which language (`Language`), which text
 //! (`TextId`), what is filled in (`Args`), how a sentence is asked for (`Words`) and what comes back (`Said`); the date
 //! names and the week start of a language.
 //!
@@ -11,8 +11,8 @@
 
 mod args;
 mod date_names;
+mod language_chain;
 mod language_live;
-mod locale;
 mod said;
 mod text_id;
 mod week_start;
@@ -20,10 +20,10 @@ mod words;
 
 pub use args::{Args, Value};
 pub use date_names::{DateNames, Weekday, Width};
+pub use language_chain::{chain, english, from_posix};
 pub use language_live::{
     Follower, LanguageChoice, LanguageOwner, LanguageWindow, RevisionNotHigher, Shown,
 };
-pub use locale::{Locale, LocaleError};
 pub use said::Said;
 pub use text_id::TextId;
 pub use week_start::{WEEK_START_CHOICES, with_week_start};

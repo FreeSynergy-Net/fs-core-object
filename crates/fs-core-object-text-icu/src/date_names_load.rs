@@ -7,7 +7,8 @@
 
 use std::sync::Arc;
 
-use fs_core_object_text::{DateNames, Locale};
+use fs_core_object_text::{DateNames, chain};
+use fs_object_language_tag::Language;
 use icu_locale::Locale as IcuLocale;
 use icu_provider_blob::BlobDataProvider;
 
@@ -16,7 +17,7 @@ use crate::date_names::IcuDateNames;
 use crate::date_names_neutral::NeutralDateNames;
 
 /// The locales to try inside a blob: the full one, then the language alone (extensions kept).
-fn candidates(tag: &Locale) -> Vec<IcuLocale> {
+fn candidates(tag: &Language) -> Vec<IcuLocale> {
     let Ok(full) = tag.as_str().parse::<IcuLocale>() else {
         return Vec::new();
     };
@@ -32,7 +33,7 @@ fn candidates(tag: &Locale) -> Vec<IcuLocale> {
 }
 
 /// The names from the blob of `package`, read for `tag`.
-fn from_package(dates: &dyn DateData, package: &Locale, tag: &Locale) -> Option<IcuDateNames> {
+fn from_package(dates: &dyn DateData, package: &Language, tag: &Language) -> Option<IcuDateNames> {
     let blob = dates.names(package)?;
     // The provider owns its copy of the bytes; the formatters own their data after loading, so nothing is leaked.
     let provider = BlobDataProvider::try_new_from_blob(blob.to_vec().into_boxed_slice()).ok()?;
@@ -43,11 +44,11 @@ fn from_package(dates: &dyn DateData, package: &Locale, tag: &Locale) -> Option<
 
 /// The calendar names of `locale`: from the first package of its chain (`de-AT`, `de`) that has a usable `names.blob`,
 /// otherwise `NeutralDateNames`. Never fails: a missing or damaged package shows the neutral form.
-pub fn date_names(dates: &dyn DateData, locale: &Locale) -> Arc<dyn DateNames> {
+pub fn date_names(dates: &dyn DateData, locale: &Language) -> Arc<dyn DateNames> {
     // The package of a language is found by the tag without its extensions (`de-u-fw-sun` reads package `de`).
     let base = locale.as_str().split("-u-").next().unwrap_or_default();
-    let base = Locale::parse(base).unwrap_or_else(|_| locale.clone());
-    for package in base.chain() {
+    let base = Language::parse(base).unwrap_or_else(|_| locale.clone());
+    for package in chain(&base) {
         if let Some(names) = from_package(dates, &package, locale) {
             return Arc::new(names);
         }
