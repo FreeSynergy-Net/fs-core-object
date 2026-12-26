@@ -3,9 +3,9 @@
 #![allow(dead_code)]
 
 use crate::support::me;
+use fs_core_format_path::PathFormat;
 use fs_core_object_host::{Created, KindData, MemberSpec, ObjectHost, Refusal};
 use fs_core_value::ObjectId;
-use fs_object::NameFormat;
 use fs_objects::spec::Logical::{Int, Ref, Text};
 use fs_objects::{Col, Domain, Step, Store, Table};
 
@@ -73,7 +73,7 @@ pub async fn host() -> ObjectHost {
     ObjectHost::new(store, vec![folder_kind(), file_kind()]).unwrap()
 }
 
-pub async fn root(h: &ObjectHost, who: u8, name: &str, f: NameFormat) -> ObjectId {
+pub async fn root(h: &ObjectHost, who: u8, name: &str, f: PathFormat) -> ObjectId {
     let v = me(who);
     let g = v.write().unwrap();
     h.member_create("Folder", None, name, Some(f), &[], &g, T0)

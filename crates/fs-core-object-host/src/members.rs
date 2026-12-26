@@ -8,8 +8,8 @@
 //! Pattern: Unit of work (the member words are the generic create and update with the host's columns trusted), Specification for the kinds.
 
 use fs_core_door_client::WriteGrant;
+use fs_core_format_path::PathFormat;
 use fs_core_value::{BasicValue, ObjectId};
-use fs_object::NameFormat;
 use fs_objects::codec::{get_text, id_value};
 
 use crate::extra::Extra;
@@ -98,7 +98,7 @@ impl ObjectHost {
         kind: &str,
         parent: Option<ObjectId>,
         name: &str,
-        format: Option<NameFormat>,
+        format: Option<PathFormat>,
         extra: &[(String, String)],
         grant: &WriteGrant<'_>,
         now: i64,
@@ -106,6 +106,7 @@ impl ObjectHost {
         let (spec, m) = self.members_of(kind)?;
         let actor = &caller::person(grant.call())?;
         self.member_tables(now).await?;
+        self.keys_current()?;
         let (parent_text, format) = match (parent, format) {
             (None, Some(f)) => (None, f),
             (None, None) => return Err(Refusal::MissingField(kebab(&m.format))),
@@ -115,16 +116,17 @@ impl ObjectHost {
                 (Some(p.canonical()), up.format)
             }
         };
-        format
-            .check(name)
-            .map_err(|e| Refusal::NameInvalid(e.code()))?;
+        let (name, compare) = crate::member_format::stored(format, name)?;
         let mut given = extra.to_vec();
-        given.push((kebab(&spec.title), name.to_owned()));
-        given.push((kebab(&m.key), format.compare_key(name)));
+        given.push((kebab(&spec.title), name));
+        given.push((kebab(&m.key), compare.clone()));
         if let Some(p) = parent_text {
             given.push((kebab(&m.parent), p));
         } else {
-            given.push((kebab(&m.format), format.word().to_owned()));
+            given.push((
+                kebab(&m.format),
+                crate::member_format::word(format).to_owned(),
+            ));
         }
         let object = fs_objects::new_id(now)?;
         let mut extra = Extra {
@@ -132,19 +134,16 @@ impl ObjectHost {
             ..Extra::default()
         };
         if let Some(p) = parent {
-            extra.rows.push(name_row(
-                object,
-                &m.space_of(kind),
-                p,
-                &format.compare_key(name),
-            ));
+            extra
+                .rows
+                .push(name_row(object, &m.space_of(kind), p, &compare));
         }
         let made = self
             .create_trusted(kind, &given, actor, now, &m.trusted(), extra)
             .await;
         match made {
             Err(e) => Err(self
-                .name_refusal(e, &m.space_of(kind), parent, &format.compare_key(name))
+                .name_refusal(e, &m.space_of(kind), parent, &compare)
                 .await),
             ok => ok,
         }
@@ -163,34 +162,22 @@ impl ObjectHost {
         let (spec, m) = self.members_of(kind)?;
         let actor = &caller::person(grant.call())?;
         self.member_tables(now).await?;
+        self.keys_current()?;
         let up = self.walk(&spec, &m, id, false, actor).await?;
-        up.format
-            .check(name)
-            .map_err(|e| Refusal::NameInvalid(e.code()))?;
-        let given = [
-            (kebab(&spec.title), name.to_owned()),
-            (kebab(&m.key), up.format.compare_key(name)),
-        ];
+        let (name, compare) = crate::member_format::stored(up.format, name)?;
+        let given = [(kebab(&spec.title), name), (kebab(&m.key), compare.clone())];
         let mut extra = Extra::default();
         if let Some(p) = up.ids.get(1) {
-            extra.rows.push(name_row(
-                id,
-                &m.space_of(kind),
-                *p,
-                &up.format.compare_key(name),
-            ));
+            extra
+                .rows
+                .push(name_row(id, &m.space_of(kind), *p, &compare));
         }
         let done = self
             .update_trusted(kind, id, expect, &given, actor, now, &m.trusted(), extra)
             .await;
         match done {
             Err(e) => Err(self
-                .name_refusal(
-                    e,
-                    &m.space_of(kind),
-                    up.ids.get(1).copied(),
-                    &up.format.compare_key(name),
-                )
+                .name_refusal(e, &m.space_of(kind), up.ids.get(1).copied(), &compare)
                 .await),
             ok => ok,
         }

@@ -35,6 +35,7 @@ impl ObjectHost {
     ) -> Result<Created, Refusal> {
         let actor = &caller::person(grant.call())?;
         self.member_tables(now).await?;
+        self.keys_current()?;
         for _ in 0..=self.limits.max_retries {
             let extra = self.move_plan(kind, id, parent, actor).await?;
             match self

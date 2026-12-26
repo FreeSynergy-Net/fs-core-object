@@ -6,8 +6,8 @@
 mod members_fixture;
 mod support;
 
+use fs_core_format_path::PathFormat::Portable;
 use fs_core_object_host::{KindData, MemberSpec, ObjectHost, Refusal};
-use fs_object::NameFormat::{Linux, Portable};
 use fs_objects::Store;
 use members_fixture::{T0, file_kind, folder, folder_kind, host, make, names, root};
 use support::me;
@@ -31,7 +31,7 @@ async fn a_root_needs_a_format_and_a_member_takes_the_format_of_its_tree() {
     let r = root(&h, 1, "root", Portable).await;
     assert_eq!(
         code(
-            h.member_create("Folder", Some(r), "x", Some(Linux), &[], &g, T0)
+            h.member_create("Folder", Some(r), "x", Some(Portable), &[], &g, T0)
                 .await
         ),
         "field-read-only"
@@ -45,21 +45,19 @@ async fn a_root_needs_a_format_and_a_member_takes_the_format_of_its_tree() {
 #[tokio::test]
 async fn a_name_must_fit_the_format_of_its_tree() {
     let h = host().await;
-    let portable = root(&h, 1, "p", Portable).await;
-    let linux = root(&h, 1, "l", Linux).await;
-    assert_eq!(
-        code(make(&h, 1, "Folder", portable, "a:b").await),
-        "name-not-portable"
-    );
-    assert_eq!(
-        code(make(&h, 1, "Folder", portable, "a/b").await),
-        "name-character"
-    );
-    assert_eq!(
-        code(make(&h, 1, "Folder", portable, "..").await),
-        "name-reserved"
-    );
-    assert!(make(&h, 1, "Folder", linux, "a:b").await.is_ok());
+    let p = root(&h, 1, "p", Portable).await;
+    for (name, why) in [
+        ("a:b", "name-reserved"),
+        ("a/b", "name-separator"),
+        ("..", "name-dots"),
+        ("a\u{202E}b", "name-bidirectional"),
+        ("a\u{200B}b", "name-invisible"),
+        ("Con.txt", "name-device"),
+        ("dot.", "name-edge"),
+    ] {
+        assert_eq!(code(make(&h, 1, "Folder", p, name).await), why, "{name:?}");
+    }
+    assert!(make(&h, 1, "Folder", p, "console").await.is_ok());
 }
 
 #[tokio::test]
@@ -72,12 +70,6 @@ async fn a_name_is_unique_in_its_folder_by_the_compare_key_of_the_format() {
     assert!(
         make(&h, 1, "Folder", other, "README").await.is_ok(),
         "another folder"
-    );
-    let l = root(&h, 1, "l", Linux).await;
-    folder(&h, 1, l, "Readme").await;
-    assert!(
-        make(&h, 1, "Folder", l, "README").await.is_ok(),
-        "linux compares the exact text"
     );
 }
 
@@ -101,7 +93,7 @@ async fn a_rename_is_checked_and_a_taken_name_is_refused() {
             h.member_rename("Folder", b.id, b.revision, "x:y", &g, T0)
                 .await
         ),
-        "name-not-portable"
+        "name-reserved"
     );
     let done = h
         .member_rename("Folder", b.id, b.revision, "c", &g, T0)
@@ -210,7 +202,7 @@ async fn a_kind_of_members_names_columns_that_exist_and_a_plain_kind_has_no_memb
     let g = v.write().unwrap();
     assert_eq!(
         code(
-            h.member_create("Plain", None, "x", Some(Linux), &[], &g, T0)
+            h.member_create("Plain", None, "x", Some(Portable), &[], &g, T0)
                 .await
         ),
         "kind-not-members"
@@ -268,4 +260,26 @@ async fn a_name_held_by_a_member_in_the_trash_says_so_and_a_purge_free_name_does
     );
     h.restore("Folder", a, &g, T0).await.unwrap();
     assert_eq!(code(make(&h, 1, "File", r, "A").await), "name-taken");
+}
+
+#[tokio::test]
+async fn a_name_is_stored_in_nfc_so_two_canonical_spellings_are_one_name() {
+    let h = host().await;
+    let r = root(&h, 1, "r", Portable).await;
+    // "e" plus a combining acute, then the precomposed letter: the same name.
+    folder(&h, 1, r, "caf\u{65}\u{301}").await;
+    assert_eq!(
+        code(make(&h, 1, "Folder", r, "caf\u{e9}").await),
+        "name-taken"
+    );
+    assert_eq!(
+        names(&h, 1, "Folder", Some(r)).await,
+        ["caf\u{e9}"],
+        "shown in NFC"
+    );
+    assert_eq!(
+        code(make(&h, 1, "Folder", r, "CAF\u{c9}").await),
+        "name-taken",
+        "and the fold applies after NFC"
+    );
 }

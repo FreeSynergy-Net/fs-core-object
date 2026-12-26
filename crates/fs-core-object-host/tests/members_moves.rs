@@ -5,7 +5,7 @@
 mod members_fixture;
 mod support;
 
-use fs_object::NameFormat::{Linux, Portable};
+use fs_core_format_path::PathFormat::Portable;
 use members_fixture::{T0, folder, host, make, names, root};
 use support::me;
 
@@ -41,20 +41,6 @@ async fn a_move_keeps_one_parent_and_never_puts_a_folder_below_itself() {
     assert_eq!(
         code(h.member_move("Folder", b, 2, a, &g, T0).await),
         "name-taken"
-    );
-}
-
-#[tokio::test]
-async fn a_move_into_a_tree_of_another_format_is_refused() {
-    let h = host().await;
-    let p = root(&h, 1, "p", Portable).await;
-    let l = root(&h, 1, "l", Linux).await;
-    let a = folder(&h, 1, p, "a").await;
-    let v = me(1);
-    let g = v.write().unwrap();
-    assert_eq!(
-        code(h.member_move("Folder", a, 1, l, &g, T0).await),
-        "format-differs"
     );
 }
 
