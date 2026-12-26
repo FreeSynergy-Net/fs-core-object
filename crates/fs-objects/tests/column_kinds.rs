@@ -98,7 +98,7 @@ fn every_kind_answers_exactly_what_it_answered_before_it_became_an_object() {
 }
 
 #[test]
-#[ignore = "writes the golden file: cargo test --test v5_column_kinds -- --ignored write_golden"]
+#[ignore = "writes the golden file: cargo test --test column_kinds -- --ignored write_golden"]
 fn write_golden() {
     std::fs::write(
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/column_kinds.golden"),
