@@ -28,8 +28,8 @@ fn choice(tag: &str, week: &str) -> LanguageChoice {
 /// One window: a view and a follower of its texts' language, fed from its own channel; reports what it shows after each message.
 fn window(
     inbox: Receiver<Delivered>,
-    shown: Sender<(String, Option<u64>)>,
-    snapshot_asks: Sender<()>,
+    shown: &Sender<(String, Option<u64>)>,
+    snapshot_asks: &Sender<()>,
 ) {
     let view = LanguageWindow::new(host(), None);
     let follower = Follower::new(|locale: &Locale| locale.as_str().to_owned());
@@ -57,9 +57,9 @@ fn the_language_changes_in_two_windows_on_two_threads_without_a_restart() {
     let threads = [
         thread::spawn({
             let ask = ask.clone();
-            move || window(inbox_a, shown_a, ask)
+            move || window(inbox_a, &shown_a, &ask)
         }),
-        thread::spawn(move || window(inbox_b, shown_b, ask)),
+        thread::spawn(move || window(inbox_b, &shown_b, &ask)),
     ];
     let send = |update: Update<LanguageChoice>, from: Owner| {
         for to in [&to_a, &to_b] {
