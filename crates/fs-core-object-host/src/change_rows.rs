@@ -162,7 +162,7 @@ pub(crate) fn part_row<'a>(
             ("id", id_value(new_id(now)?)),
             ("object", id_value(object)),
             ("position", Value::Integer(i64::from(group.number))),
-            ("rank", text(&crate::rank::of_number(group.number))),
+            ("rank", text(&crate::rank::of_number(group.number)?)),
         ];
         let label = format!("{}-{}-", part.name, group.number);
         let (v, mut l) = parts::row_of(part.table, &own, &group.fields, &label)?;
