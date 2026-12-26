@@ -3,8 +3,8 @@
 
 mod support;
 
-use fs_core_format_sheet::{AiAccess, FieldData, FieldType, KindSource, PartSource, Sees, WordSet};
 use fs_core_object_host::{ItemOp, KindData, ObjectHost};
+use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, PartSource, Sees, WordSet};
 use fs_object::Place;
 use fs_objects::Store;
 use support::{As, me};
