@@ -59,7 +59,12 @@ pub(crate) fn stamp_of(call: &Verified) -> fs_objects::Stamp {
 /// person, or a run that a person started; an AI (as the seat or as the origin) and a delegated stamp are refused. The owner is the
 /// stamp's principal (the door never mints a stamp whose principal is not a person); the seat and the origin go to the log.
 pub(crate) fn module_seat(call: &Verified) -> Result<(PersonRef, String), Refusal> {
-    let stamp = call.stamp();
+    seat_of(call.stamp())
+}
+
+/// The decision of [`module_seat`] on a stamp. The host does not rely on the door alone for the owner: the principal of a seat that is not a
+/// person is never the seat itself (`principal-not-person`; a reference carries no kind, so this is the one thing the host can read).
+pub(crate) fn seat_of(stamp: &fs_core_contract::Stamp) -> Result<(PersonRef, String), Refusal> {
     if stamp.delegated().is_some() {
         return Err(Refusal::DelegatedNotServed);
     }
@@ -71,6 +76,9 @@ pub(crate) fn module_seat(call: &Verified) -> Result<(PersonRef, String), Refusa
     };
     if !fits {
         return Err(Refusal::ActorNotPerson);
+    }
+    if stamp.principal() == stamp.caller() {
+        return Err(Refusal::PrincipalNotPerson);
     }
     let owner = PersonRef {
         id: stamp.principal().clone(),

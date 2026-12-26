@@ -54,6 +54,8 @@ pub enum Refusal {
     ModuleKeyWrong,
     /// A name of `word_written` is not read-only or is no field of the kind.
     WordWrittenInvalid(String),
+    /// The principal of a seat that is not a person is the seat itself.
+    PrincipalNotPerson,
     /// A machine seat made too many records of this kind for one person in this hour.
     ModuleCreateCeiling,
     /// Writers kept taking the same place in one container, more often than the retry bound allows.
@@ -193,6 +195,7 @@ impl Refusal {
             Self::OrderRaced => "order-raced",
             Self::ModuleKeyWrong => "module-key-wrong",
             Self::ModuleCreateCeiling => "module-create-ceiling",
+            Self::PrincipalNotPerson => "principal-not-person",
             Self::WordWrittenInvalid(_) => "word-written-invalid",
             Self::TableShared(_) => "table-shared",
             Self::KindExists(_) => "kind-exists",
