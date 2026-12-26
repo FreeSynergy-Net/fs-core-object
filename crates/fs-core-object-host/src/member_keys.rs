@@ -65,8 +65,9 @@ impl ObjectHost {
     /// their envelope name, so the collision is gone before any key is written. Nothing at all is changed when two members of one folder
     /// would still get the same key (`key-collision`, with the ids of every member in a clashing group), when a rename names a member
     /// that is no member or a root (`record-unseen`), or a root names a format this host does not know (`format-unknown`). The new keys
-    /// are written in two steps (a placeholder first), so two members that swap keys do not trip the unique name index. The re-key is
-    /// derived data and writes no activity entry; a rename in it moves the revision of the member (card 86).
+    /// are written in two steps (a placeholder first), so two members that swap keys do not trip the unique name index. The new keys are
+    /// derived data and are not logged; a rename in it is logged as an update by the member's owner (old and new name) and moves the
+    /// member's revision.
     ///
     /// Only one format exists today (`portable`), so every key is made by it; a second format must make this function ask each member's
     /// root (the exhaustive match in `member_format::word` stops the build until it does).
