@@ -61,17 +61,22 @@ impl Seen {
         }
     }
 
-    /// The `AND ...` part and its values, the asker's text first.
+    /// The `AND ...` part and its values, the asker's text first, for the envelope aliased `o`.
     pub(crate) fn clause(&self) -> (String, Vec<Value>) {
+        self.clause_on("o")
+    }
+
+    /// The same condition for the envelope aliased `alias` (a sub-query over the same kind).
+    pub(crate) fn clause_on(&self, alias: &str) -> (String, Vec<Value>) {
         let owner = text(&self.asker);
         if self.shared.is_empty() {
-            return (" AND o.attributed_to_id = ?".to_owned(), vec![owner]);
+            return (format!(" AND {alias}.attributed_to_id = ?"), vec![owner]);
         }
         let marks = vec!["?"; self.shared.len()].join(",");
         let mut values = vec![owner];
         values.extend(self.shared.iter().map(|k| text(k)));
         (
-            format!(" AND (o.attributed_to_id = ? OR o.type IN ({marks}))"),
+            format!(" AND ({alias}.attributed_to_id = ? OR {alias}.type IN ({marks}))"),
             values,
         )
     }
