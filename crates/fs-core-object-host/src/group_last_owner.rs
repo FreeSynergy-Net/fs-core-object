@@ -9,13 +9,19 @@
 //!
 //! Pattern: Specification (one pure rule) with a Value object for the count.
 
+use std::collections::BTreeSet;
+
 use fs_core_value::{ObjectId, Reference};
-use fs_objects::codec::{get_int, id_value, text};
+use fs_objects::codec::{get_text, id_value, text};
+
+/// The ids one query takes at once.
+const CHUNK: usize = 400;
 
 use crate::group_tables::PERSON;
 use crate::{ObjectHost, Refusal};
 
-/// How many people a group has besides its owner (direct person edges; the owner's own edge, if there is one, is not counted).
+/// How many people a group has besides its owner: the EFFECTIVE people, those in the group and in every live group nested below it
+/// (counted once each; a trashed group and what hangs only below it are skipped; the owner is not counted).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OtherPeople(pub u64);
 
@@ -27,7 +33,7 @@ pub fn last_owner_may_depart(owner: &Reference, who: &Reference, others: OtherPe
 }
 
 impl ObjectHost {
-    /// The people of `group` besides `owner`, counted over the direct person edges.
+    /// The effective people of `group` besides `owner`. A walk over a bound is `nest-too-wide`: the answer is a refusal, never "none".
     #[cfg_attr(
         not(test),
         expect(
@@ -40,18 +46,27 @@ impl ObjectHost {
         group: ObjectId,
         owner: &Reference,
     ) -> Result<OtherPeople, Refusal> {
-        self.group_tables(0).await?;
-        let sql = format!(
-            "SELECT COUNT(*) FROM {} WHERE object = ? AND person <> ?",
-            PERSON.name
-        );
+        let groups: Vec<ObjectId> = self
+            .live_below(group)
+            .await?
+            .ok_or(Refusal::NestTooWide)?
+            .into_iter()
+            .collect();
+        let who = text(&owner.canonical());
         let c = self.store.read().await;
-        let rows = c
-            .query(&sql, vec![id_value(group), text(&owner.canonical())])
-            .await?;
-        let n = rows.first().ok_or(Refusal::Unavailable)?;
-        Ok(OtherPeople(
-            u64::try_from(get_int(n, 0)?).map_err(|_| Refusal::Unavailable)?,
-        ))
+        let mut people = BTreeSet::new();
+        for chunk in groups.chunks(CHUNK) {
+            let marks = vec!["?"; chunk.len()].join(", ");
+            let sql = format!(
+                "SELECT DISTINCT person FROM {} WHERE person <> ? AND object IN ({marks})",
+                PERSON.name
+            );
+            let mut params = vec![who.clone()];
+            params.extend(chunk.iter().map(|i| id_value(*i)));
+            for row in c.query(&sql, params).await? {
+                people.insert(get_text(&row, 0)?);
+            }
+        }
+        Ok(OtherPeople(u64::try_from(people.len()).unwrap_or(u64::MAX)))
     }
 }
