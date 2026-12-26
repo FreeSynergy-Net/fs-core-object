@@ -9,5 +9,5 @@ rust-version.workspace = true
 publish = ["freesynergy"]
 
 [dependencies]
-# The live view (Observer over positioned updates); a leaf, std only, so this crate stays std only in effect. Local path (build aid, never committed) until the registry is released.
+# The live view (Observer over positioned updates); a leaf, std only, so this crate stays std only in effect. From the freesynergy index (fs-core-registry 0.1.0).
 fs-core-registry = { version = "0.1.0", registry = "freesynergy" }
