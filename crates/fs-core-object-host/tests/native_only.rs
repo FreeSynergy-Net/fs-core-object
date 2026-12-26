@@ -122,6 +122,24 @@ async fn no_generic_word_writes_a_native_only_part_and_a_sibling_part_still_work
         .await
         .unwrap_err();
     assert_eq!(code(rem), "part-native-only");
+}
+
+#[tokio::test]
+async fn the_item_words_and_the_batch_refuse_a_native_only_part_and_reads_stay() {
+    let h = host().await;
+    let code = |e: fs_core_object_host::Refusal| e.code();
+    let made = h
+        .create_as(
+            "Plan",
+            &given(&[("title", "t"), ("notes-1-label", "n")]),
+            1,
+            T0,
+        )
+        .await
+        .unwrap();
+    let v = me(1);
+    let g = v.write().unwrap();
+    let one = given(&[("label", "x")]);
     let put = h
         .item_put(
             "Plan",
@@ -129,34 +147,43 @@ async fn no_generic_word_writes_a_native_only_part_and_a_sibling_part_still_work
             "steps",
             None,
             Place::Last,
-            &given(&[("label", "x")]),
+            &one,
             &g,
             T0 + 1,
         )
         .await
         .unwrap_err();
     assert_eq!(code(put), "part-native-only");
+    let mv = h
+        .item_move(
+            "Plan",
+            made.id,
+            "steps",
+            (made.id, "etag"),
+            Place::Last,
+            &g,
+            T0 + 1,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(code(mv), "part-native-only");
+    let rm = h
+        .item_remove("Plan", made.id, "steps", (made.id, "etag"), &g, T0 + 1)
+        .await
+        .unwrap_err();
+    assert_eq!(code(rm), "part-native-only");
     let op = ItemOp::Put {
         part: "steps".into(),
         item: None,
         place: Place::Last,
-        given: given(&[("label", "x")]),
+        given: one.clone(),
     };
-    let batch = h
-        .items_apply("Plan", made.id, &[op], &g, T0 + 1)
-        .await
-        .unwrap_err();
-    assert_eq!(code(batch), "part-native-only");
+    let batch = h.items_apply("Plan", made.id, &[op], &g, T0 + 1).await;
+    assert_eq!(code(batch.unwrap_err()), "part-native-only");
     // reads stay, the sibling part takes a generic write
     let limit = fs_object::PageLimit::cut(10, 10).unwrap();
-    assert_eq!(
-        h.items("Plan", made.id, "steps", &v, None, limit)
-            .await
-            .unwrap()
-            .items
-            .len(),
-        0
-    );
+    let seen = h.items("Plan", made.id, "steps", &v, None, limit).await;
+    assert_eq!(seen.unwrap().items.len(), 0);
     h.item_put(
         "Plan",
         made.id,
