@@ -12,13 +12,14 @@ use std::fmt;
 use std::path::Path;
 use std::sync::Arc;
 
-use fs_core_object_text::Locale;
+use fs_core_object_text::{chain, english};
+use fs_object_language_tag::Language;
 use mf2_catalog::{Catalog, Manifest};
 
 use crate::backend::Packed;
 use crate::date_data::registry_for;
 use crate::icu_dates::with_table;
-use crate::texts::{Language, Mf2Texts};
+use crate::texts::{Language as Stage, Mf2Texts};
 use crate::{DateData, PackageDir, PackageFiles};
 
 /// A texts package that cannot be loaded.
@@ -51,7 +52,7 @@ impl std::error::Error for LoadError {}
 
 /// The name `<tag>.<hash>.mf2b` of `tag` among `names`, if there is one (the hash part has no dot, so `de` does not take
 /// `de-AT`).
-fn catalog_name<'a>(names: &'a [String], tag: &Locale) -> Option<&'a str> {
+fn catalog_name<'a>(names: &'a [String], tag: &Language) -> Option<&'a str> {
     let prefix = format!("{}.", tag.as_str());
     names
         .iter()
@@ -74,7 +75,7 @@ impl Mf2Texts {
     /// `LoadError` when the manifest or a catalog of the chain cannot be read, or no language of the chain is in the package.
     pub fn from_packed(
         dir: &Path,
-        locale: &Locale,
+        locale: &Language,
         dates: &dyn DateData,
     ) -> Result<Self, LoadError> {
         Self::from_files(&PackageDir::new(dir), locale, dates)
@@ -86,15 +87,15 @@ impl Mf2Texts {
     /// As `from_packed`: the same rules for every source.
     pub fn from_files(
         files: &dyn PackageFiles,
-        locale: &Locale,
+        locale: &Language,
         dates: &dyn DateData,
     ) -> Result<Self, LoadError> {
         let bytes = files.read("manifest.mf2m")?;
         let manifest =
             Arc::new(Manifest::read(&bytes).map_err(|e| LoadError::Manifest(format!("{e:?}")))?);
-        let mut wanted = locale.chain();
-        wanted.push(Locale::english());
-        let mut chain: Vec<Language> = Vec::new();
+        let mut wanted = chain(locale);
+        wanted.push(english());
+        let mut chain: Vec<Stage> = Vec::new();
         for tag in wanted {
             if chain.iter().any(|l| l.tag == tag.as_str()) {
                 continue;
@@ -109,8 +110,8 @@ impl Mf2Texts {
                 .map_err(|e| LoadError::Catalog(format!("{}: {e:?}", files.label(name))))?;
             let table = dates.blob(&tag);
             let with = with_table(&bytes, manifest.hash(), table.as_deref());
-            chain.push(Language {
-                tag: tag.to_string(),
+            chain.push(Stage {
+                tag: tag.as_str().to_owned(),
                 registry: registry_for(with.is_some()),
                 messages: Box::new(Packed {
                     catalog: with.unwrap_or(plain),

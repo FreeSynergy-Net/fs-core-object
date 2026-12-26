@@ -17,19 +17,21 @@ use fs_core_registry::live::{
     Applied, LiveView, Owner, Position, Refusal, Revision, Update, ViewEvent,
 };
 
-use crate::locale::Locale;
+use fs_object_language_tag::Language;
+
+use crate::language_chain::english;
 use crate::week_start::{WEEK_START_CHOICES, with_week_start};
 
 /// What the person chose: the language and the first weekday (`auto` leaves the week to the region).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LanguageChoice {
-    locale: Locale,
+    locale: Language,
     week_start: String,
 }
 
 impl LanguageChoice {
     /// The choice of a language and a first weekday; a week start that is not one of [`WEEK_START_CHOICES`] is `auto`.
-    pub fn new(locale: Locale, week_start: &str) -> Self {
+    pub fn new(locale: Language, week_start: &str) -> Self {
         let lower = week_start.to_ascii_lowercase();
         let week_start = if WEEK_START_CHOICES.contains(&lower.as_str()) {
             lower
@@ -40,7 +42,7 @@ impl LanguageChoice {
     }
 
     /// The language as chosen.
-    pub fn locale(&self) -> &Locale {
+    pub fn locale(&self) -> &Language {
         &self.locale
     }
 
@@ -51,7 +53,7 @@ impl LanguageChoice {
 
     /// The language with the first weekday inside it (`de` and `sun` give `de-u-fw-sun`): what the texts and the date names are
     /// asked with.
-    pub fn effective(&self) -> Locale {
+    pub fn effective(&self) -> Language {
         with_week_start(&self.locale, &self.week_start)
     }
 }
@@ -124,7 +126,7 @@ impl LanguageOwner {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Shown {
     /// The language to ask texts and dates with: the owner's, or English while the view has none to give.
-    pub locale: Locale,
+    pub locale: Language,
     /// The revision of the owner's choice this was read from; none while the view refuses.
     pub revision: Option<Revision>,
     /// Why the view refuses (waiting, behind, silent, gone); none when `locale` is the owner's.
@@ -175,7 +177,7 @@ impl LanguageWindow {
                 refusal: None,
             },
             Err(refusal) => Shown {
-                locale: Locale::english(),
+                locale: english(),
                 revision: None,
                 refusal: Some(refusal),
             },
@@ -184,17 +186,17 @@ impl LanguageWindow {
 }
 
 /// What the follower made last: for which revision and language, and the value.
-type Made<W> = (Option<Revision>, Locale, Arc<W>);
+type Made<W> = (Option<Revision>, Language, Arc<W>);
 
 /// What a window derives from the language (its `Words`, its date names), rebuilt once per revision and shared in between.
 pub struct Follower<W> {
-    build: Box<dyn Fn(&Locale) -> W + Send + Sync>,
+    build: Box<dyn Fn(&Language) -> W + Send + Sync>,
     cached: Mutex<Option<Made<W>>>,
 }
 
 impl<W> Follower<W> {
     /// A follower that makes its value from the language with `build`.
-    pub fn new(build: impl Fn(&Locale) -> W + Send + Sync + 'static) -> Self {
+    pub fn new(build: impl Fn(&Language) -> W + Send + Sync + 'static) -> Self {
         Self {
             build: Box::new(build),
             cached: Mutex::new(None),

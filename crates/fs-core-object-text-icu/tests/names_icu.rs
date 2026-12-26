@@ -3,13 +3,14 @@
 
 use std::sync::Arc;
 
-use fs_core_object_text::{DateNames, Locale, Weekday, Width};
+use fs_core_object_text::{DateNames, Weekday, Width};
 use fs_core_object_text_icu::{DateDir, date_names};
+use fs_object_language_tag::Language;
 
 fn names(tag: &str) -> Arc<dyn DateNames> {
     let dir =
         DateDir::new(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/packed"));
-    date_names(&dir, &Locale::parse(tag).unwrap())
+    date_names(&dir, &Language::parse(tag).unwrap())
 }
 
 #[test]

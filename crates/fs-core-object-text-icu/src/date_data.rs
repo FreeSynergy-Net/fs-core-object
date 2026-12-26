@@ -12,7 +12,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use fs_core_object_text::Locale;
+use fs_object_language_tag::Language;
 use mf2::fn_datetime::{DateTimeFunction, Neutral};
 use mf2::{Function, Registry};
 
@@ -20,12 +20,12 @@ use mf2::{Function, Registry};
 pub trait DateData: Send + Sync {
     /// The table for `tag`, or `None` when no package has it. A table that cannot be used is no error either: the texts
     /// fall back to the neutral display, and the message stays.
-    fn blob(&self, tag: &Locale) -> Option<Arc<[u8]>>;
+    fn blob(&self, tag: &Language) -> Option<Arc<[u8]>>;
 
     /// The calendar names blob (`names.blob`: weekday and month names, titles, week data; ICU4X) for `tag`, or `None` when no
     /// package has it; `date_names` then hands out the neutral names. No default body would hide a provider that forgot it, but
     /// a provider without calendar names is a normal case, so the default is none.
-    fn names(&self, _tag: &Locale) -> Option<Arc<[u8]>> {
+    fn names(&self, _tag: &Language) -> Option<Arc<[u8]>> {
         None
     }
 }
@@ -35,7 +35,7 @@ pub trait DateData: Send + Sync {
 pub struct NoDates;
 
 impl DateData for NoDates {
-    fn blob(&self, _tag: &Locale) -> Option<Arc<[u8]>> {
+    fn blob(&self, _tag: &Language) -> Option<Arc<[u8]>> {
         None
     }
 }
@@ -55,13 +55,13 @@ impl DateDir {
 }
 
 impl DateData for DateDir {
-    fn blob(&self, tag: &Locale) -> Option<Arc<[u8]>> {
-        // A `Locale` is letters, digits and `-` only, so the tag cannot leave the directory.
+    fn blob(&self, tag: &Language) -> Option<Arc<[u8]>> {
+        // A `Language` is letters, digits and `-` only, so the tag cannot leave the directory.
         let path = self.root.join("dates").join(tag.as_str()).join("icu.table");
         std::fs::read(path).ok().map(Arc::from)
     }
 
-    fn names(&self, tag: &Locale) -> Option<Arc<[u8]>> {
+    fn names(&self, tag: &Language) -> Option<Arc<[u8]>> {
         let path = self
             .root
             .join("dates")

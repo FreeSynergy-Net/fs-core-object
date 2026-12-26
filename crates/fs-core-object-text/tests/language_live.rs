@@ -5,11 +5,12 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use fs_core_object_text::{Follower, LanguageChoice, LanguageOwner, LanguageWindow, Locale};
+use fs_core_object_text::{Follower, LanguageChoice, LanguageOwner, LanguageWindow, english};
 use fs_core_registry::live::{Applied, Owner, Refusal, Revision, Update, ViewEventKind};
+use fs_object_language_tag::Language;
 
 fn choice(tag: &str, week: &str) -> LanguageChoice {
-    LanguageChoice::new(Locale::parse(tag).unwrap(), week)
+    LanguageChoice::new(Language::parse(tag).unwrap(), week)
 }
 
 /// The verified identity of the object host that serves the person's `me` object.
@@ -33,7 +34,7 @@ fn started(owner: &LanguageOwner) -> LanguageWindow {
 fn ll1_before_the_first_message_a_window_shows_english_and_names_the_refusal() {
     let window = LanguageWindow::new(me(), None);
     let shown = window.shown(0);
-    assert_eq!(shown.locale, Locale::english());
+    assert_eq!(shown.locale, english());
     assert_eq!(shown.refusal, Some(Refusal::NotYetSeen));
     assert_eq!(shown.revision, None);
     assert!(window.needs_snapshot());
@@ -104,7 +105,7 @@ fn ll4_a_window_that_missed_an_update_is_behind_until_a_snapshot() {
     assert_eq!(b.apply(&me(), next.clone(), 2), Applied::Accepted);
     assert_eq!(a.apply(&me(), next, 2), Applied::NeedSnapshot);
     let shown = a.shown(3);
-    assert_eq!(shown.locale, Locale::english());
+    assert_eq!(shown.locale, english());
     assert!(matches!(shown.refusal, Some(Refusal::Behind(_))));
     assert!(a.needs_snapshot());
     assert_eq!(b.shown(3).locale.as_str(), "fr");
@@ -134,7 +135,7 @@ fn ll5_a_message_of_another_sender_changes_nothing() {
 fn ll6_the_derived_value_is_made_once_per_revision_in_each_window() {
     let built = Arc::new(AtomicUsize::new(0));
     let make = |built: Arc<AtomicUsize>| {
-        Follower::new(move |locale: &Locale| {
+        Follower::new(move |locale: &Language| {
             built.fetch_add(1, Ordering::SeqCst);
             locale.as_str().to_owned()
         })
@@ -257,7 +258,7 @@ fn ll10_a_heartbeat_keeps_a_bounded_window_on_its_language() {
     alive.heard(&me(), 900);
     alive.heard(&Owner::new("somebody-else"), 1_900);
     assert_eq!(alive.shown(1_800).locale.as_str(), "de");
-    assert_eq!(silent.shown(1_800).locale, Locale::english());
+    assert_eq!(silent.shown(1_800).locale, english());
     assert_eq!(silent.shown(1_800).refusal, Some(Refusal::Silent));
     // A heartbeat of another sender restarts nothing.
     assert_eq!(alive.shown(2_000).refusal, Some(Refusal::Silent));

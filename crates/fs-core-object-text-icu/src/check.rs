@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::Source;
-use fs_core_object_text::Locale;
+use fs_object_language_tag::Language;
 
 use crate::source::entries;
 
@@ -42,9 +42,9 @@ pub fn check_pairs(sources: &[Source]) -> Vec<String> {
     let mut all: Vec<(String, _)> = Vec::new();
     for source in sources {
         // `de-at` and `de-AT` are the same language: the name is normalised before anything is compared.
-        match Locale::parse(source.language) {
+        match Language::parse(source.language) {
             Ok(tag) => {
-                let name = tag.to_string();
+                let name = tag.as_str().to_owned();
                 if all.iter().any(|(l, _)| *l == name) {
                     problems.push(format!("{name}: given by two sources"));
                 } else {
@@ -86,7 +86,7 @@ pub fn check_pairs(sources: &[Source]) -> Vec<String> {
 /// language with a singular only through a plural selector), and none may be empty or missing. Empty means sound.
 pub fn check_counts(
     sources: &[Source],
-    locale: &Locale,
+    locale: &Language,
     id: &str,
     count_variable: &str,
 ) -> Vec<String> {
@@ -98,14 +98,18 @@ pub fn check_counts(
         let args = Args::new().count(count_variable, n);
         let text = texts.say(&TextId::new(id), &args).text().to_owned();
         if text.trim().is_empty() || text == id {
-            problems.push(format!("{id} for {n} in {locale}: no text ({text:?})"));
+            problems.push(format!(
+                "{id} for {n} in {locale}: no text ({text:?})",
+                locale = locale.as_str()
+            ));
         }
         said.push(text);
     }
     if said.len() == 3 && !said[1].contains('1') {
         problems.push(format!(
             "{id} for 1 in {locale}: the number is missing ({:?})",
-            said[1]
+            said[1],
+            locale = locale.as_str()
         ));
     }
     // The same sentence with the number taken out: for 1 and 2 it must differ (a singular and a plural).
@@ -113,7 +117,9 @@ pub fn check_counts(
     if said.len() == 3 && bare(&said[1], "1") == bare(&said[2], "2") {
         problems.push(format!(
             "{id} in {locale}: one and two are said alike ({:?} / {:?})",
-            said[1], said[2]
+            said[1],
+            said[2],
+            locale = locale.as_str()
         ));
     }
     problems
