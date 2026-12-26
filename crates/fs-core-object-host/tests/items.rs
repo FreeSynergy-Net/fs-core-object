@@ -50,7 +50,7 @@ async fn a_put_needs_the_etag_it_read_and_a_move_or_a_change_makes_it_stale() {
             "Document",
             d,
             "paragraph",
-            Some((a.id, &a.etag)),
+            Some((a.id, &a.content_etag)),
             Place::Last,
             &given(&[("text", "a2")]),
             &g,
@@ -66,7 +66,7 @@ async fn a_put_needs_the_etag_it_read_and_a_move_or_a_change_makes_it_stale() {
             "Document",
             d,
             "paragraph",
-            Some((a.id, &a.etag)),
+            Some((a.id, &a.content_etag)),
             Place::Last,
             &given(&[("text", "x")]),
             &g,
@@ -116,7 +116,7 @@ async fn a_write_to_one_paragraph_leaves_the_etag_of_another_paragraph_alone() {
         "Document",
         d,
         "paragraph",
-        Some((a.id, &a.etag)),
+        Some((a.id, &a.content_etag)),
         Place::Last,
         &given(&[("text", "a2")]),
         &g,
@@ -129,7 +129,7 @@ async fn a_write_to_one_paragraph_leaves_the_etag_of_another_paragraph_alone() {
             "Document",
             d,
             "paragraph",
-            Some((b.id, &b.etag)),
+            Some((b.id, &b.content_etag)),
             Place::Last,
             &given(&[("text", "b2")]),
             &g,
@@ -171,7 +171,8 @@ async fn keys_with_no_room_are_spread_again_in_the_same_write_and_the_order_hold
     let h = host(40).await;
     let d = doc(&h, 1).await;
     // Always at the front: the first key halves each time until no key fits, then the container's keys are spread.
-    let mut want = Vec::new();
+    let anchor = put(&h, d, 1, Place::Last, "anchor").await.unwrap();
+    let mut want = vec!["anchor".to_owned()];
     for n in 0..30 {
         let t = format!("p{n}");
         put(&h, d, 1, Place::First, &t).await.unwrap();
@@ -182,6 +183,50 @@ async fn keys_with_no_room_are_spread_again_in_the_same_write_and_the_order_hold
         texts(&now),
         want.iter().map(String::as_str).collect::<Vec<_>>()
     );
+    // A spread changes the etag of every part of the container: the etag read before it is stale (read the part again).
+    let after = now.iter().find(|i| i.id == anchor.id).unwrap();
+    assert_ne!(after.etag, anchor.etag);
     let keys: Vec<OrderKey> = now.iter().map(|i| i.key).collect();
     assert!(keys.windows(2).all(|w| w[0] < w[1]));
+}
+
+#[tokio::test]
+async fn a_move_does_not_make_the_content_etag_stale_and_the_answer_is_the_row_written() {
+    let h = host(10).await;
+    let d = doc(&h, 1).await;
+    let a = put(&h, d, 1, Place::Last, "a").await.unwrap();
+    let b = put(&h, d, 1, Place::Last, "b").await.unwrap();
+    let v = me(1);
+    let g = v.write().unwrap();
+    // The paragraph moves: its full etag changes, its content etag does not, so an unrelated text edit still goes through.
+    let moved = h
+        .item_move(
+            "Document",
+            d,
+            "paragraph",
+            (a.id, &a.etag),
+            Place::After(b.id),
+            &g,
+            T0 + 2,
+        )
+        .await
+        .unwrap();
+    assert_ne!(moved.etag, a.etag);
+    assert_eq!(moved.content_etag, a.content_etag);
+    let edited = h
+        .item_put(
+            "Document",
+            d,
+            "paragraph",
+            Some((a.id, &a.content_etag)),
+            Place::Last,
+            &given(&[("text", "a2")]),
+            &g,
+            T0 + 3,
+        )
+        .await
+        .unwrap();
+    // The answer of a word is the row that unit wrote: it equals what a fresh read shows.
+    let stored = all(&h, d, 1).await;
+    assert_eq!(stored.iter().find(|i| i.id == a.id), Some(&edited));
 }

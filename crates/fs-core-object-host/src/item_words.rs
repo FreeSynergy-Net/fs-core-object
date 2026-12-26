@@ -11,10 +11,11 @@ use fs_core_value::{ObjectId, PersonRef};
 use fs_object::{OrderKey, Place};
 use fs_objects::log::Kind;
 use fs_objects::{Need, Put, Stamp, Unit, put_and_log};
+use turso::Value;
 
 use crate::change_rows::{RECORD, record};
 use crate::item_plans::{Act, Ctx};
-use crate::items::{Item, Loaded, etag, id_of, item_of, part_of};
+use crate::items::{Cover, Item, Loaded, etag, id_of, item_of, part_of};
 use crate::kind_data::KindData;
 use crate::parts::{PartSpec, column};
 use crate::{ObjectHost, Refusal, caller};
@@ -45,19 +46,24 @@ fn checked_fields(
 
 /// Whether a `changed` may come from the container's revision alone: the part the caller names still has the caller's etag in what was read.
 fn only_the_container_moved(act: &Act, loaded: &Loaded, part: &PartSpec) -> bool {
-    let (id, tag) = match act {
-        Act::Put(Some((i, e)), _) | Act::Move(i, e, _) | Act::Remove(i, e) => (*i, e),
+    let (id, tag, cover) = match act {
+        Act::Put(Some((i, e)), _) => (*i, e, Cover::Content),
+        Act::Move(i, e, _) | Act::Remove(i, e) => (*i, e, Cover::Full),
         Act::Put(None, _) => return true,
     };
     loaded
         .rows
         .iter()
-        .any(|r| id_of(part, r).is_ok_and(|x| x == id) && etag(part, r) == *tag)
+        .any(|r| id_of(part, r).is_ok_and(|x| x == id) && etag(part, r, cover) == *tag)
 }
 
 impl ObjectHost {
     /// Creates a part of `container` (`item = None`, placed by `place`) or replaces the named fields of an existing part (`item = Some((id,
-    /// etag))`), as the person of `grant`. Returns the part as it is now.
+    /// etag))`, `place` must then be `Place::Last`: a replace keeps the part where it is, `place-invalid` otherwise), as the person of
+    /// `grant`. Returns the part as it is now.
+    ///
+    /// The etag covers every column of the row. A spread of the container's order keys (when none fits) changes the etag of EVERY part of
+    /// the container, so an unrelated insert can make an old etag stale: on `changed`, read the part again and try again.
     ///
     /// # Errors
     /// `record-unseen`, `part-unknown`, `part-full`, `item-unseen`, `changed` (the etag is not the part's), `field-unknown`,
@@ -74,6 +80,10 @@ impl ObjectHost {
         grant: &WriteGrant<'_>,
         now: i64,
     ) -> Result<Item, Refusal> {
+        // A replace keeps the part where it is: a place other than `Last` would be ignored without a word, so it is refused.
+        if item.is_some() && place != Place::Last {
+            return Err(Refusal::Container(fs_object::ContainerError::BadPlace));
+        }
         let act = Act::Put(item.map(|(i, e)| (i, e.to_owned())), place);
         self.item_word(kind, container, part, &act, given, grant, now)
             .await
@@ -169,6 +179,13 @@ impl ObjectHost {
             Act::Move(id, tag, place) => ctx.reorder(*id, tag, *place)?,
             Act::Remove(id, tag) => ctx.remove(*id, tag)?,
         };
+        // The item to answer is the row THIS unit wrote: what a later writer does cannot turn a committed write into an error.
+        let written = plan
+            .rows
+            .iter()
+            .find(|r| r.values.first().is_some_and(|v| matches!(v, Value::Text(t) if fs_objects::codec::parse_id(t) == Some(plan.target))))
+            .map(|r| item_of(ctx.part, &r.values))
+            .transpose()?;
         let unit = Unit {
             object: ctx.container,
             put: Put::Update {
@@ -191,23 +208,16 @@ impl ObjectHost {
             fs_objects::Error::Changed { .. } => Refusal::Changed,
             other => other.into(),
         })?;
-        if matches!(act, Act::Remove(..)) {
-            return Ok(Item {
-                id: plan.target,
-                key: OrderKey::first(),
-                etag: String::new(),
-                values: Vec::new(),
-            });
+        if let Some(item) = written {
+            return Ok(item);
         }
-        // The part as it is now.
-        let fresh = self
-            .load(spec, ctx.part, ctx.container, actor, false)
-            .await?;
-        let row = fresh
-            .rows
-            .iter()
-            .find(|r| id_of(ctx.part, r).is_ok_and(|x| x == plan.target))
-            .ok_or(Refusal::ItemUnseen)?;
-        item_of(ctx.part, row)
+        // A remove has no row left: the answer names the id only.
+        Ok(Item {
+            id: plan.target,
+            key: OrderKey::first(),
+            etag: String::new(),
+            content_etag: String::new(),
+            values: Vec::new(),
+        })
     }
 }

@@ -42,6 +42,8 @@ pub enum ContainerError {
     BadCursor,
     /// A page of no items was asked for.
     EmptyPage,
+    /// A place this host does not know, or a place given where none applies (a replace keeps the part where it is).
+    BadPlace,
 }
 
 impl ContainerError {
@@ -52,6 +54,7 @@ impl ContainerError {
             Self::BadKey => "order-key-invalid",
             Self::BadCursor => "cursor-invalid",
             Self::EmptyPage => "page-empty",
+            Self::BadPlace => "place-invalid",
         }
     }
 }
