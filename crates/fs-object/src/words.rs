@@ -102,7 +102,7 @@ pub enum WordError<K: Kind> {
     Problem(Refusal<K>),
     /// The kind is secret and the vault path does not exist yet; the raw text is dropped at once.
     SecretNeedsVault,
-    /// The raw text is longer than [`crate::MAX_RAW_BYTES`]; the check of the kind never ran.
+    /// The raw text is longer, in bytes, than the kind accepts ([`Declared::MAX_RAW_BYTES`], cut to [`crate::RAW_BYTES_CEILING`]); the check of the kind never ran.
     TooLarge,
 }
 
@@ -146,7 +146,7 @@ pub enum MakeError<K: Kind> {
     Problem(Refusal<K>),
     /// The kind is secret and the vault path does not exist yet; the raw text is dropped at once.
     SecretNeedsVault,
-    /// The raw text is longer than [`crate::MAX_RAW_BYTES`]; the check of the kind never ran.
+    /// The raw text is longer, in bytes, than the kind accepts ([`Declared::MAX_RAW_BYTES`], cut to [`crate::RAW_BYTES_CEILING`]); the check of the kind never ran.
     TooLarge,
 }
 

@@ -98,8 +98,8 @@ fn restore_from_checks_the_stored_text_again() {
 
 #[test]
 fn a_text_above_the_byte_bound_is_refused_before_the_check_runs() {
-    let at = "1".repeat(fs_object::MAX_RAW_BYTES);
-    let over = "1".repeat(fs_object::MAX_RAW_BYTES + 1);
+    let at = "1".repeat(fs_object::DEFAULT_MAX_RAW_BYTES);
+    let over = "1".repeat(fs_object::DEFAULT_MAX_RAW_BYTES + 1);
     // at the bound the check still runs (and refuses this text for its own reason)
     assert!(matches!(
         Object::<Digits>::make(new_object_id(), &at),
@@ -115,4 +115,62 @@ fn a_text_above_the_byte_bound_is_refused_before_the_check_runs() {
     ));
     let object = Object::<Digits>::make(new_object_id(), "1").unwrap().object;
     assert!(matches!(object.change(&over), Err(WordError::TooLarge)));
+}
+
+/// A kind that declares a larger bound (a document kind).
+struct Big;
+impl fs_object::Declared for Big {
+    const NAME: &'static str = "big-text";
+    const VERSION: u32 = 1;
+    const MAX_RAW_BYTES: usize = 200 * 1024;
+}
+impl fs_object::Kind for Big {
+    type Value = String;
+    type Problem = NotDigits;
+    fn check(_: &fs_object::CheckToken, raw: &str) -> Result<String, NotDigits> {
+        Ok(raw.to_owned())
+    }
+    fn text(value: &String) -> String {
+        value.clone()
+    }
+}
+
+/// A kind that declares more than the ceiling.
+struct Huge;
+impl fs_object::Declared for Huge {
+    const NAME: &'static str = "huge-text";
+    const VERSION: u32 = 1;
+    const MAX_RAW_BYTES: usize = usize::MAX;
+}
+impl fs_object::Kind for Huge {
+    type Value = String;
+    type Problem = NotDigits;
+    fn check(_: &fs_object::CheckToken, raw: &str) -> Result<String, NotDigits> {
+        Ok(raw.to_owned())
+    }
+    fn text(value: &String) -> String {
+        value.clone()
+    }
+}
+
+#[test]
+fn a_kind_may_declare_a_larger_bound_but_never_above_the_ceiling() {
+    let big = "a".repeat(100 * 1024);
+    // the default kind refuses it, the document kind takes it
+    assert!(matches!(
+        Object::<Digits>::make(new_object_id(), &big),
+        Err(MakeError::TooLarge)
+    ));
+    assert!(Object::<Big>::make(new_object_id(), &big).is_ok());
+    assert!(matches!(
+        Object::<Big>::make(new_object_id(), &"a".repeat(200 * 1024 + 1)),
+        Err(MakeError::TooLarge)
+    ));
+    // a kind that declares more than the ceiling is cut to the ceiling (counted in bytes of UTF-8: "é" is two bytes)
+    let ceiling = fs_object::RAW_BYTES_CEILING;
+    assert!(Object::<Huge>::make(new_object_id(), &"a".repeat(ceiling)).is_ok());
+    assert!(matches!(
+        Object::<Huge>::make(new_object_id(), &"é".repeat(ceiling / 2 + 1)),
+        Err(MakeError::TooLarge)
+    ));
 }

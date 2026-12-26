@@ -23,7 +23,7 @@ impl CheckToken {
     }
 }
 
-/// What a kind (a leaf or a composite) DECLARES about itself: name, version, marking, sight, AI ceiling, and which kinds it may hold. Only these six consts;
+/// What a kind (a leaf or a composite) DECLARES about itself: name, version, marking, sight, AI ceiling, and which kinds it may hold. Only these seven consts;
 /// the defaults are fail closed (open marking, owner-only sight, no AI access). A [`Kind`] and a `CompositeKind` both extend
 /// this trait, so nothing is declared twice and [`crate::declaration_of`] has one body.
 pub trait Declared: 'static {
@@ -43,11 +43,26 @@ pub trait Declared: 'static {
     /// list lets nobody in; a kind becomes a container only by declaring a non-empty list. The contract refuses a child whose
     /// kind is not named here. The names are kind names (`Declared::NAME`), compared whole.
     const ACCEPTS: &'static [&'static str] = &[];
+    /// The longest raw text this kind accepts, counted in BYTES of UTF-8 (not characters: a text of 20 000 characters can be up to 80 000
+    /// bytes). A longer text is refused before [`Kind::check`] runs. The default is [`DEFAULT_MAX_RAW_BYTES`]; a kind that holds
+    /// documents declares more, and whatever it declares is cut to [`RAW_BYTES_CEILING`].
+    const MAX_RAW_BYTES: usize = DEFAULT_MAX_RAW_BYTES;
 }
 
-/// The longest raw text, in bytes, that a record word hands to [`Kind::check`]. A longer text is refused before the check runs, so a
-/// check never sees an unbounded input.
-pub const MAX_RAW_BYTES: usize = 64 * 1024;
+/// The bound, in bytes of UTF-8, of a kind that declares none.
+pub const DEFAULT_MAX_RAW_BYTES: usize = 64 * 1024;
+
+/// The compiled ceiling of this crate, in bytes: no kind may accept more, whatever it declares, so a check never sees an unbounded input.
+pub const RAW_BYTES_CEILING: usize = 16 * 1024 * 1024;
+
+/// The bound that counts for kind `K`: what it declares, cut to the ceiling.
+pub(crate) const fn raw_limit<K: Declared>() -> usize {
+    if K::MAX_RAW_BYTES < RAW_BYTES_CEILING {
+        K::MAX_RAW_BYTES
+    } else {
+        RAW_BYTES_CEILING
+    }
+}
 
 /// A kind of object: a name, a version, a parsed value, and the check that decides whether a value may exist.
 ///

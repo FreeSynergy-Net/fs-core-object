@@ -104,7 +104,7 @@ impl<K: Kind> Object<K> {
         if K::MARKING == Marking::Secret {
             return Err(MakeError::SecretNeedsVault);
         }
-        if raw.len() > crate::MAX_RAW_BYTES {
+        if raw.len() > crate::kind::raw_limit::<K>() {
             return Err(MakeError::TooLarge);
         }
         let value = K::check(&CheckToken::new(), raw)
@@ -132,7 +132,7 @@ impl<K: Kind> Object<K> {
         if K::MARKING == Marking::Secret {
             return Err(MakeError::SecretNeedsVault);
         }
-        if text.len() > crate::MAX_RAW_BYTES {
+        if text.len() > crate::kind::raw_limit::<K>() {
             return Err(MakeError::TooLarge);
         }
         let value = K::check(&CheckToken::new(), text)
@@ -175,7 +175,7 @@ impl<K: Kind> Object<K> {
         if self.deleted {
             return Err(WordError::State(Refused::Deleted));
         }
-        if raw.len() > crate::MAX_RAW_BYTES {
+        if raw.len() > crate::kind::raw_limit::<K>() {
             return Err(WordError::TooLarge);
         }
         let value = K::check(&CheckToken::new(), raw)
