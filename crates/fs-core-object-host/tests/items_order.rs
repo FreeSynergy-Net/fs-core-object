@@ -101,7 +101,15 @@ async fn two_writers_at_one_place_both_land_in_order_and_a_move_writes_only_the_
     let v = me(1);
     let g = v.write().unwrap();
     let moved = h
-        .item_move("Document", d, "paragraph", (x.id, &x.etag), Place::First, &g, T0 + 9)
+        .item_move(
+            "Document",
+            d,
+            "paragraph",
+            (x.id, &x.etag),
+            Place::First,
+            &g,
+            T0 + 9,
+        )
         .await
         .unwrap();
     assert_ne!(moved.key, x.key);
