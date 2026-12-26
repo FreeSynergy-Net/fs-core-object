@@ -1,0 +1,192 @@
+//! The change feed of one container: what happened to the container and everything it holds, by cursor over the activity ids.
+//!
+//! The scope is the container record (its owned parts are logged under its id) and every object below it in the tree of containers. The
+//! sight is decided HERE, in the query, from the asker's person and the kinds the host serves: an entry whose object the asker cannot
+//! see is not in the page and not in any count, and the cursor is only a place in the activity order (it names no container), so a
+//! cursor handed to another container shows only that container's entries the asker may see. The before-image of a change is the old
+//! value the log holds ([`FieldChange`]); nothing is kept anywhere else.
+//!
+//! Pattern: Keyset paging over the activity id; sight as a condition of the query (never a filter after it).
+
+use fs_core_door_client::Verified;
+use fs_core_value::ObjectId;
+use fs_objects::codec::{get_id, get_int, get_text, id_value, parse_id, text};
+use fs_objects::log::{FieldChange, changes_of};
+use turso::Value;
+
+use crate::{ObjectHost, Refusal, caller};
+
+/// The most entries one page holds.
+const PAGE_MAX: usize = 200;
+/// The most objects one scope holds (a wider subtree is refused, not cut: the cost of a read is bounded).
+const SCOPE_MAX: usize = 100_000;
+/// The ids one `IN` list takes at once.
+const CHUNK: usize = 200;
+
+/// Where the next page of a feed starts: the last activity id of the page. It names a place in the order, never a container.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FeedCursor(String);
+
+impl FeedCursor {
+    /// The cursor as bytes for a caller that keeps it.
+    #[must_use]
+    pub fn to_bytes(&self) -> Vec<u8> {
+        self.0.clone().into_bytes()
+    }
+
+    /// The cursor of bytes made by [`FeedCursor::to_bytes`]; `None` for anything else.
+    #[must_use]
+    pub fn from_bytes(bytes: &[u8]) -> Option<Self> {
+        let t = std::str::from_utf8(bytes).ok()?;
+        parse_id(t).map(|_| Self(t.to_owned()))
+    }
+}
+
+/// One entry of a feed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FeedEntry {
+    /// The id of the activity (the order of the feed).
+    pub activity: String,
+    /// The object the activity is about (the container or something it holds).
+    pub object: ObjectId,
+    /// The kind of the activity as its word (`Create`, `Update`, `Move`, ...).
+    pub kind: String,
+    /// Who acted, as the person's canonical id.
+    pub actor: String,
+    /// When, in milliseconds.
+    pub at: i64,
+    /// The changed fields with the value before and after (the before-image); empty for an entry whose changes were forgotten.
+    pub changes: Vec<FieldChange>,
+}
+
+/// A page of a feed, oldest first.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FeedPage {
+    /// The entries.
+    pub entries: Vec<FeedEntry>,
+    /// Where the next page starts; `None` = the end so far.
+    pub next: Option<FeedCursor>,
+}
+
+impl ObjectHost {
+    /// The feed of the container `container`: the entries of it and of everything below it that the caller may see, oldest first,
+    /// `limit` at most, after `after`. A container the caller may not see, that is trashed or absent answers `record-unseen`.
+    pub async fn feed(
+        &self,
+        container: ObjectId,
+        call: &Verified,
+        after: Option<&FeedCursor>,
+        limit: usize,
+    ) -> Result<FeedPage, Refusal> {
+        let actor = caller::person(call)?;
+        let owner = text(&actor.id.canonical());
+        let shared: Vec<String> = self
+            .kinds
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+            .filter(|k| k.is_shared())
+            .map(|k| k.kind.clone())
+            .collect();
+        let c = self.store.read().await;
+        let (clause, extra) = seen_clause(&shared);
+        // The container itself: seen, live and present, or the one answer.
+        let mut head = vec![id_value(container), owner.clone()];
+        head.extend(extra.iter().cloned());
+        let sql = format!("SELECT 1 FROM objects o WHERE o.id = ? AND o.deleted IS NULL{clause}");
+        if c.query(&sql, head).await?.is_empty() {
+            return Err(Refusal::RecordUnseen);
+        }
+        let scope = scope_of(&c, container).await?;
+        let n = limit.clamp(1, PAGE_MAX);
+        let from = after.map_or(String::new(), |k| k.0.clone());
+        let mut found: Vec<(String, ObjectId, String, String, i64, bool)> = Vec::new();
+        for ids in scope.chunks(CHUNK) {
+            let marks = vec!["?"; ids.len()].join(",");
+            let mut params: Vec<Value> = ids.iter().map(|i| id_value(*i)).collect();
+            params.push(text(&from));
+            params.push(owner.clone());
+            params.extend(extra.iter().cloned());
+            params.push(Value::Integer(i64::try_from(n + 1).unwrap_or(i64::MAX)));
+            let sql = format!(
+                "SELECT a.id, a.object, a.kind, a.actor_id, a.at, a.redacted FROM activity a JOIN objects o ON o.id = a.object \
+                 WHERE a.object IN ({marks}) AND a.id > ?{clause} ORDER BY a.id LIMIT ?"
+            );
+            for r in c.query(&sql, params).await? {
+                found.push((
+                    get_text(&r, 0)?,
+                    get_id(&r, 1)?,
+                    get_text(&r, 2)?,
+                    get_text(&r, 3)?,
+                    get_int(&r, 4)?,
+                    get_int(&r, 5)? != 0,
+                ));
+            }
+        }
+        found.sort_by(|a, b| a.0.cmp(&b.0));
+        let more = found.len() > n;
+        found.truncate(n);
+        let next = if more {
+            found.last().map(|e| FeedCursor(e.0.clone()))
+        } else {
+            None
+        };
+        let mut entries = Vec::with_capacity(found.len());
+        for (activity, object, kind, by, at, redacted) in found {
+            let changes = if redacted {
+                Vec::new()
+            } else {
+                changes_of(&c, &activity).await?
+            };
+            entries.push(FeedEntry {
+                activity,
+                object,
+                kind,
+                actor: by,
+                at,
+                changes,
+            });
+        }
+        Ok(FeedPage { entries, next })
+    }
+}
+
+/// The `AND ...` part that lets the asker see an object on the envelope aliased `o`: it is the asker's own, or of a shared kind. Its
+/// values come after the owner's text.
+fn seen_clause(shared: &[String]) -> (String, Vec<Value>) {
+    if shared.is_empty() {
+        return (" AND o.attributed_to_id = ?".to_owned(), Vec::new());
+    }
+    let marks = vec!["?"; shared.len()].join(",");
+    (
+        format!(" AND (o.attributed_to_id = ? OR o.type IN ({marks}))"),
+        shared.iter().map(|k| text(k)).collect(),
+    )
+}
+
+/// The container and every object below it in the tree of containers, level by level.
+async fn scope_of(c: &fs_objects::Conn<'_>, container: ObjectId) -> Result<Vec<ObjectId>, Refusal> {
+    let mut all = vec![container];
+    let mut level = vec![container];
+    while !level.is_empty() {
+        let mut next = Vec::new();
+        for ids in level.chunks(CHUNK) {
+            let marks = vec!["?"; ids.len()].join(",");
+            let rows = c
+                .query(
+                    &format!("SELECT child FROM object_containment WHERE parent IN ({marks})"),
+                    ids.iter().map(|i| id_value(*i)).collect(),
+                )
+                .await?;
+            for r in &rows {
+                next.push(get_id(r, 0)?);
+            }
+        }
+        all.extend(next.iter().copied());
+        if all.len() > SCOPE_MAX {
+            return Err(Refusal::TreeTooDeep);
+        }
+        level = next;
+    }
+    Ok(all)
+}

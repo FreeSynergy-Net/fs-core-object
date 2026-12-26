@@ -17,6 +17,7 @@
 mod caller;
 mod change_rows;
 mod extra;
+mod feed;
 mod fields;
 mod host;
 mod item_place;
@@ -42,6 +43,8 @@ mod parts;
 #[cfg(test)]
 extern crate self as fs_core_object_host;
 #[cfg(test)]
+mod feed_tests;
+#[cfg(test)]
 mod key_tests;
 #[cfg(test)]
 mod race_tests;
@@ -56,6 +59,7 @@ mod sql_words;
 mod support;
 mod update;
 
+pub use feed::{FeedCursor, FeedEntry, FeedPage};
 pub use host::{Created, ObjectHost, RecordRow, RecordsPage};
 pub use items::Item;
 pub use kind_checks::{check_kinds, check_tables};
