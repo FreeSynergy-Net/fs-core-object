@@ -66,6 +66,7 @@ pub struct ObjectHost {
     pub(crate) installation_owner: Option<String>,
     /// Set when the stored member keys were made by another release of the Unicode data than this host runs.
     pub(crate) keys_stale: std::sync::atomic::AtomicBool,
+    pub(crate) module_creates: std::sync::Mutex<crate::module_create::Counts>,
 }
 
 impl ObjectHost {
@@ -95,6 +96,7 @@ impl ObjectHost {
             group_tables: tokio::sync::OnceCell::new(),
             installation_owner: None,
             keys_stale: std::sync::atomic::AtomicBool::new(false),
+            module_creates: std::sync::Mutex::default(),
         })
     }
 
@@ -195,6 +197,7 @@ impl ObjectHost {
         let record = new_id(now)?;
         let ids = [("id", id_value(record)), ("object", id_value(object))];
         let (row, mut changes) = parts::row_of(spec.table, &ids, &sorted.top, "")?;
+        changes.extend(extra.changes);
         let title = sorted
             .top
             .iter()
