@@ -45,6 +45,10 @@ pub trait Declared: 'static {
     const ACCEPTS: &'static [&'static str] = &[];
 }
 
+/// The longest raw text, in bytes, that a record word hands to [`Kind::check`]. A longer text is refused before the check runs, so a
+/// check never sees an unbounded input.
+pub const MAX_RAW_BYTES: usize = 64 * 1024;
+
 /// A kind of object: a name, a version, a parsed value, and the check that decides whether a value may exist.
 ///
 /// The kind implements this trait. It brings no way to build, save or skip anything: the object is made by

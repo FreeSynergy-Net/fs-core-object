@@ -104,6 +104,9 @@ impl<K: Kind> Object<K> {
         if K::MARKING == Marking::Secret {
             return Err(MakeError::SecretNeedsVault);
         }
+        if raw.len() > crate::MAX_RAW_BYTES {
+            return Err(MakeError::TooLarge);
+        }
         let value = K::check(&CheckToken::new(), raw)
             .map_err(|why| MakeError::Problem(Refusal::new(why)))?;
         let object = Self {
@@ -128,6 +131,9 @@ impl<K: Kind> Object<K> {
     ) -> Result<Self, MakeError<K>> {
         if K::MARKING == Marking::Secret {
             return Err(MakeError::SecretNeedsVault);
+        }
+        if text.len() > crate::MAX_RAW_BYTES {
+            return Err(MakeError::TooLarge);
         }
         let value = K::check(&CheckToken::new(), text)
             .map_err(|why| MakeError::Problem(Refusal::new(why)))?;
@@ -168,6 +174,9 @@ impl<K: Kind> Object<K> {
         }
         if self.deleted {
             return Err(WordError::State(Refused::Deleted));
+        }
+        if raw.len() > crate::MAX_RAW_BYTES {
+            return Err(WordError::TooLarge);
         }
         let value = K::check(&CheckToken::new(), raw)
             .map_err(|why| WordError::Problem(Refusal::new(why)))?;

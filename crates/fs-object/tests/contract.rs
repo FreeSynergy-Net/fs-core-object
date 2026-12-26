@@ -95,3 +95,24 @@ fn restore_from_checks_the_stored_text_again() {
     assert!(Object::<Digits>::restore_from(id, revision, false, "9").is_ok());
     assert!(Object::<Digits>::restore_from(id, revision, false, "nine").is_err());
 }
+
+#[test]
+fn a_text_above_the_byte_bound_is_refused_before_the_check_runs() {
+    let at = "1".repeat(fs_object::MAX_RAW_BYTES);
+    let over = "1".repeat(fs_object::MAX_RAW_BYTES + 1);
+    // at the bound the check still runs (and refuses this text for its own reason)
+    assert!(matches!(
+        Object::<Digits>::make(new_object_id(), &at),
+        Err(MakeError::Problem(_))
+    ));
+    assert!(matches!(
+        Object::<Digits>::make(new_object_id(), &over),
+        Err(MakeError::TooLarge)
+    ));
+    assert!(matches!(
+        Object::<Digits>::restore_from(new_object_id(), Revision::first(), false, &over),
+        Err(MakeError::TooLarge)
+    ));
+    let object = Object::<Digits>::make(new_object_id(), "1").unwrap().object;
+    assert!(matches!(object.change(&over), Err(WordError::TooLarge)));
+}

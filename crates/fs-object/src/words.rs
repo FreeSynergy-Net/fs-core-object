@@ -102,6 +102,8 @@ pub enum WordError<K: Kind> {
     Problem(Refusal<K>),
     /// The kind is secret and the vault path does not exist yet; the raw text is dropped at once.
     SecretNeedsVault,
+    /// The raw text is longer than [`crate::MAX_RAW_BYTES`]; the check of the kind never ran.
+    TooLarge,
 }
 
 impl<K: Kind> fmt::Debug for WordError<K> {
@@ -110,6 +112,7 @@ impl<K: Kind> fmt::Debug for WordError<K> {
             Self::State(why) => f.debug_tuple("State").field(why).finish(),
             Self::Problem(why) => f.debug_tuple("Problem").field(why).finish(),
             Self::SecretNeedsVault => f.write_str("SecretNeedsVault"),
+            Self::TooLarge => f.write_str("TooLarge"),
         }
     }
 }
@@ -127,6 +130,7 @@ impl<K: Kind> fmt::Display for WordError<K> {
             }
             Self::Problem(why) => write!(f, "{why}"),
             Self::SecretNeedsVault => write!(f, "secret-needs-vault: kind `{}`", K::NAME),
+            Self::TooLarge => write!(f, "text-too-large: kind `{}`", K::NAME),
         }
     }
 }
@@ -142,6 +146,8 @@ pub enum MakeError<K: Kind> {
     Problem(Refusal<K>),
     /// The kind is secret and the vault path does not exist yet; the raw text is dropped at once.
     SecretNeedsVault,
+    /// The raw text is longer than [`crate::MAX_RAW_BYTES`]; the check of the kind never ran.
+    TooLarge,
 }
 
 impl<K: Kind> fmt::Debug for MakeError<K> {
@@ -149,6 +155,7 @@ impl<K: Kind> fmt::Debug for MakeError<K> {
         match self {
             Self::Problem(why) => f.debug_tuple("Problem").field(why).finish(),
             Self::SecretNeedsVault => f.write_str("SecretNeedsVault"),
+            Self::TooLarge => f.write_str("TooLarge"),
         }
     }
 }
@@ -165,6 +172,7 @@ impl<K: Kind> fmt::Display for MakeError<K> {
             }
             Self::Problem(why) => write!(f, "{why}"),
             Self::SecretNeedsVault => write!(f, "secret-needs-vault: kind `{}`", K::NAME),
+            Self::TooLarge => write!(f, "text-too-large: kind `{}`", K::NAME),
         }
     }
 }

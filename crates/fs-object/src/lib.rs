@@ -60,7 +60,7 @@ pub use envelope::{DpvCategory, Envelope, Timestamp};
 pub use error::{ModelError, Result};
 pub use fs_core_value::{ObjectId, Revision};
 pub use ids::ActivityId;
-pub use kind::{CheckToken, Declared, Kind};
+pub use kind::{CheckToken, Declared, Kind, MAX_RAW_BYTES};
 pub use lens::{Lens, round_trip_holds};
 pub use lift::{Lift, PutBack, PutBackError};
 pub use marking::Marking;
