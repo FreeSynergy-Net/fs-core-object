@@ -55,10 +55,9 @@ fn one_kind(kind: &str) -> KindSource {
 }
 
 fn limited(max_modules: usize) -> fs_core_object_host::Limits {
-    fs_core_object_host::Limits {
-        max_modules,
-        ..fs_core_object_host::Limits::default()
-    }
+    let mut limits = fs_core_object_host::Limits::default();
+    limits.max_modules = max_modules;
+    limits
 }
 
 async fn host_over(path: &str) -> ObjectHost {
