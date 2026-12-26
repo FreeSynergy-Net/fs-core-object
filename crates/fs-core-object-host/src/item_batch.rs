@@ -117,7 +117,12 @@ impl ObjectHost {
             }]));
         }
         spec.offers("update")?;
-        let actor = caller::person_or_run(grant.call())?;
+        // The module's own word is a person's hand or its principal's; a run never writes through a module key (card: a later ruling).
+        let actor = if how.by.is_some() {
+            caller::person(grant.call())?
+        } else {
+            caller::person_or_run(grant.call())?
+        };
         let mut tries = 0;
         loop {
             match self

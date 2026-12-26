@@ -1,0 +1,80 @@
+//! `module_create`: a module creates a record of its OWN kind from a machine seat (a package host's push, a workflow run of a person).
+//!
+//! The key is checked first (`module-key-wrong`, before anything is read). The record belongs to the stamp's PRINCIPAL person, never to the
+//! seat: a machine owns nothing, an AI seat is refused, and the log names the module word, the seat and the origin, so it is visible that the
+//! person pressed nothing. The `word_written` columns of the kind may be written; every other rule of `create` holds, and the values of those
+//! columns are the module word's own computation (a module never passes a caller's parameter that names one). Create only: no update,
+//! delete or `module_apply` for a seat. A ceiling per principal and kind bounds a runaway or stolen seat.
+//!
+//! Pattern: Capability (`ModuleKey`) over the one create path (`create_trusted`).
+
+use std::collections::HashMap;
+
+use fs_core_door_client::WriteGrant;
+use fs_objects::log::FieldChange;
+use fs_objects::log_codec::LogValue;
+
+use crate::module_key::ModuleKey;
+use crate::{Created, ObjectHost, Refusal, caller};
+
+/// The window of the ceiling.
+const WINDOW_MILLIS: i64 = 3_600_000;
+
+/// How many records each (principal, kind) made in the current window: the start of the window and the count.
+pub(crate) type Counts = HashMap<(String, String), (i64, usize)>;
+
+impl ObjectHost {
+    /// Creates a record of `kind`, a kind of the module that holds `key`, for the principal of the stamp of `grant`.
+    ///
+    /// # Errors
+    /// `module-key-wrong` (first), `actor-not-a-person` (an AI, a person's own hand or any other seat), `delegated-not-served`,
+    /// `module-create-ceiling`, and the refusals of `create` (a read-only column that is not `word_written` stays `field-read-only`).
+    pub async fn module_create(
+        &self,
+        kind: &str,
+        key: &ModuleKey,
+        given: &[(String, String)],
+        grant: &WriteGrant<'_>,
+        now: i64,
+    ) -> Result<Created, Refusal> {
+        let spec = self.kind(kind)?;
+        if spec.module.as_deref() != Some(key.prefix()) {
+            return Err(Refusal::ModuleKeyWrong);
+        }
+        let (owner, via) = caller::module_seat(grant.call())?;
+        self.module_create_slot(&owner.id.canonical(), &spec.kind, now)?;
+        let mut stamp = caller::stamp_of(grant.call());
+        stamp.context = Some(format!("module:{} {via}", key.prefix()));
+        let extra = crate::extra::Extra {
+            stamp,
+            changes: vec![FieldChange {
+                field: "module-word".to_owned(),
+                row_key: None,
+                old: None,
+                new: Some(LogValue::Text(key.prefix().to_owned())),
+            }],
+            ..crate::extra::Extra::default()
+        };
+        self.create_trusted(kind, given, &owner, now, &spec.word_written, extra)
+            .await
+    }
+
+    /// Takes one place of the hourly ceiling of `principal` for `kind`, or refuses.
+    fn module_create_slot(&self, principal: &str, kind: &str, now: i64) -> Result<(), Refusal> {
+        let mut counts = self
+            .module_creates
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let entry = counts
+            .entry((principal.to_owned(), kind.to_owned()))
+            .or_insert((now, 0));
+        if now.saturating_sub(entry.0) >= WINDOW_MILLIS {
+            *entry = (now, 0);
+        }
+        if entry.1 >= self.limits.max_module_creates_per_hour {
+            return Err(Refusal::ModuleCreateCeiling);
+        }
+        entry.1 += 1;
+        Ok(())
+    }
+}
