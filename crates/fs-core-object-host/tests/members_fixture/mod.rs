@@ -25,7 +25,7 @@ const FOLDER: Table = Table {
         "PRIMARY KEY (id)",
         "FOREIGN KEY (object) REFERENCES objects(id) ON DELETE CASCADE",
     ],
-    indexes: &["CREATE UNIQUE INDEX files_folder_name ON files_folder (parent, name_key)"],
+    indexes: &[],
 };
 const FILE: Table = Table {
     name: "files_file",
@@ -42,7 +42,7 @@ const FILE: Table = Table {
         "PRIMARY KEY (id)",
         "FOREIGN KEY (object) REFERENCES objects(id) ON DELETE CASCADE",
     ],
-    indexes: &["CREATE UNIQUE INDEX files_file_name ON files_file (parent, name_key)"],
+    indexes: &[],
 };
 const DOMAIN: Domain = Domain::new(
     "files",
@@ -52,7 +52,7 @@ const DOMAIN: Domain = Domain::new(
 );
 
 pub fn spec() -> MemberSpec {
-    MemberSpec::new("parent", "name_key", "format")
+    MemberSpec::new("parent", "name_key", "format").with_space("entries")
 }
 
 pub fn folder_kind() -> KindData {

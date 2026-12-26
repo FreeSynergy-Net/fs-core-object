@@ -16,6 +16,7 @@
 
 mod caller;
 mod change_rows;
+mod extra;
 mod fields;
 mod host;
 mod item_place;
@@ -24,6 +25,7 @@ mod item_words;
 mod items;
 mod kind_checks;
 mod kind_data;
+mod member_tables;
 mod member_walk;
 mod members;
 mod module;

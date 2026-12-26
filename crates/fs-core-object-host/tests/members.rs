@@ -262,3 +262,96 @@ async fn a_kind_of_members_names_columns_that_exist_and_a_plain_kind_has_no_memb
         "kind-not-members"
     );
 }
+
+#[tokio::test]
+async fn a_name_is_unique_across_the_kinds_that_share_a_namespace() {
+    let h = host().await;
+    let r = root(&h, 1, "r", Portable).await;
+    folder(&h, 1, r, "Notes").await;
+    assert_eq!(
+        code(make(&h, 1, "File", r, "notes").await),
+        "name-taken",
+        "a file against a folder"
+    );
+    make(&h, 1, "File", r, "plan").await.unwrap();
+    assert_eq!(
+        code(make(&h, 1, "Folder", r, "PLAN").await),
+        "name-taken",
+        "a folder against a file"
+    );
+    // A rename and a move are judged in the same namespace.
+    let other = folder(&h, 1, r, "other").await;
+    let f = make(&h, 1, "File", other, "x").await.unwrap();
+    folder(&h, 1, other, "y").await;
+    let v = me(1);
+    let g = v.write().unwrap();
+    assert_eq!(
+        code(h.member_rename("File", f.id, f.revision, "Y", &g, T0).await),
+        "name-taken"
+    );
+    let moved = make(&h, 1, "File", r, "x").await.unwrap();
+    assert_eq!(
+        code(h.member_move("File", f.id, 1, r, &g, T0).await),
+        "name-taken"
+    );
+    assert_eq!(moved.revision, 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn two_crossing_moves_make_no_cycle_one_wins_and_one_is_refused() {
+    let h = std::sync::Arc::new(host().await);
+    for round in 0..40 {
+        let r = root(&h, 1, &format!("r{round}"), Portable).await;
+        let a = folder(&h, 1, r, "a").await;
+        let b = folder(&h, 1, r, "b").await;
+        // Both start at once on separate threads: each reads the tree before the other has written.
+        let gate = std::sync::Arc::new(tokio::sync::Barrier::new(2));
+        let mv = |from: fs_core_value::ObjectId, to: fs_core_value::ObjectId| {
+            let (h, gate) = (h.clone(), gate.clone());
+            tokio::spawn(async move {
+                let v = me(1);
+                let g = v.write().unwrap();
+                gate.wait().await;
+                h.member_move("Folder", from, 1, to, &g, T0).await
+            })
+        };
+        let (x, y) = (mv(a, b), mv(b, a));
+        let (x, y) = (x.await.unwrap(), y.await.unwrap());
+        let refused = match (x, y) {
+            (Ok(_), Err(e)) | (Err(e), Ok(_)) => e,
+            other => panic!("one wins and one is refused: {other:?}"),
+        };
+        assert_eq!(refused.code(), "move-cycle");
+        assert_eq!(names(&h, 1, "Folder", Some(r)).await.len(), 1);
+    }
+}
+
+#[tokio::test]
+async fn every_move_of_a_folder_takes_the_next_sequence_of_its_tree_and_a_file_does_not() {
+    let h = host().await;
+    let r = root(&h, 1, "r", Portable).await;
+    let (a, b) = (folder(&h, 1, r, "a").await, folder(&h, 1, r, "b").await);
+    let f = make(&h, 1, "File", r, "f").await.unwrap().id;
+    let v = me(1);
+    let g = v.write().unwrap();
+    assert_eq!(h.tree_sequence("Folder", r, &v).await.unwrap(), 0);
+    h.member_move("Folder", a, 1, b, &g, T0).await.unwrap();
+    assert_eq!(h.tree_sequence("Folder", r, &v).await.unwrap(), 1);
+    h.member_move("File", f, 1, b, &g, T0).await.unwrap();
+    assert_eq!(
+        h.tree_sequence("Folder", r, &v).await.unwrap(),
+        1,
+        "a file cannot make a cycle"
+    );
+    h.member_move("Folder", a, 2, r, &g, T0).await.unwrap();
+    assert_eq!(h.tree_sequence("Folder", r, &v).await.unwrap(), 2);
+    assert_eq!(
+        code(h.tree_sequence("Folder", a, &v).await),
+        "record-unseen",
+        "only a root has one"
+    );
+    assert_eq!(
+        code(h.tree_sequence("Folder", r, &me(2)).await),
+        "record-unseen"
+    );
+}

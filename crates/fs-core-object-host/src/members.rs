@@ -14,20 +14,25 @@ use fs_objects::codec::{get_id, get_int, get_text, id_value, text};
 use fs_objects::read::Cursor;
 use turso::Value;
 
+use crate::extra::Extra;
 use crate::host::{Created, kebab};
 use crate::kind_data::KindData;
+use crate::member_tables::{bump, name_row};
 use crate::{ObjectHost, Refusal, caller};
 
 /// The columns a kind of members keeps, by their table names: the reference to the parent (empty on a root), the compare key of the name
 /// (text, never empty) and the name format (text, set on a root only).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MemberSpec {
-    /// The reference column that holds the parent; the kind declares it with `reference`.
+    /// The reference column that readings the parent; the kind declares it with `reference`.
     pub parent: String,
-    /// The text column that holds the compare key of the name.
+    /// The text column that readings the compare key of the name.
     pub key: String,
-    /// The text column that holds the format word of a root.
+    /// The text column that readings the format word of a root.
     pub format: String,
+    /// The name space: kinds of members that name the same space share ONE namespace per folder (a name is unique across them); `None`
+    /// is the kind's own name, so the kind is a namespace of its own.
+    pub space: Option<String>,
 }
 
 impl MemberSpec {
@@ -38,7 +43,20 @@ impl MemberSpec {
             parent: parent.to_owned(),
             key: key.to_owned(),
             format: format.to_owned(),
+            space: None,
         }
+    }
+
+    /// The kinds that name the same `space` share one namespace per folder.
+    #[must_use]
+    pub fn with_space(mut self, space: &str) -> Self {
+        self.space = Some(space.to_owned());
+        self
+    }
+
+    /// The name space of `kind`: the one the spec names, or the kind itself.
+    pub(crate) fn space_of(&self, kind: &str) -> String {
+        self.space.clone().unwrap_or_else(|| kind.to_owned())
     }
 
     /// The three columns.
@@ -74,7 +92,7 @@ pub struct MembersPage {
     pub next: Option<Cursor>,
 }
 
-/// The most members one page holds.
+/// The most members one page readings.
 const PAGE_MAX: usize = 200;
 
 /// Every kind of members names columns that exist with the right type, and declares its parent reference.
@@ -112,6 +130,7 @@ impl ObjectHost {
     ) -> Result<Created, Refusal> {
         let (spec, m) = self.members_of(kind)?;
         let actor = &caller::person(grant.call())?;
+        self.member_tables(now).await?;
         let (parent_text, format) = match (parent, format) {
             (None, Some(f)) => (None, f),
             (None, None) => return Err(Refusal::MissingField(kebab(&m.format))),
@@ -132,8 +151,21 @@ impl ObjectHost {
         } else {
             given.push((kebab(&m.format), format.word().to_owned()));
         }
+        let object = fs_objects::new_id(now)?;
+        let mut extra = Extra {
+            object: Some(object),
+            ..Extra::default()
+        };
+        if let Some(p) = parent {
+            extra.rows.push(name_row(
+                object,
+                &m.space_of(kind),
+                p,
+                &format.compare_key(name),
+            ));
+        }
         let made = self
-            .create_trusted(kind, &given, actor, now, &m.trusted())
+            .create_trusted(kind, &given, actor, now, &m.trusted(), extra)
             .await;
         made.map_err(name_taken)
     }
@@ -150,6 +182,7 @@ impl ObjectHost {
     ) -> Result<Created, Refusal> {
         let (spec, m) = self.members_of(kind)?;
         let actor = &caller::person(grant.call())?;
+        self.member_tables(now).await?;
         let up = self.walk(&spec, &m, id, false, actor).await?;
         up.format
             .check(name)
@@ -158,8 +191,17 @@ impl ObjectHost {
             (kebab(&spec.title), name.to_owned()),
             (kebab(&m.key), up.format.compare_key(name)),
         ];
+        let mut extra = Extra::default();
+        if let Some(p) = up.ids.get(1) {
+            extra.rows.push(name_row(
+                id,
+                &m.space_of(kind),
+                *p,
+                &up.format.compare_key(name),
+            ));
+        }
         let done = self
-            .update_trusted(kind, id, expect, &given, actor, now, &m.trusted())
+            .update_trusted(kind, id, expect, &given, actor, now, &m.trusted(), extra)
             .await;
         done.map_err(name_taken)
     }
@@ -178,22 +220,46 @@ impl ObjectHost {
     ) -> Result<Created, Refusal> {
         let (spec, m) = self.members_of(kind)?;
         let actor = &caller::person(grant.call())?;
-        let own = self.walk(&spec, &m, id, false, actor).await?;
-        if own.ids.len() == 1 {
-            return Err(Refusal::MoveCycle);
+        self.member_tables(now).await?;
+        for _ in 0..=self.limits.max_retries {
+            let own = self.walk(&spec, &m, id, false, actor).await?;
+            if own.ids.len() == 1 {
+                return Err(Refusal::MoveCycle);
+            }
+            let target = self.walk(&spec, &m, parent, true, actor).await?;
+            if target.ids.contains(&id) {
+                return Err(Refusal::MoveCycle);
+            }
+            if target.format != own.format {
+                return Err(Refusal::FormatDiffers);
+            }
+            let mut extra = Extra::default();
+            let key = self.member_key(&spec, &m, id).await?;
+            extra
+                .rows
+                .push(name_row(id, &m.space_of(kind), parent, &key));
+            // A move of a folder reads the sequence of every tree it touches and writes the next one under that hold: of two crossing
+            // moves one commits, the other is `Moved`, reads again and finds the cycle.
+            if Self::is_container(&spec, &m) {
+                let mut roots = vec![own.root(), target.root()];
+                roots.dedup();
+                for root in roots {
+                    let seen = self.tree_seq(root).await?;
+                    let (row, reading) = bump(root, seen);
+                    extra.rows.push(row);
+                    extra.readings.push(reading);
+                }
+            }
+            let given = [(kebab(&m.parent), parent.canonical())];
+            let done = self
+                .update_trusted(kind, id, expect, &given, actor, now, &m.trusted(), extra)
+                .await;
+            match done {
+                Err(Refusal::TreeMoved) => {}
+                other => return other.map_err(name_taken),
+            }
         }
-        let target = self.walk(&spec, &m, parent, true, actor).await?;
-        if target.ids.contains(&id) {
-            return Err(Refusal::MoveCycle);
-        }
-        if target.format != own.format {
-            return Err(Refusal::FormatDiffers);
-        }
-        let given = [(kebab(&m.parent), parent.canonical())];
-        let done = self
-            .update_trusted(kind, id, expect, &given, actor, now, &m.trusted())
-            .await;
-        done.map_err(name_taken)
+        Err(Refusal::TreeMoved)
     }
 
     /// The live members of `kind` in the folder `parent` (the roots when `None`) that the caller owns, in the order of their compare keys,
@@ -258,6 +324,44 @@ impl ObjectHost {
         Ok(MembersPage { members, next })
     }
 
+    /// The sequence of the tree whose root is `root` (a root of `kind` the caller owns): how many moves of folders the tree has taken, 0 when
+    /// none. Every such move reads it and writes the next under it, which is what keeps two crossing moves from making a cycle.
+    pub async fn tree_sequence(
+        &self,
+        kind: &str,
+        root: ObjectId,
+        call: &Verified,
+    ) -> Result<u64, Refusal> {
+        let (spec, m) = self.members_of(kind)?;
+        let actor = caller::person(call)?;
+        let up = self.walk(&spec, &m, root, false, &actor).await?;
+        if up.ids.len() != 1 {
+            return Err(Refusal::RecordUnseen);
+        }
+        Ok(u64::try_from(self.tree_seq(root).await?.unwrap_or(0)).unwrap_or(0))
+    }
+
+    /// The compare key a member stores.
+    async fn member_key(
+        &self,
+        spec: &KindData,
+        m: &MemberSpec,
+        id: ObjectId,
+    ) -> Result<String, Refusal> {
+        let c = self.store.read().await;
+        let sql = format!("SELECT {} FROM {} WHERE object = ?", m.key, spec.table.name);
+        let rows = c.query(&sql, vec![id_value(id)]).await?;
+        let row = rows.first().ok_or(Refusal::RecordUnseen)?;
+        Ok(get_text(row, 0)?)
+    }
+
+    /// Whether the kind's members can hold members of their own kind (a folder), so a move can make a cycle.
+    fn is_container(spec: &KindData, m: &MemberSpec) -> bool {
+        spec.refs
+            .iter()
+            .any(|r| r.field == kebab(&m.parent) && r.target == spec.kind)
+    }
+
     /// The kind and its member spec, or `kind-not-members`.
     fn members_of(&self, kind: &str) -> Result<(std::sync::Arc<KindData>, MemberSpec), Refusal> {
         let spec = self.kind(kind)?;
@@ -283,7 +387,7 @@ fn name_taken(e: Refusal) -> Refusal {
     }
 }
 
-/// The compare key and the id a cursor holds (its bytes are the id text, a slash and the key).
+/// The compare key and the id a cursor readings (its bytes are the id text, a slash and the key).
 fn split_cursor(c: &Cursor) -> Option<(String, ObjectId)> {
     let bytes = c.to_bytes();
     let text = std::str::from_utf8(&bytes).ok()?;

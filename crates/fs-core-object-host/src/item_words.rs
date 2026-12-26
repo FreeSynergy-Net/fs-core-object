@@ -201,6 +201,7 @@ impl ObjectHost {
             changes: plan.changes,
             stamp: Stamp::default(),
             requires,
+            readings: Vec::new(),
             removes: plan.gone,
         };
         put_and_log(&self.store, &unit).await.map_err(|e| match e {
