@@ -14,20 +14,31 @@ pub fn english() -> Language {
     Language::parse("en").expect("`en` is a well-formed language tag")
 }
 
-/// The tag and its shorter forms, longest first: `zh-Hans-CN`, `zh-Hans`, `zh`. The extensions (`-u-`, `-t-`, `-x-` and every other
-/// singleton with what follows) are not part of a language and are cut first, so `de-u-co-phonebk` gives `de`, never a half
-/// extension. English is not added; the caller ends every chain with it. A shorter form that is no tag by itself is left out.
+/// The next wider form of a tag, the ONE place of the widening rule (RFC 4647 section 3.4, Lookup): an extension (`-u-`, `-t-`, `-x-` and
+/// every other singleton with what follows) is not part of the language and goes first, as one step; otherwise the last subtag goes.
+/// `None` for a bare language (`de`) and for a form that is no tag.
+#[must_use]
+pub fn wider(language: &Language) -> Option<Language> {
+    let tag = language.as_str();
+    let base: Vec<&str> = tag.split('-').take_while(|part| part.len() != 1).collect();
+    if base.len() != tag.split('-').count() {
+        return Language::parse(&base.join("-")).ok();
+    }
+    let (head, _) = tag.rsplit_once('-')?;
+    Language::parse(head).ok()
+}
+
+/// The tag and its shorter forms, longest first: `zh-Hans-CN`, `zh-Hans`, `zh`. The extensions are not part of a language: a tag with an
+/// extension starts at the form without it (`de-AT-u-co-phonebk` gives `de-AT`, `de`). English is not added; the caller ends every chain
+/// with it. It is made of [`wider`].
 #[must_use]
 pub fn chain(language: &Language) -> Vec<Language> {
-    let parts: Vec<&str> = language
-        .as_str()
-        .split('-')
-        .take_while(|part| part.len() != 1)
-        .collect();
-    (1..=parts.len())
-        .rev()
-        .filter_map(|n| Language::parse(&parts[..n].join("-")).ok())
-        .collect()
+    let first = if language.as_str().split('-').any(|part| part.len() == 1) {
+        wider(language)
+    } else {
+        Some(language.clone())
+    };
+    std::iter::successors(first, wider).collect()
 }
 
 /// From the value of `LANG`, `LC_ALL` and the like (`de_DE.UTF-8@euro`): the code set and modifier are dropped, `_` becomes `-`.
