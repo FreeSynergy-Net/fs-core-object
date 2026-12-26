@@ -95,6 +95,10 @@ pub(crate) fn check(kinds: &[KindData]) -> Result<(), Refusal> {
     use fs_objects::spec::Logical::{Enum, Int, Iri, Ref, Text};
     for k in kinds {
         let Some(l) = &k.layered else { continue };
+        // The member words (create, rename, move) write below the guard of the layer words: a kind is a shelf or a tree, never both.
+        if k.members.is_some() || k.group.is_some() {
+            return Err(Refusal::LayeredNotMember(k.kind.clone()));
+        }
         let col = |name: &str| k.table.col(name).filter(|c| !c.derived);
         let wrong = || Refusal::LayerSpecWrong(k.kind.clone());
         let typed = col(&l.layer)

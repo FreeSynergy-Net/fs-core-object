@@ -125,3 +125,37 @@ async fn only_the_installation_owner_copies_into_the_installation_layer() {
     let seen = h.layer_get("Slot", "step", &v1).await.unwrap();
     assert_eq!(seen.entry.layer, "installation");
 }
+
+#[tokio::test]
+async fn every_writing_word_refuses_a_shipped_entry() {
+    let h = shelf_host().await;
+    let shipped = put(&h, 1, "step", "shipped").await;
+    let v = me(1);
+    let g = v.write().unwrap();
+    let r = h.restore("Slot", shipped, &g, T0 + 1).await;
+    assert_eq!(r.unwrap_err().code(), "layer-read-only");
+    let r = h.delete("Slot", shipped, 1, &g, T0 + 2).await;
+    assert_eq!(r.unwrap_err().code(), "layer-read-only");
+    let r = h
+        .item_put(
+            "Slot",
+            shipped,
+            "step",
+            None,
+            fs_object::Place::Last,
+            &[("label".to_owned(), "x".to_owned())],
+            &g,
+            T0 + 3,
+        )
+        .await;
+    assert_eq!(r.unwrap_err().code(), "layer-read-only");
+}
+
+#[tokio::test]
+async fn a_kind_is_a_shelf_or_a_tree_never_both() {
+    let k = shelf(&ENTRY).members(crate::MemberSpec::new("base", "title", "origin"));
+    assert_eq!(
+        crate::check_kinds(&[k]).unwrap_err().code(),
+        "layered-not-member"
+    );
+}

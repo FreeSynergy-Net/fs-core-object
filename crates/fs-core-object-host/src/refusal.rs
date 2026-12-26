@@ -138,6 +138,8 @@ pub enum Refusal {
     LayeredNeedsName(String),
     /// A layered kind that is not `secure` (its delete must be the trash).
     LayeredNeedsSecure(String),
+    /// A kind that is layered AND members or groups (a kind is a shelf, a tree or a group, never two).
+    LayeredNotMember(String),
     /// A layered kind whose table has no unique index over (title, layer, holder).
     LayeredIndexMissing(String),
     /// The person has an entry for this slot already (a second own entry per slot per person is refused; change that one).
@@ -223,6 +225,7 @@ impl Refusal {
             Self::LayerSpecWrong(_) => "layer-spec-wrong",
             Self::LayeredNeedsName(_) => "layered-needs-name",
             Self::LayeredNeedsSecure(_) => "layered-needs-secure",
+            Self::LayeredNotMember(_) => "layered-not-member",
             Self::LayeredIndexMissing(_) => "layered-index-missing",
             Self::CopyExists => "copy-exists",
             Self::NotLayered(_) => "not-layered",
