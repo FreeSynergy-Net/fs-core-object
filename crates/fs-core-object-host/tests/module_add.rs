@@ -32,6 +32,7 @@ fn kind(name: &str, fields: Vec<FieldData>, refs: Vec<(String, String)>) -> Kind
         forms: vec![],
         member: None,
         ordered_in: None,
+        word_written: vec![],
     }
 }
 
