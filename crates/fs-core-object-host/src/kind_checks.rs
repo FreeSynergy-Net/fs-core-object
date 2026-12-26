@@ -30,6 +30,27 @@ pub fn check_kinds(kinds: &[KindData]) -> Result<(), Refusal> {
     crate::members::check(kinds)
 }
 
+/// No part is declared with a maximum above the ceiling of `limits` (`max_part_rows`): a sheet that asks for more is refused by the planner,
+/// a kind described in code by this check.
+///
+/// # Errors
+/// [`Refusal::ModuleTooLarge`] naming `<kind>.<part>`.
+pub(crate) fn check_part_ceiling(
+    kinds: &[KindData],
+    limits: &crate::Limits,
+) -> Result<(), Refusal> {
+    for k in kinds {
+        if let Some(p) = k
+            .parts
+            .iter()
+            .find(|p| p.max as usize > limits.max_part_rows)
+        {
+            return Err(Refusal::ModuleTooLarge(format!("{}.{}", k.kind, p.name)));
+        }
+    }
+    Ok(())
+}
+
 /// The names of the tables a kind writes: its own and those of its parts.
 fn table_names(kind: &KindData) -> Vec<&'static str> {
     std::iter::once(kind.table.name)

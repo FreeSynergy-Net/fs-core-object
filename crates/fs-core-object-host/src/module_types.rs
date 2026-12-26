@@ -18,6 +18,8 @@ pub struct Limits {
     pub max_retries: usize,
     /// The most items one page of `items` holds, whatever the caller asked for.
     pub max_page: usize,
+    /// The most rows one owned part may be declared with (`max` of a part); the sheet format has the same ceiling.
+    pub max_part_rows: usize,
 }
 
 impl Default for Limits {
@@ -29,6 +31,7 @@ impl Default for Limits {
             max_name: 48,
             max_retries: 3,
             max_page: 100,
+            max_part_rows: fs_core_format_sheet::MAX_PART_ROWS as usize,
         }
     }
 }
