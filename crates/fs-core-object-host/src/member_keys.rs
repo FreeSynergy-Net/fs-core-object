@@ -136,14 +136,23 @@ impl ObjectHost {
                     continue;
                 };
                 renames_seen += usize::from(rename.is_some());
-                let name = rename.cloned().map_or_else(|| get_text(&row, 1), Ok)?;
+                let old_name = get_text(&row, 1)?;
+                let name = rename.cloned().unwrap_or_else(|| old_name.clone());
                 let (name, compare) =
                     crate::member_format::stored(fs_core_format_path::PathFormat::Portable, &name)?;
                 groups
                     .entry((m.space_of(&kind.kind), parent, compare.clone()))
                     .or_default()
                     .push(id);
-                changes.push((kind.clone(), m.clone(), id, name, compare, rename.is_some()));
+                changes.push(Change {
+                    kind: kind.clone(),
+                    member: m.clone(),
+                    id,
+                    old_name,
+                    name,
+                    compare,
+                    renamed: rename.is_some(),
+                });
             }
         }
         if renames_seen != renames.len() {
@@ -159,40 +168,93 @@ impl ObjectHost {
             return Err(Refusal::KeyCollision(clashing));
         }
         // Step one: every re-keyed name gets a placeholder nobody else can hold (a real key never holds a colon), so a swap is legal.
-        for (_, _, id, ..) in &changes {
+        for ch in &changes {
             let sql = format!("UPDATE {} SET name_key = ? WHERE id = ?", NAME.name);
-            let placeholder = format!("rekey:{}", id_text(*id));
-            c.exec(&sql, vec![text(&placeholder), text(&id_text(*id))])
+            let placeholder = format!("rekey:{}", id_text(ch.id));
+            c.exec(&sql, vec![text(&placeholder), text(&id_text(ch.id))])
                 .await?;
         }
-        for (kind, m, id, name, compare, renamed) in &changes {
-            let sql = format!(
-                "UPDATE {} SET {} = ?{} WHERE object = ?",
-                kind.table.name,
-                m.key,
-                if *renamed {
-                    format!(", {} = ?", kind.title)
-                } else {
-                    String::new()
-                }
-            );
-            let mut params = vec![text(compare)];
-            if *renamed {
-                params.push(text(name));
-            }
-            params.push(text(&id_text(*id)));
-            c.exec(&sql, params).await?;
-            c.exec(
-                &format!("UPDATE {} SET name_key = ? WHERE id = ?", NAME.name),
-                vec![text(compare), text(&id_text(*id))],
-            )
-            .await?;
-            if *renamed {
-                fs_objects::envelope::touch(c, *id, Some(name), now).await?;
-            }
+        for ch in &changes {
+            self.write_change(c, ch, now).await?;
         }
         c.upsert(&META, &["name"], vec![text(RELEASE_NAME), text(&release())])
             .await?;
         Ok(changes.len())
+    }
+}
+
+/// One member as the re-key plans it.
+struct Change {
+    kind: std::sync::Arc<crate::KindData>,
+    member: crate::MemberSpec,
+    id: ObjectId,
+    old_name: String,
+    name: String,
+    compare: String,
+    renamed: bool,
+}
+
+impl ObjectHost {
+    /// Writes the new key of one member (kind table and name table). A RENAME also moves the envelope name and is logged like a rename by
+    /// the owner: one update entry with the old and the new name; the keys alone are derived data and are not logged.
+    async fn write_change(
+        &self,
+        c: &fs_objects::Conn<'_>,
+        ch: &Change,
+        now: i64,
+    ) -> Result<(), Refusal> {
+        let (kind, m, id) = (&ch.kind, &ch.member, ch.id);
+        let title = if ch.renamed {
+            format!(", {} = ?", kind.title)
+        } else {
+            String::new()
+        };
+        let sql = format!(
+            "UPDATE {} SET {} = ?{title} WHERE object = ?",
+            kind.table.name, m.key
+        );
+        let mut params = vec![text(&ch.compare)];
+        if ch.renamed {
+            params.push(text(&ch.name));
+        }
+        params.push(text(&id_text(id)));
+        c.exec(&sql, params).await?;
+        c.exec(
+            &format!("UPDATE {} SET name_key = ? WHERE id = ?", NAME.name),
+            vec![text(&ch.compare), text(&id_text(id))],
+        )
+        .await?;
+        if ch.renamed {
+            let revision = fs_objects::envelope::touch(c, id, Some(&ch.name), now).await?;
+            let owner = c
+                .query(
+                    "SELECT attributed_to_id, attributed_to_kind, attributed_to_frozen_copy FROM objects WHERE id = ?",
+                    vec![fs_objects::codec::id_value(id)],
+                )
+                .await?;
+            let owner = owner.first().ok_or(Refusal::RecordUnseen)?;
+            let owner = fs_objects::codec::person_of(owner, 0)?;
+            let change = fs_objects::log::FieldChange {
+                field: crate::host::kebab(&kind.title),
+                row_key: None,
+                old: Some(fs_objects::log_codec::LogValue::Text(ch.old_name.clone())),
+                new: Some(fs_objects::log_codec::LogValue::Text(ch.name.clone())),
+            };
+            let stamp = fs_objects::Stamp {
+                revision: Some(revision),
+                ..fs_objects::Stamp::default()
+            };
+            fs_objects::log::log_stamped(
+                c,
+                id,
+                fs_objects::log::Kind::Update,
+                &owner,
+                now,
+                &[change],
+                &stamp,
+            )
+            .await?;
+        }
+        Ok(())
     }
 }
