@@ -36,6 +36,8 @@ impl ObjectHost {
         now: i64,
     ) -> Result<Created, Refusal> {
         let actor = &caller::person(grant.call())?;
+        let spec = self.kind(kind)?;
+        self.layer_guard(&spec, id, actor).await?;
         self.update_trusted(
             kind,
             id,
@@ -176,6 +178,7 @@ impl ObjectHost {
         let spec = self.kind(kind)?;
         spec.offers("delete")?;
         let actor = &caller::person(grant.call())?;
+        self.layer_guard(&spec, id, actor).await?;
         let expect = Revision::from_number(expect).ok_or(Refusal::Changed)?;
         let unit = lifecycle(
             &spec,
@@ -200,6 +203,7 @@ impl ObjectHost {
         let spec = self.kind(kind)?;
         spec.offers("restore")?;
         let actor = &caller::person(grant.call())?;
+        self.layer_guard(&spec, id, actor).await?;
         let unit = lifecycle(
             &spec,
             id,
