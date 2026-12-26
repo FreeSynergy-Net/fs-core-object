@@ -22,7 +22,7 @@ use crate::{ObjectHost, Refusal, caller};
 
 /// The given fields of an item word, checked against the part: a column of the part, not a host column, not read-only (a reference is
 /// allowed and checked inside the unit).
-fn checked_fields(
+pub(crate) fn checked_fields(
     spec: &KindData,
     part: &PartSpec,
     given: &[(String, String)],

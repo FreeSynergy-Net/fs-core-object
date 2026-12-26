@@ -20,6 +20,7 @@ mod extra;
 mod feed;
 mod fields;
 mod host;
+mod item_batch;
 mod item_place;
 mod item_plans;
 mod item_words;
@@ -61,6 +62,7 @@ mod update;
 
 pub use feed::{FeedCursor, FeedEntry, FeedPage};
 pub use host::{Created, ObjectHost, RecordRow, RecordsPage};
+pub use item_batch::{ItemOp, MAX_BATCH};
 pub use items::Item;
 pub use kind_checks::{check_kinds, check_tables};
 pub use kind_data::KindData;
