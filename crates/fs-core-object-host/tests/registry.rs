@@ -85,3 +85,31 @@ async fn two_kinds_over_one_table_are_refused_at_start_and_at_registration() {
     );
     host.register_kind(tag_spec()).unwrap();
 }
+
+#[tokio::test]
+async fn a_table_name_is_lower_snake_case_so_two_spellings_of_one_table_cannot_exist() {
+    use fs_core_object_host::{check_kinds, check_tables};
+    use fs_objects::spec::Logical::{Ref, Text};
+    use fs_objects::{Col, Table};
+    const SHOUT: Table = Table {
+        name: "PLANS_TAG",
+        cols: &[
+            Col::req("id", Ref),
+            Col::req("object", Ref),
+            Col::req("title", Text),
+        ],
+        constraints: &[],
+        indexes: &[],
+    };
+    let shouting = KindData::new("Tag", &SHOUT, "title");
+    assert_eq!(
+        check_kinds(&[shouting]).unwrap_err().code(),
+        "column-name-invalid"
+    );
+    // The same table in two spellings is one table (a second line of defence of `check_tables`).
+    let upper = KindData::new("Other", &SHOUT, "title");
+    assert_eq!(
+        check_tables(&[tag_spec(), upper]).unwrap_err().code(),
+        "table-shared"
+    );
+}

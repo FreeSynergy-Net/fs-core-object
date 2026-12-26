@@ -294,13 +294,12 @@ pub fn check_kinds(kinds: &[KindData]) -> Result<(), Refusal> {
         .iter()
         .flat_map(|k| std::iter::once(k.table).chain(k.parts.iter().map(|p| p.table)));
     for table in tables {
+        // A table name is lower snake case too (letters and digits joined by `_`), so two spellings of one table cannot exist.
+        if !is_snake(table.name) {
+            return Err(Refusal::ColumnName(table.name.to_owned()));
+        }
         for col in table.cols {
-            let ok = col.name.split('_').all(|w| {
-                !w.is_empty()
-                    && w.chars()
-                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
-                    && w.starts_with(|c: char| c.is_ascii_lowercase())
-            });
+            let ok = is_snake(col.name);
             // `id` and `expect` are the reserved parameter names of the change words.
             if !ok || col.name == "expect" {
                 return Err(Refusal::ColumnName(col.name.to_owned()));
@@ -325,11 +324,22 @@ pub fn check_tables<'a>(kinds: impl IntoIterator<Item = &'a KindData>) -> Result
     let mut seen: Vec<&'static str> = Vec::new();
     for kind in kinds {
         for name in table_names(kind) {
-            if seen.contains(&name) {
+            // SQL table names are case-insensitive: `Tasks_Task` and `tasks_task` are one table.
+            if seen.iter().any(|s| s.eq_ignore_ascii_case(name)) {
                 return Err(Refusal::TableShared(name.to_owned()));
             }
             seen.push(name);
         }
     }
     Ok(())
+}
+
+/// Lower-case words of letters and digits (each starting with a letter) joined by `_`.
+fn is_snake(name: &str) -> bool {
+    name.split('_').all(|w| {
+        !w.is_empty()
+            && w.chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+            && w.starts_with(|c: char| c.is_ascii_lowercase())
+    })
 }
