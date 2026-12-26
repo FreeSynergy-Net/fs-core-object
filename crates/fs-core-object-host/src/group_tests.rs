@@ -57,12 +57,17 @@ async fn circle(h: &ObjectHost, who: u8) -> ObjectId {
 /// A pending consent of `p`, as the invitation flow will leave it: one unit on the group with the consent row (the row builder is the
 /// contract of that flow).
 async fn consent(h: &ObjectHost, group: ObjectId, p: &Reference) {
+    consent_by(h, group, p, p, "join-request").await;
+}
+
+/// A pending consent of `p` that `maker` stored, with the word `via`.
+async fn consent_by(h: &ObjectHost, group: ObjectId, p: &Reference, maker: &Reference, via: &str) {
     use fs_core_value::{PartyKind, PersonRef, Revision};
     use fs_objects::log::Kind;
     use fs_objects::{Need, Put, Require, Stamp, Unit, put_and_log};
     h.group_tables(T0).await.unwrap();
     let by = PersonRef {
-        id: person(1),
+        id: maker.clone(),
         kind: PartyKind::Person,
         frozen_copy: None,
     };
@@ -88,7 +93,7 @@ async fn consent(h: &ObjectHost, group: ObjectId, p: &Reference) {
             fs_objects::new_id(T0).unwrap(),
             group,
             &who,
-            "invitation",
+            via,
             &by,
             T0,
         )],
@@ -176,7 +181,7 @@ async fn a_person_leaves_by_their_own_act_and_nobody_leaves_for_another() {
     let v3 = me(3);
     let w3 = v3.write().unwrap();
     let r = h.group_leave("Circle", g, &w3, T0 + 2).await;
-    assert_eq!(r.unwrap_err().code(), "not-member");
+    assert_eq!(r.unwrap_err().code(), "record-unseen");
     let v2 = me(2);
     let w2 = v2.write().unwrap();
     h.group_leave("Circle", g, &w2, T0 + 3).await.unwrap();
@@ -265,4 +270,28 @@ async fn a_kind_of_groups_names_its_columns_and_a_depth_in_range() {
     let ok = KindData::new("Circle", &GROUP, "title")
         .group(GroupSpec::new("origin", "external").with_max_depth(64));
     crate::check_kinds(&[ok]).unwrap();
+}
+
+#[tokio::test]
+async fn an_invitation_the_owner_stored_does_not_take_the_person_in() {
+    let h = host().await;
+    let g = circle(&h, 1).await;
+    let p = person(2);
+    consent_by(&h, g, &p, &person(1), "invitation").await;
+    assert_eq!(add(&h, 1, g, &p).await, Err("consent-missing".to_owned()));
+}
+
+#[tokio::test]
+async fn a_stranger_learns_nothing_of_a_mirrored_group_by_leaving_it() {
+    let h = host().await;
+    let g = circle(&h, 1).await;
+    let c = h.store.begin().await.unwrap();
+    c.exec("UPDATE grp_group SET origin = 'mirrored'", Vec::new())
+        .await
+        .unwrap();
+    c.finish(Ok(())).await.unwrap();
+    let v = me(3);
+    let w = v.write().unwrap();
+    let r = h.group_leave("Circle", g, &w, T0).await;
+    assert_eq!(r.unwrap_err().code(), "record-unseen");
 }

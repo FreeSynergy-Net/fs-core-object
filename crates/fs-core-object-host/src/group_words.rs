@@ -62,8 +62,8 @@ impl ObjectHost {
             .await
     }
 
-    /// Takes `person` into the group `group` of `kind`: only the owner, only a person who consented (a pending invitation or their own
-    /// request, which the word removes in the same unit), never a mirrored group.
+    /// Takes `person` into the group `group` of `kind`: only the owner, only a person who consented by their OWN act (a request of theirs
+    /// or an acceptance stored with their stamp; the word removes it in the same unit), never a mirrored group.
     pub async fn group_member_add(
         &self,
         kind: &str,
@@ -120,6 +120,17 @@ impl ObjectHost {
             // Leaving is the one word that needs no right on the group; every other word is the owner's, and answers like a missing
             // group to anybody else (no oracle for an edge of a group one may not write).
             if act != Act::Leave && !by_owner {
+                return Err(Refusal::RecordUnseen);
+            }
+            // A person who is not in the group learns nothing about it: a leave without an edge answers like an absent group, before
+            // anything is said about the origin.
+            if act == Act::Leave
+                && self
+                    .edge_and_consent(group, &person.canonical())
+                    .await?
+                    .0
+                    .is_none()
+            {
                 return Err(Refusal::RecordUnseen);
             }
             if origin == ORIGIN_MIRRORED {
@@ -250,7 +261,12 @@ impl ObjectHost {
         let one = |table: &str| format!("SELECT id FROM {table} WHERE object = ? AND person = ?");
         let params = || vec![id_value(group), text(who)];
         let edge = c.query(&one(PERSON.name), params()).await?;
-        let consent = c.query(&one(CONSENT.name), params()).await?;
+        // Only a consent the PERSON made counts (their own request to join, or their acceptance stored with their stamp): a person
+        // never enters by another's act alone.
+        let own = format!("{} AND made_by = ?", one(CONSENT.name));
+        let consent = c
+            .query(&own, vec![id_value(group), text(who), text(who)])
+            .await?;
         Ok((
             edge.first().map(|r| get_id(r, 0)).transpose()?,
             consent.first().map(|r| get_id(r, 0)).transpose()?,
