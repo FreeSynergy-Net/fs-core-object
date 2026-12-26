@@ -142,6 +142,8 @@ pub enum Refusal {
     LayeredIndexMissing(String),
     /// The person has an entry for this slot already (a second own entry per slot per person is refused; change that one).
     CopyExists,
+    /// The kind is not a layered kind (it has no shelf).
+    NotLayered(String),
     /// The store cannot do it now.
     Unavailable,
 }
@@ -217,6 +219,7 @@ impl Refusal {
             Self::LayeredNeedsSecure(_) => "layered-needs-secure",
             Self::LayeredIndexMissing(_) => "layered-index-missing",
             Self::CopyExists => "copy-exists",
+            Self::NotLayered(_) => "not-layered",
             Self::Unavailable => "store-unavailable",
         }
     }

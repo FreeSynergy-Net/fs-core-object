@@ -16,7 +16,7 @@ const T0: i64 = 1_794_823_200_000;
 
 macro_rules! entry_table {
     ($name:ident, $table:literal, $indexes:expr) => {
-        const $name: Table = Table {
+        pub(crate) const $name: Table = Table {
             name: $table,
             cols: &[
                 Col::req("id", Ref),
@@ -62,7 +62,7 @@ fn spec() -> LayerSpec {
     ])
 }
 
-fn shelf(table: &'static Table) -> KindData {
+pub(crate) fn shelf(table: &'static Table) -> KindData {
     let mut kind = KindData::new("Slot", table, "title")
         .layered(spec())
         .secure();
@@ -70,13 +70,13 @@ fn shelf(table: &'static Table) -> KindData {
     kind
 }
 
-async fn host() -> ObjectHost {
+pub(crate) async fn host() -> ObjectHost {
     let store = Store::open(":memory:", 0).await.unwrap();
     store.register_domain(&DOMAIN, 0).await.unwrap();
     ObjectHost::new(store, vec![shelf(&ENTRY)]).unwrap()
 }
 
-fn title(t: &str) -> Vec<(String, String)> {
+pub(crate) fn title(t: &str) -> Vec<(String, String)> {
     vec![("title".to_owned(), t.to_owned())]
 }
 
