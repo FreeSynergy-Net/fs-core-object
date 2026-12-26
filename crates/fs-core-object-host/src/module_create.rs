@@ -65,6 +65,7 @@ impl ObjectHost {
             .module_creates
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        counts.retain(|_, (start, _)| now.saturating_sub(*start) < WINDOW_MILLIS);
         let entry = counts
             .entry((principal.to_owned(), kind.to_owned()))
             .or_insert((now, 0));
