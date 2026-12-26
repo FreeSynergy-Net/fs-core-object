@@ -6,7 +6,8 @@ use fs_core_format_sheet::{AiAccess, Sees, WordSet};
 use fs_objects::Table;
 
 use crate::host::kebab;
-use crate::parts::{PartSpec, RefSpec};
+use crate::parts::PartSpec;
+use crate::ref_spec::RefSpec;
 
 /// What the host knows about one kind: data, never code. The one type of a kind; a module's sheet makes it, a test builds it with
 /// [`KindData::new`] and the chained methods.

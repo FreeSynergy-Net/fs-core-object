@@ -41,6 +41,7 @@ mod parts;
 extern crate self as fs_core_object_host;
 #[cfg(test)]
 mod race_tests;
+mod ref_spec;
 mod refusal;
 mod requirements;
 #[cfg(feature = "samples")]
@@ -56,7 +57,8 @@ pub use member_list::{Member, MembersPage};
 pub use members::MemberSpec;
 pub use module_types::Limits;
 pub use part_rules::{NamesRule, OneOfRule, PartRules};
-pub use parts::{PartSpec, RefSpec};
+pub use parts::PartSpec;
+pub use ref_spec::RefSpec;
 pub use refusal::Refusal;
 #[cfg(feature = "samples")]
 pub use samples::{SAMPLE_PERSON, SampleProblem, SampleSet};
