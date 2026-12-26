@@ -131,7 +131,7 @@ impl ObjectHost {
             match self.batch_attempt(&spec, container, ops, &actor, now).await {
                 // Only a write that lost a race on the container's revision is read and tried again; an etag the CALLER handed in that
                 // is stale is the caller's answer (`changed`) at once.
-                Err(Tried(Refusal::Changed, true)) if tries < self.limits.max_retries => {
+                Err(Tried(Refusal::Changed | Refusal::OrderRaced, true)) if tries < self.limits.max_retries => {
                     tries += 1;
                 }
                 Err(Tried(refusal, _)) => return Err(refusal),
@@ -190,6 +190,7 @@ impl ObjectHost {
                     loaded,
                     given: &fields,
                     now,
+                    max_key_len: self.limits.max_key_len,
                 };
                 match act {
                     Act::Put(None, place) => ctx.create(place)?,
@@ -244,6 +245,7 @@ impl ObjectHost {
             fs_objects::Error::Required { field } => Tried(Refusal::ReferenceUnseen(field), false),
             fs_objects::Error::NotFound(_) => Tried(Refusal::RecordUnseen, false),
             fs_objects::Error::Changed { .. } => Tried(Refusal::Changed, true),
+            other if crate::item_place::is_rank_clash(&other) => Tried(Refusal::OrderRaced, true),
             other => Tried(other.into(), false),
         })?;
         Ok(())

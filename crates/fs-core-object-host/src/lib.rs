@@ -35,6 +35,7 @@ mod item_place;
 mod item_plans;
 mod item_words;
 mod items;
+mod rank;
 mod kind_checks;
 mod kind_data;
 mod layer;
