@@ -6,33 +6,25 @@
 //! resolve as MISSING with a reason: empty says why). A component missing a NEED is not offered and the answer names that need; one
 //! missing only an optional item is offered REDUCED and names every missing optional item (read-only board, no quick entry ...).
 //!
-//! The registry spellings (`word:page`, `field:number`, `word:item-put`) map to the host's spellings in the tables here, the only place.
+//! The registry spellings (`word:item-put`, `field:number`) map to the host's spellings by [`Aliases`], read from the registry data.
 //! The renderer fit (the component or its fallback chain) is the format crate's `fallback_chain`; it is called before this match and
 //! is not part of it (card 111).
 //!
 //! Pattern: Interpreter over a closed vocabulary; the result is a plain value.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use fs_format_fsp::KindOffers;
 
-/// The host word a registry word name stands for (the names not listed are the same in both).
-const WORD_NAMES: [(&str, &str); 6] = [
-    ("page", "list"),
-    ("trash", "delete"),
-    ("item-put", "item.put"),
-    ("item-move", "item.move"),
-    ("item-remove", "item.remove"),
-    ("items-apply", "items_apply"),
-];
-
-/// The value kinds of the host a registry field name stands for (the names not listed are the value kind itself).
-const FIELD_NAMES: [(&str, &[&str]); 6] = [
-    ("long-text", &["free-text"]),
-    ("number", &["int", "real"]),
-    ("flag", &["bool"]),
-    ("instant", &["utc"]),
-    ("local-time", &["local"]),
-    ("reference", &["ref"]),
-];
+/// The spellings the registry uses where they differ from the host's: DATA read from the catalog's role registry by the caller (its
+/// `alias` per word, and the value kinds of each field type), never typed here. A name that is not in a map stands for itself.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Aliases {
+    /// A registry word name to the word of the host's offers (`item-put` to `item.put`).
+    pub words: BTreeMap<String, String>,
+    /// A registry field type name to the value kinds of the offers it stands for (`number` to `int`, `real`).
+    pub fields: BTreeMap<String, BTreeSet<String>>,
+}
 
 /// Why an item is not met.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,7 +48,7 @@ impl Why {
             Self::WordNotOffered => "word-not-offered",
             Self::FieldKindMissing => "field-kind-missing",
             Self::ViewHintMissing => "view-hint-missing",
-            Self::ItemUnknown => "need-unknown",
+            Self::ItemUnknown => "item-unknown",
         }
     }
 }
@@ -82,16 +74,13 @@ pub enum Resolved {
 }
 
 /// Whether `item` is met by `offers`; the reason when it is not.
-fn check(offers: &KindOffers, item: &str) -> Result<(), Why> {
+fn check(offers: &KindOffers, aliases: &Aliases, item: &str) -> Result<(), Why> {
     let Some((kind, name)) = item.split_once(':') else {
         return Err(Why::ItemUnknown);
     };
     match kind {
         "word" => {
-            let word = WORD_NAMES
-                .iter()
-                .find(|(registry, _)| *registry == name)
-                .map_or(name, |(_, host)| *host);
+            let word = aliases.words.get(name).map_or(name, String::as_str);
             if offers.words.contains(word) {
                 Ok(())
             } else {
@@ -99,11 +88,9 @@ fn check(offers: &KindOffers, item: &str) -> Result<(), Why> {
             }
         }
         "field" => {
-            let kinds: &[&str] = FIELD_NAMES
-                .iter()
-                .find(|(registry, _)| *registry == name)
-                .map_or(std::slice::from_ref(&name), |(_, kinds)| kinds);
-            if offers.fields.values().any(|v| kinds.contains(&v.as_str())) {
+            let own = BTreeSet::from([name.to_owned()]);
+            let kinds = aliases.fields.get(name).unwrap_or(&own);
+            if offers.fields.values().any(|v| kinds.contains(v)) {
                 Ok(())
             } else {
                 Err(Why::FieldKindMissing)
@@ -120,11 +107,11 @@ fn check(offers: &KindOffers, item: &str) -> Result<(), Why> {
     }
 }
 
-fn unmet(offers: &KindOffers, items: &[String]) -> Vec<Missing> {
+fn unmet(offers: &KindOffers, aliases: &Aliases, items: &[String]) -> Vec<Missing> {
     items
         .iter()
         .filter_map(|item| {
-            check(offers, item).err().map(|why| Missing {
+            check(offers, aliases, item).err().map(|why| Missing {
                 item: item.clone(),
                 why,
             })
@@ -134,12 +121,17 @@ fn unmet(offers: &KindOffers, items: &[String]) -> Vec<Missing> {
 
 /// Resolves a component's `needs` and `optional` items over what a kind offers.
 #[must_use]
-pub fn resolve(offers: &KindOffers, needs: &[String], optional: &[String]) -> Resolved {
-    let missing = unmet(offers, needs);
+pub fn resolve(
+    offers: &KindOffers,
+    aliases: &Aliases,
+    needs: &[String],
+    optional: &[String],
+) -> Resolved {
+    let missing = unmet(offers, aliases, needs);
     if !missing.is_empty() {
         return Resolved::NotOffered(missing);
     }
-    let reduced = unmet(offers, optional);
+    let reduced = unmet(offers, aliases, optional);
     if reduced.is_empty() {
         Resolved::Offered
     } else {
