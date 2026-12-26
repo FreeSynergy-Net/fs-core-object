@@ -45,6 +45,21 @@ impl ObjectHost {
         start_is_parent: bool,
         actor: &PersonRef,
     ) -> Result<Walk, Refusal> {
+        self.walk_with(spec, m, start, start_is_parent, actor, false)
+            .await
+    }
+
+    /// The walk of [`ObjectHost::walk`] for a READ (`reading`: the nodes are seen by the sight rule, a shared kind by everyone) or for a
+    /// WRITE (`false`: the nodes must be the actor's own, whatever the kind shares).
+    pub(crate) async fn walk_with(
+        &self,
+        spec: &KindData,
+        m: &MemberSpec,
+        start: ObjectId,
+        start_is_parent: bool,
+        actor: &PersonRef,
+        reading: bool,
+    ) -> Result<Walk, Refusal> {
         let parent_kind = spec
             .refs
             .iter()
@@ -67,19 +82,22 @@ impl ObjectHost {
                 return Err(Refusal::TreeTooDeep);
             }
             ids.push(at);
+            let seen_by = if reading {
+                crate::sight::Seen::of_kind(&kind, actor)
+            } else {
+                crate::sight::Seen::own(actor)
+            };
+            let (seen, seen_values) = seen_by.clause();
             let sql = format!(
                 "SELECT t.{parent}, t.{format} FROM {table} t JOIN objects o ON o.id = t.object \
-                 WHERE t.object = ? AND o.type = ? AND o.deleted IS NULL AND o.attributed_to_id = ?",
+                 WHERE t.object = ? AND o.type = ? AND o.deleted IS NULL{seen}",
                 parent = member.parent,
                 format = member.format,
                 table = kind.table.name,
             );
-            let rows = c
-                .query(
-                    &sql,
-                    vec![id_value(at), text(&kind.kind), text(&actor.id.canonical())],
-                )
-                .await?;
+            let mut params = vec![id_value(at), text(&kind.kind)];
+            params.extend(seen_values);
+            let rows = c.query(&sql, params).await?;
             let row = rows.first().ok_or(Refusal::RecordUnseen)?;
             match row.first() {
                 Some(Value::Null) | None => {

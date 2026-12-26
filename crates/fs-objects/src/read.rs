@@ -103,8 +103,23 @@ pub async fn list(
     after: Option<&Cursor>,
     limit: usize,
 ) -> Result<Page> {
+    list_where(c, kind, sight.clause(), after, limit).await
+}
+
+/// The page of [`list`] for a condition the caller rendered: `seen` is the `AND ...` part on the envelope aliased `o` and its values
+/// (a caller with ONE rendering of its sight rule for every reader passes it here).
+///
+/// # Errors
+/// The engine's error, or a damaged row.
+pub async fn list_where(
+    c: &Conn<'_>,
+    kind: &str,
+    seen: (String, Vec<Value>),
+    after: Option<&Cursor>,
+    limit: usize,
+) -> Result<Page> {
     let n = size(limit);
-    let (seen, mut params) = sight.clause();
+    let (seen, mut params) = seen;
     let mut sql = format!(
         "SELECT o.id, o.name, o.name_sort, o.rev FROM objects o WHERE o.type = ? AND o.deleted IS NULL{seen}"
     );
