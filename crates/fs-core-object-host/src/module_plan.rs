@@ -1,7 +1,8 @@
 //! Planning the tables of a sheet: every name, type and count is checked here and nothing is built (nothing leaked).
 
 use crate::Refusal;
-use crate::module_types::{FieldData, FieldType, KindSource, Limits, PartSource};
+use crate::module_types::Limits;
+use fs_core_format_sheet::{FieldData, FieldType, KindSource, PartSource, Sees};
 
 /// `name` as a column or table word: lower-case letters and digits joined by `_` (a `-` of the wire is turned into `_`), within `max`.
 pub(crate) fn snake(name: &str, max: usize) -> Result<String, Refusal> {
@@ -69,8 +70,11 @@ pub(crate) fn plan_table(
     fields: &[FieldData],
     limits: &Limits,
 ) -> Result<Plan, Refusal> {
-    if name.len() > limits.max_name * 3 || fields.len() > limits.max_fields {
-        return Err(Refusal::ColumnName(name));
+    if name.len() > limits.max_name * 3 {
+        return Err(Refusal::TableNameInvalid(name));
+    }
+    if fields.len() > limits.max_fields {
+        return Err(Refusal::ModuleTooLarge(name));
     }
     let mut out = Vec::new();
     for f in fields {
@@ -110,6 +114,7 @@ pub(crate) fn plan_module<'a>(
     let mut count = 0_usize;
     for kind in kinds {
         let k = snake_of_kind(&kind.kind, limits.max_name)?;
+        check_entries(kind, limits)?;
         let top = plan_table(format!("{prefix}_{k}"), false, &kind.fields, limits)?;
         let mut part_plans = Vec::new();
         for part in &kind.parts {
@@ -126,7 +131,61 @@ pub(crate) fn plan_module<'a>(
         plans.push((kind, top, part_plans));
     }
     if count == 0 || count > limits.max_tables {
-        return Err(Refusal::ColumnName(module.to_owned()));
+        return Err(Refusal::ModuleTooLarge(module.to_owned()));
     }
     Ok(plans)
+}
+
+/// The `read_only`, `refs` and `Sees::Flag` entries of a kind are checked against its fields: a misspelled name must not protect or
+/// point at nothing, a reference field must have its entry and an entry must sit on a reference field.
+fn check_entries(kind: &KindSource, limits: &Limits) -> Result<(), Refusal> {
+    // The names a generic write knows: a top field, or `<part>-*-<field>` for every row of a part.
+    let mut known: Vec<(String, bool)> = Vec::new();
+    for f in &kind.fields {
+        known.push((f.name.clone(), matches!(f.field_type, FieldType::Ref)));
+    }
+    for p in &kind.parts {
+        for f in &p.fields {
+            known.push((
+                format!("{}-*-{}", p.name, f.name),
+                matches!(f.field_type, FieldType::Ref),
+            ));
+        }
+    }
+    let is_known = |name: &str| known.iter().any(|(n, _)| n == name);
+    for name in &kind.read_only {
+        // `<part>-<n>-<field>` names one row; the same field of every row is `<part>-*-<field>`.
+        let numbered = kind.parts.iter().any(|p| {
+            p.fields.iter().any(|f| {
+                name.strip_prefix(&format!("{}-", p.name))
+                    .and_then(|rest| rest.strip_suffix(&format!("-{}", f.name)))
+                    .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
+            })
+        });
+        if !is_known(name) && !numbered {
+            return Err(Refusal::SheetEntryUnknown(name.clone()));
+        }
+    }
+    for (field, _) in &kind.refs {
+        if !known.iter().any(|(n, is_ref)| n == field && *is_ref) {
+            return Err(Refusal::SheetEntryUnknown(field.clone()));
+        }
+    }
+    for (name, is_ref) in &known {
+        if *is_ref && !kind.refs.iter().any(|(f, _)| f == name) {
+            return Err(Refusal::SheetEntryUnknown(name.clone()));
+        }
+    }
+    if let Sees::Flag(field) = &kind.sees {
+        let is_bool = kind
+            .fields
+            .iter()
+            .any(|f| f.name == *field && matches!(f.field_type, FieldType::Bool));
+        if !is_bool {
+            return Err(Refusal::SheetEntryUnknown(field.clone()));
+        }
+    }
+    // The title is a text field of the kind (the name the lists sort by).
+    snake(&kind.title, limits.max_name)?;
+    Ok(())
 }
