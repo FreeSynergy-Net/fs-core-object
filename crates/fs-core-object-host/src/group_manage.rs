@@ -115,7 +115,12 @@ impl ObjectHost {
     }
 
     /// Whether `actor` may manage `group` of `kind`, with the rights the answer rests on (read once: the decision is the rule applied to
-    /// exactly these rights). A group that does not exist or is trashed is `record-unseen`.
+    /// exactly these rights).
+    ///
+    /// WINDOW: the rights (one query) and the membership of the managers group (a walk, separate reads) are not one moment, and the
+    /// writing word compares only the revision of `group`. A manager taken out of the managers group, or the managers group changed,
+    /// at the very moment of the decision can pass ONCE: the write that follows is still under the old reading. The managers group's own
+    /// revision is not bound into the unit because a person edge of a NESTED group does not change it. A group that does not exist or is trashed is `record-unseen`.
     #[cfg_attr(
         not(test),
         expect(
@@ -141,15 +146,13 @@ impl ObjectHost {
         })
     }
 
-    /// Whether `person` is in the live group `start` or in a live group below it (a group it holds, over nest edges). The walk never
-    /// goes through a trashed group and is bounded by the compiled depth and `Limits::max_nest_nodes`; a graph over a bound answers no.
-    pub(crate) async fn effective_member(
+    /// The live group `start` and every live group below it (a group it holds, over nest edges), or `None` when the walk met more groups
+    /// than `Limits::max_nest_nodes` or went deeper than the compiled ceiling. It never goes through a trashed group.
+    pub(crate) async fn live_below(
         &self,
         start: ObjectId,
-        person: &Reference,
-    ) -> Result<bool, Refusal> {
+    ) -> Result<Option<BTreeSet<ObjectId>>, Refusal> {
         self.group_tables(0).await?;
-        let who = text(&person.canonical());
         let mut seen = BTreeSet::from([start]);
         let mut frontier = vec![start];
         let mut levels = 0;
@@ -158,20 +161,12 @@ impl ObjectHost {
             let mut next = Vec::new();
             for chunk in frontier.chunks(CHUNK) {
                 let marks = vec!["?"; chunk.len()].join(", ");
-                let ids = || chunk.iter().map(|i| id_value(*i));
-                let sql = format!(
-                    "SELECT 1 FROM fs_group_person WHERE person = ? AND object IN ({marks}) LIMIT 1"
-                );
-                let mut params = vec![who.clone()];
-                params.extend(ids());
-                if !c.query(&sql, params).await?.is_empty() {
-                    return Ok(true);
-                }
                 let sql = format!(
                     "SELECT n.held FROM fs_group_nest n JOIN objects o ON o.id = n.held \
                      WHERE n.object IN ({marks}) AND o.deleted IS NULL"
                 );
-                for row in c.query(&sql, ids().collect()).await? {
+                let ids = chunk.iter().map(|i| id_value(*i)).collect();
+                for row in c.query(&sql, ids).await? {
                     let id = fs_objects::codec::get_id(&row, 0)?;
                     if seen.insert(id) {
                         next.push(id);
@@ -180,9 +175,35 @@ impl ObjectHost {
             }
             levels += 1;
             if seen.len() > self.limits.max_nest_nodes || levels > u32::from(MAX_DEPTH_CEILING) {
-                return Ok(false);
+                return Ok(None);
             }
             frontier = next;
+        }
+        Ok(Some(seen))
+    }
+
+    /// Whether `person` is in the live group `start` or in a live group below it. A graph over a bound answers no.
+    pub(crate) async fn effective_member(
+        &self,
+        start: ObjectId,
+        person: &Reference,
+    ) -> Result<bool, Refusal> {
+        let Some(groups) = self.live_below(start).await? else {
+            return Ok(false);
+        };
+        let who = text(&person.canonical());
+        let groups: Vec<ObjectId> = groups.into_iter().collect();
+        let c = self.store.read().await;
+        for chunk in groups.chunks(CHUNK) {
+            let marks = vec!["?"; chunk.len()].join(", ");
+            let sql = format!(
+                "SELECT 1 FROM fs_group_person WHERE person = ? AND object IN ({marks}) LIMIT 1"
+            );
+            let mut params = vec![who.clone()];
+            params.extend(chunk.iter().map(|i| id_value(*i)));
+            if !c.query(&sql, params).await?.is_empty() {
+                return Ok(true);
+            }
         }
         Ok(false)
     }
