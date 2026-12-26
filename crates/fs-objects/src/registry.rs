@@ -17,8 +17,8 @@ use super::schema;
 use super::spec::Table;
 use super::store::Store;
 
-/// The prefixes a program may not take (draft R1).
-pub const RESERVED: [&str; 5] = ["object", "activity", "person", "fs", "setting"];
+/// The prefixes a program may not take (draft R1): the domains the core itself owns. `person` is NOT one: the person kinds belong to the person module, which registers under its own name (`person` stays only the store's value type word).
+pub const RESERVED: [&str; 4] = ["object", "activity", "fs", "setting"];
 /// The reserved domain that holds the store's own tables.
 pub const OWN: &str = "fs_";
 

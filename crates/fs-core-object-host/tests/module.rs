@@ -273,3 +273,14 @@ async fn a_reference_to_a_kind_that_is_neither_in_the_sheet_nor_registered_is_re
     h.register_module("notes", &[notes()], 0).await.unwrap();
     assert_eq!(h.register_module("tasks", &[tasks()], 0).await, Ok(()));
 }
+
+#[tokio::test]
+async fn the_person_module_registers_under_its_own_name() {
+    let h = empty_host().await;
+    assert_eq!(h.register_module("person", &[notes()], 0).await, Ok(()));
+    // the core domains stay reserved
+    for core in ["object", "activity", "setting", "fs"] {
+        let r = h.register_module(core, &[tasks()], 0).await;
+        assert_eq!(r.unwrap_err().code(), "column-name-invalid", "{core}");
+    }
+}
