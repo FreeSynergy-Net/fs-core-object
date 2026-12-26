@@ -62,3 +62,19 @@ async fn a_run_started_by_an_ai_or_a_machine_an_ai_a_machine_and_a_delegation_st
     assert_eq!(tasks_of(&h, 2).await, 1);
     assert_eq!(tasks_of(&h, 1).await, 0);
 }
+
+#[tokio::test]
+async fn a_run_never_deletes_restores_or_purges_even_for_a_person_it_acts_for() {
+    let h = host(10).await;
+    let d = items_fixture::doc(&h, 1).await;
+    let run = run_call(3, Acting::Person, 1);
+    let g = run.write().unwrap();
+    // The data words take the run as its principal; the words that destroy or change rights are a person's own hand.
+    let del = h.delete("Document", d, 1, &g, T0 + 1).await;
+    assert_eq!(del.unwrap_err().code(), "actor-not-a-person");
+    let mine = me(1);
+    let gm = mine.write().unwrap();
+    h.delete("Document", d, 1, &gm, T0 + 2).await.unwrap();
+    let res = h.restore("Document", d, &g, T0 + 3).await;
+    assert_eq!(res.unwrap_err().code(), "actor-not-a-person");
+}
