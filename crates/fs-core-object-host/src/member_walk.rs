@@ -20,10 +20,18 @@ pub(crate) const MAX_DEPTH: usize = 64;
 
 /// What a walk found.
 pub(crate) struct Walk {
+    // `ids` is never empty: it holds at least the start node.
     /// The ids from the start node up to the root.
     pub(crate) ids: Vec<ObjectId>,
     /// The format of the root.
     pub(crate) format: NameFormat,
+}
+
+impl Walk {
+    /// The root of the tree (the last node of the walk).
+    pub(crate) fn root(&self) -> ObjectId {
+        self.ids[self.ids.len() - 1]
+    }
 }
 
 impl ObjectHost {

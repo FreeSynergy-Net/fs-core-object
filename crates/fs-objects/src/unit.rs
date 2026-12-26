@@ -89,6 +89,21 @@ pub struct Require<'a> {
     pub owner: Option<&'a PersonRef>,
 }
 
+/// A value the unit read earlier and still relies on, checked INSIDE the transaction before anything is written: the integer `column`
+/// of the row `id` of `table` must still be `value` (`None` = there must be no such row). Writers are serialised, so a unit that
+/// decided on a value and writes it back (a counter, a sequence) is refused with `Moved` when someone wrote in between.
+#[derive(Clone, Debug)]
+pub struct Reading<'a> {
+    /// The table.
+    pub table: &'a Table,
+    /// The `id` of the row.
+    pub id: ObjectId,
+    /// The integer column.
+    pub column: &'a str,
+    /// What the unit read: the value, or `None` for no row.
+    pub value: Option<i64>,
+}
+
 /// One unit of write.
 #[derive(Clone, Debug)]
 pub struct Unit<'a> {
@@ -113,6 +128,8 @@ pub struct Unit<'a> {
     /// The objects this unit refers to; each must hold at the time of the write, else `Required` (the same answer for absent, trashed,
     /// another kind and not owned) and nothing is written.
     pub requires: Vec<Require<'a>>,
+    /// What the unit read and relies on; each must still hold at the time of the write, else `Moved` and nothing is written.
+    pub readings: Vec<Reading<'a>>,
     /// The rows of typed tables this unit removes, after the rows it writes.
     pub removes: Vec<RowRemove<'a>>,
 }
@@ -136,9 +153,33 @@ async fn require(c: &Conn<'_>, r: &Require<'_>) -> Result<()> {
     Ok(())
 }
 
+async fn check_reading(c: &Conn<'_>, h: &Reading<'_>) -> Result<()> {
+    let sql = format!("SELECT {} FROM {} WHERE id = ?", h.column, h.table.name);
+    let rows = c.query(&sql, vec![id_value(h.id)]).await?;
+    let now = match rows.first().map(|r| r.first()) {
+        None => None,
+        Some(Some(Value::Integer(n))) => Some(*n),
+        Some(_) => {
+            return Err(Error::Unavailable(
+                "a held column is not an integer".to_owned(),
+            ));
+        }
+    };
+    if now == h.value {
+        Ok(())
+    } else {
+        Err(Error::Moved {
+            field: format!("{}.{}", h.table.name, h.column),
+        })
+    }
+}
+
 async fn apply(c: &Conn<'_>, u: &Unit<'_>) -> Result<Revision> {
     for r in &u.requires {
         require(c, r).await?;
+    }
+    for h in &u.readings {
+        check_reading(c, h).await?;
     }
     let revision = match u.put {
         Put::Create { kind, name } => {

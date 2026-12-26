@@ -118,6 +118,7 @@ pub(crate) fn lifecycle<'a>(
         changes: Vec::new(),
         stamp: Stamp::default(),
         requires: vec![record(spec, id, need, actor)],
+        readings: Vec::new(),
         removes: Vec::new(),
     }
 }

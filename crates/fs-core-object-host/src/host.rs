@@ -56,8 +56,10 @@ pub struct ObjectHost {
     pub(crate) modules: std::sync::Mutex<Vec<crate::module::Registered>>,
     /// The bounds of what a sheet may ask for (the host setting; never above the compiled numbers).
     pub(crate) limits: crate::Limits,
-    /// One module registration at a time over the whole call; holds how many table sets were built (leaked) so far.
+    /// One module registration at a time over the whole call; readings how many table sets were built (leaked) so far.
     pub(crate) builds: tokio::sync::Mutex<usize>,
+    /// The names and the tree sequences of the member words, registered when the first member word writes.
+    pub(crate) member_tables: tokio::sync::OnceCell<()>,
 }
 
 impl ObjectHost {
@@ -82,6 +84,7 @@ impl ObjectHost {
             modules: std::sync::Mutex::new(Vec::new()),
             limits: crate::Limits::default(),
             builds: tokio::sync::Mutex::new(0),
+            member_tables: tokio::sync::OnceCell::new(),
         })
     }
 
@@ -146,7 +149,8 @@ impl ObjectHost {
         actor: &PersonRef,
         now: i64,
     ) -> Result<Created, Refusal> {
-        self.create_trusted(kind, given, actor, now, &[]).await
+        self.create_trusted(kind, given, actor, now, &[], crate::extra::Extra::default())
+            .await
     }
 
     /// The create of `create_for`, where the fields in `trusted` (the member words' own columns) may be written although read-only.
@@ -157,12 +161,16 @@ impl ObjectHost {
         actor: &PersonRef,
         now: i64,
         trusted: &[String],
+        extra: crate::extra::Extra<'_>,
     ) -> Result<Created, Refusal> {
         let spec = self.kind(kind)?;
         spec.offers("create")?;
         let sorted = parts::sort_trusted(&spec, given, trusted)?;
         let requires = self.requirements(&spec, &sorted, actor)?;
-        let object = new_id(now)?;
+        let object = match extra.object {
+            Some(preset) => preset,
+            None => new_id(now)?,
+        };
         let record = new_id(now)?;
         let ids = [("id", id_value(record)), ("object", id_value(object))];
         let (row, mut changes) = parts::row_of(spec.table, &ids, &sorted.top, "")?;
@@ -198,6 +206,7 @@ impl ObjectHost {
             });
         }
         crate::part_rules::verify(&spec, Vec::new(), &rows, &[])?;
+        rows.extend(extra.rows);
         let unit = Unit {
             object,
             put: Put::Create {
@@ -211,6 +220,7 @@ impl ObjectHost {
             changes,
             stamp: Stamp::default(),
             requires,
+            readings: extra.readings,
             removes: Vec::new(),
         };
         let revision = put_and_log(&self.store, &unit).await.map_err(|e| match e {

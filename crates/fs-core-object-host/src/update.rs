@@ -36,8 +36,17 @@ impl ObjectHost {
         now: i64,
     ) -> Result<Created, Refusal> {
         let actor = &caller::person(grant.call())?;
-        self.update_trusted(kind, id, expect, given, actor, now, &[])
-            .await
+        self.update_trusted(
+            kind,
+            id,
+            expect,
+            given,
+            actor,
+            now,
+            &[],
+            crate::extra::Extra::default(),
+        )
+        .await
     }
 
     /// The update of `update`, where the fields in `trusted` (the member words' own columns) may be written although read-only.
@@ -51,6 +60,7 @@ impl ObjectHost {
         actor: &fs_core_value::PersonRef,
         now: i64,
         trusted: &[String],
+        extra: crate::extra::Extra<'_>,
     ) -> Result<Created, Refusal> {
         let spec = self.kind(kind)?;
         spec.offers("update")?;
@@ -128,6 +138,7 @@ impl ObjectHost {
             Vec::new()
         };
         crate::part_rules::verify(&spec, existing, &rows, &gone)?;
+        rows.extend(extra.rows);
         drop(c);
         let name = sorted
             .top
@@ -144,6 +155,7 @@ impl ObjectHost {
             changes,
             stamp: Stamp::default(),
             requires,
+            readings: extra.readings,
             removes: gone,
         };
         self.run(&unit).await
