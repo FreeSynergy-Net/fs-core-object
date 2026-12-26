@@ -45,6 +45,32 @@ impl ObjectHost {
             .map(|(_, t)| t.clone()))
     }
 
+    /// The revision of the live record `container` of `spec` that the actor owns (a record-only batch has no part load to take it from).
+    pub(crate) async fn record_revision(
+        &self,
+        spec: &crate::KindData,
+        container: ObjectId,
+        actor: &fs_core_value::PersonRef,
+    ) -> Result<fs_core_value::Revision, Refusal> {
+        let c = self.store.read().await;
+        let sql = "SELECT o.rev FROM objects o WHERE o.id = ? AND o.type = ? AND o.deleted IS NULL AND o.attributed_to_id = ?";
+        let found = c
+            .query(
+                sql,
+                vec![
+                    fs_objects::codec::id_value(container),
+                    fs_objects::codec::text(&spec.kind),
+                    fs_objects::codec::text(&actor.id.canonical()),
+                ],
+            )
+            .await?;
+        let row = found.first().ok_or(Refusal::RecordUnseen)?;
+        u64::try_from(fs_objects::codec::get_int(row, 0)?)
+            .ok()
+            .and_then(fs_core_value::Revision::from_number)
+            .ok_or(Refusal::Unavailable)
+    }
+
     /// The record row of `container` with the given top fields merged in, and the changes to log.
     async fn record_row(
         &self,
