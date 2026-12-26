@@ -32,6 +32,7 @@ fn base() -> KindSource {
         forms: vec![],
         member: None,
         ordered_in: None,
+        word_written: vec![],
     }
 }
 
@@ -74,14 +75,14 @@ fn scratch_file(name: &str) -> String {
     path.to_string_lossy().into_owned()
 }
 
-fn code(r: Result<(), fs_core_object_host::Refusal>) -> &'static str {
+fn code<T: std::fmt::Debug>(r: Result<T, fs_core_object_host::Refusal>) -> &'static str {
     r.unwrap_err().code()
 }
 
 #[tokio::test]
 async fn the_limits_are_a_host_setting_and_never_above_the_compiled_numbers() {
     let h = empty_host().await.with_limits(limited(1_000_000));
-    assert_eq!(h.register_module("a", &[one_kind("K")], 0).await, Ok(()));
+    assert!(h.register_module("a", &[one_kind("K")], 0).await.is_ok());
     let h = empty_host().await.with_limits(limited(1));
     h.register_module("a", &[one_kind("K")], 0).await.unwrap();
     let over = h.register_module("b", &[one_kind("L")], 0).await;
@@ -187,5 +188,5 @@ async fn a_module_prefix_in_the_system_namespace_is_refused_and_nothing_is_built
     }
     assert_eq!(h.kind_version("K"), None);
     // A name that only starts with the letters is a module like any other.
-    assert_eq!(h.register_module("fsx", &[one_kind("K")], 0).await, Ok(()));
+    assert!(h.register_module("fsx", &[one_kind("K")], 0).await.is_ok());
 }

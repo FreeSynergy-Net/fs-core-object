@@ -27,12 +27,14 @@ pub(crate) fn checked_fields(
     spec: &KindData,
     part: &PartSpec,
     given: &[(String, String)],
+    trusted: &[String],
 ) -> Result<Vec<(&'static str, String)>, Refusal> {
     let mut out: Vec<(&'static str, String)> = Vec::new();
     for (name, typed) in given {
         let unknown = || Refusal::UnknownField(name.clone());
         let c = column(part.table, name).ok_or_else(unknown)?;
-        if spec.read_only.contains(&format!("{}-*-{name}", part.name)) {
+        let generic = format!("{}-*-{name}", part.name);
+        if spec.read_only.contains(&generic) && !trusted.contains(&generic) {
             return Err(Refusal::ReadOnly(name.clone()));
         }
         spec.check_name(&format!("{}-*-{}", part.name, kebab(c.name)), name, typed)?;
@@ -146,7 +148,7 @@ impl ObjectHost {
         if part.native_only {
             return Err(Refusal::PartNativeOnly(part.name));
         }
-        let given = checked_fields(&spec, &part, given)?;
+        let given = checked_fields(&spec, &part, given, &[])?;
         let mut tries = 0;
         loop {
             let loaded = self.load(&spec, &part, container, &actor, false).await?;
