@@ -6,6 +6,10 @@
 //! that committed in between changed one of them, the write answers `Moved`, and the word plans again, up to `Limits::max_retries`. So
 //! two crossing nestings, and two chains that together would go too deep, cannot both pass.
 //!
+//! A refusal that names a rule (`nest-too-deep`, `nest-too-wide`, `group-held-twice`) folds into `nest-refused` unless the asker owns every
+//! group of the path; `nest-cycle` stays UNFOLDED on purpose: it is the one bit that a path exists, and it is told only after the stored
+//! approval of both sides has shown the asker may know the held group at all.
+//!
 //! Pattern: Optimistic concurrency - read, decide, write under the values read, retry a bounded number of times.
 
 use std::collections::BTreeSet;
@@ -94,7 +98,23 @@ impl ObjectHost {
         if owner != actor.id.canonical() {
             return Err(Refusal::RecordUnseen);
         }
-        let held_origin = self.group_state(&ts, &tg, ends.held).await?.2;
+        // The stored approval comes FIRST and answers ONE code whether or not the held group exists, so the nest says nothing about a
+        // group the actor neither owns nor holds an approval for. The side that widens (the holder) approved, and the side that asked
+        // (the held group's owner) made the request: an approval of one writer alone is none.
+        let approval = self
+            .approval_of(ends)
+            .await?
+            .ok_or(Refusal::ApprovalMissing)?;
+        let (_, held_owner, held_origin) =
+            self.group_state(&ts, &tg, ends.held)
+                .await
+                .map_err(|e| match e {
+                    Refusal::RecordUnseen => Refusal::ApprovalMissing,
+                    other => other,
+                })?;
+        if approval.approved_by != owner || approval.made_by != held_owner {
+            return Err(Refusal::ApprovalMissing);
+        }
         if origin == crate::group_spec::ORIGIN_MIRRORED
             || held_origin == crate::group_spec::ORIGIN_MIRRORED
         {
@@ -128,10 +148,6 @@ impl ObjectHost {
         if up.height + 1 + down.height > depth {
             return Err(refuse(Refusal::NestTooDeep));
         }
-        let approval = self
-            .approval_of(ends)
-            .await?
-            .ok_or(Refusal::ApprovalMissing)?;
         if self.tied(ends.holder, ends.held).await? {
             return Err(refuse(Refusal::GroupHeldTwice));
         }
@@ -234,4 +250,5 @@ pub(crate) struct Approval {
     pub(crate) id: ObjectId,
     pub(crate) mode: String,
     pub(crate) approved_by: String,
+    pub(crate) made_by: String,
 }

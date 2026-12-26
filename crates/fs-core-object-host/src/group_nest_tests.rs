@@ -63,6 +63,28 @@ pub(crate) fn who(n: u8) -> PersonRef {
 
 /// The approval of the holder's side, as the nesting flow will leave it.
 pub(crate) async fn approve(h: &ObjectHost, holder: ObjectId, held: ObjectId, by: u8) {
+    let asked = h.kind("Circle").unwrap();
+    let maker = h
+        .group_state(&asked, &kind(8).group.unwrap(), held)
+        .await
+        .map_or_else(
+            |_| who(by),
+            |s| PersonRef {
+                id: fs_core_value::Reference::parse(&s.1).unwrap(),
+                ..who(by)
+            },
+        );
+    approve_as(h, holder, held, &who(by), &maker).await;
+}
+
+/// The approval row of `approver`, as the side that asked (`maker`) left it.
+pub(crate) async fn approve_as(
+    h: &ObjectHost,
+    holder: ObjectId,
+    held: ObjectId,
+    approver: &PersonRef,
+    maker: &PersonRef,
+) {
     h.group_tables(T0).await.unwrap();
     let c = h.store.begin().await.unwrap();
     c.exec(
@@ -95,8 +117,8 @@ pub(crate) async fn approve(h: &ObjectHost, holder: ObjectId, held: ObjectId, by
             holder,
             held,
             "bottom-up",
-            &who(by),
-            &who(by),
+            approver,
+            maker,
             T0,
         )],
         changes: Vec::new(),
@@ -114,7 +136,12 @@ pub(crate) async fn approve(h: &ObjectHost, holder: ObjectId, held: ObjectId, by
     put_and_log(&h.store, &unit).await.unwrap();
 }
 
-async fn nest(h: &ObjectHost, n: u8, holder: ObjectId, held: ObjectId) -> Result<u64, String> {
+pub(crate) async fn nest(
+    h: &ObjectHost,
+    n: u8,
+    holder: ObjectId,
+    held: ObjectId,
+) -> Result<u64, String> {
     approve(h, holder, held, n).await;
     let v = me(n);
     let g = v.write().unwrap();
@@ -124,7 +151,7 @@ async fn nest(h: &ObjectHost, n: u8, holder: ObjectId, held: ObjectId) -> Result
         .map_err(|e| e.code().to_owned())
 }
 
-fn err(code: &str) -> Result<u64, String> {
+pub(crate) fn err(code: &str) -> Result<u64, String> {
     Err(code.to_owned())
 }
 
