@@ -43,3 +43,14 @@ pub(crate) fn person_or_run(call: &Verified) -> Result<PersonRef, Refusal> {
     }
     person(call)
 }
+
+/// The stamp a data word writes with: for a RUN the log names the run (its caller as the way; the principal is the actor), for a person's
+/// own hand nothing is added, so an audit tells a workflow step from the person.
+pub(crate) fn stamp_of(call: &Verified) -> fs_objects::Stamp {
+    let stamp = call.stamp();
+    let mut out = fs_objects::Stamp::default();
+    if stamp.acting() == Acting::Run {
+        out.context = Some(format!("run:{}", stamp.caller().canonical()));
+    }
+    out
+}

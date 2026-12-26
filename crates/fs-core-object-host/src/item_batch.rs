@@ -17,7 +17,7 @@
 use fs_core_door_client::WriteGrant;
 use fs_core_value::ObjectId;
 use fs_objects::log::{FieldChange, Kind};
-use fs_objects::{Need, Put, Require, Stamp, Unit, put_and_log};
+use fs_objects::{Need, Put, Require, Unit, put_and_log};
 
 use crate::change_rows::record;
 use crate::item_batch_ops::{Apply, ItemOp, MAX_BATCH, Tried};
@@ -70,6 +70,7 @@ impl ObjectHost {
             own,
             trusted: &[],
             by: None,
+            stamp: caller::stamp_of(grant.call()),
         };
         self.apply_inner(kind, container, &how, ops, grant, now)
             .await
@@ -230,7 +231,7 @@ impl ObjectHost {
             now,
             rows,
             changes,
-            stamp: Stamp::default(),
+            stamp: how.stamp.clone(),
             requires,
             readings: Vec::new(),
             removes: gone,

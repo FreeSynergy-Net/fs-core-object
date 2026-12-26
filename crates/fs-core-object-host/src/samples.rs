@@ -242,7 +242,7 @@ impl ObjectHost {
                 given.push((field.clone(), value));
             }
             let done = self
-                .create_for(&kind.kind, &given, owner, now)
+                .create_for(&kind.kind, &given, owner, now, fs_objects::Stamp::default())
                 .await
                 .map_err(|r: Refusal| SampleProblem::Refused(record.key.clone(), n, r.code()))?;
             if let Some(name) = &record.name {
