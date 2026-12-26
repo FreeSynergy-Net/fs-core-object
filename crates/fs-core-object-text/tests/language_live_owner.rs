@@ -7,8 +7,9 @@
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 
-use fs_core_object_text::{Follower, LanguageChoice, LanguageOwner, LanguageWindow, Locale};
+use fs_core_object_text::{Follower, LanguageChoice, LanguageOwner, LanguageWindow};
 use fs_core_registry::live::{Applied, Owner, Revision, Update};
+use fs_object_language_tag::Language;
 
 /// What the door client hands to a window: the sender it verified, never one the message names itself.
 struct Delivered {
@@ -22,7 +23,7 @@ fn host() -> Owner {
 }
 
 fn choice(tag: &str, week: &str) -> LanguageChoice {
-    LanguageChoice::new(Locale::parse(tag).unwrap(), week)
+    LanguageChoice::new(Language::parse(tag).unwrap(), week)
 }
 
 /// One window: a view and a follower of its texts' language, fed from its own channel; reports what it shows after each message.
@@ -32,7 +33,7 @@ fn window(
     snapshot_asks: &Sender<()>,
 ) {
     let view = LanguageWindow::new(host(), None);
-    let follower = Follower::new(|locale: &Locale| locale.as_str().to_owned());
+    let follower = Follower::new(|locale: &Language| locale.as_str().to_owned());
     let mut now = 0_u64;
     for message in inbox {
         now += 1;

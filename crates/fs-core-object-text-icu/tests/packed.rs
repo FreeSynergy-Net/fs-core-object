@@ -6,8 +6,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use fs_core_object_text::{Args, Locale, TextId, Words};
+use fs_core_object_text::{Args, TextId, Words};
 use fs_core_object_text_icu::{DateData, DateDir, LoadError, Mf2Texts, NoDates};
+use fs_object_language_tag::Language;
 
 const THEN: i64 = 1_795_694_700; // 2026-11-26 12:05 UTC
 
@@ -20,13 +21,14 @@ fn say(texts: &Mf2Texts, id: &str, args: &Args) -> String {
 }
 
 fn texts(locale: &str, dates: &dyn DateData) -> Mf2Texts {
-    Mf2Texts::from_packed(&packed(), &Locale::parse(locale).unwrap(), dates).expect("package loads")
+    Mf2Texts::from_packed(&packed(), &Language::parse(locale).unwrap(), dates)
+        .expect("package loads")
 }
 
 /// The date tables of the package, but only for the languages named (so a language can be left without one).
 struct Only(&'static [&'static str], DateDir);
 impl DateData for Only {
-    fn blob(&self, tag: &Locale) -> Option<Arc<[u8]>> {
+    fn blob(&self, tag: &Language) -> Option<Arc<[u8]>> {
         self.0
             .contains(&tag.as_str())
             .then(|| self.1.blob(tag))
@@ -37,7 +39,7 @@ impl DateData for Only {
 /// A real table cut in half.
 struct Cut;
 impl DateData for Cut {
-    fn blob(&self, tag: &Locale) -> Option<Arc<[u8]>> {
+    fn blob(&self, tag: &Language) -> Option<Arc<[u8]>> {
         let all = DateDir::new(packed()).blob(tag)?;
         Some(Arc::from(&all[..all.len() / 2]))
     }
@@ -46,7 +48,7 @@ impl DateData for Cut {
 /// Bytes that are no date table.
 struct Broken;
 impl DateData for Broken {
-    fn blob(&self, _tag: &Locale) -> Option<Arc<[u8]>> {
+    fn blob(&self, _tag: &Language) -> Option<Arc<[u8]>> {
         Some(Arc::from(&b"this is not a date table"[..]))
     }
 }
@@ -140,7 +142,7 @@ fn copy_package(to: &Path) {
 
 #[test]
 fn a_damaged_package_is_an_error_not_a_panic() {
-    let en = Locale::parse("de").unwrap();
+    let en = Language::parse("de").unwrap();
     let dir = tempdir("no-dir");
     assert!(matches!(
         Mf2Texts::from_packed(&dir.join("absent"), &en, &NoDates),
@@ -191,7 +193,7 @@ fn tempdir(name: &str) -> PathBuf {
 /// formatted. The message must stay, only the time is neutral (never the id, never the neighbour language).
 struct BadBlob;
 impl DateData for BadBlob {
-    fn blob(&self, tag: &Locale) -> Option<Arc<[u8]>> {
+    fn blob(&self, tag: &Language) -> Option<Arc<[u8]>> {
         let table: &'static [u8] = Box::leak(
             DateDir::new(packed())
                 .blob(tag)?
