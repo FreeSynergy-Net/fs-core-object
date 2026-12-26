@@ -36,6 +36,7 @@ mod kind;
 mod lens;
 mod lift;
 mod marking;
+mod name_format;
 mod narrowing;
 mod object;
 mod opaque;
@@ -66,6 +67,7 @@ pub use kind::{CheckToken, DEFAULT_MAX_RAW_BYTES, Declared, Kind, RAW_BYTES_CEIL
 pub use lens::{Lens, round_trip_holds};
 pub use lift::{Lift, PutBack, PutBackError};
 pub use marking::Marking;
+pub use name_format::{NAME_MAX_BYTES, NameFormat, NameRefusal};
 pub use narrowing::{
     Authority, Chooser, Floor, Narrowing, NarrowingError, NarrowingPoint, NarrowingRefusal,
     NarrowingRegistry,

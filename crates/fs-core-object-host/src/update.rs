@@ -35,12 +35,28 @@ impl ObjectHost {
         grant: &WriteGrant<'_>,
         now: i64,
     ) -> Result<Created, Refusal> {
+        let actor = &caller::person(grant.call())?;
+        self.update_trusted(kind, id, expect, given, actor, now, &[])
+            .await
+    }
+
+    /// The update of `update`, where the fields in `trusted` (the member words' own columns) may be written although read-only.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) async fn update_trusted(
+        &self,
+        kind: &str,
+        id: ObjectId,
+        expect: u64,
+        given: &[(String, String)],
+        actor: &fs_core_value::PersonRef,
+        now: i64,
+        trusted: &[String],
+    ) -> Result<Created, Refusal> {
         let spec = self.kind(kind)?;
         spec.offers("update")?;
-        let actor = &caller::person(grant.call())?;
         let expect = Revision::from_number(expect).ok_or(Refusal::Changed)?;
         let (removes, rest) = split_removes(&spec, given);
-        let sorted = parts::sort(&spec, &rest)?;
+        let sorted = parts::sort_trusted(&spec, &rest, trusted)?;
         if rest.is_empty() && removes.is_empty() {
             return Err(Refusal::MissingField("change".to_owned()));
         }

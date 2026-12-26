@@ -69,6 +69,18 @@ pub enum Refusal {
     ReferenceTargetUnknown(String),
     /// The kind does not offer this generic word (its sheet lists no word set that holds it); the module's own words do the work.
     WordNotOffered(String),
+    /// The kind is not a kind of members (its description has no `members`).
+    NotMembers(String),
+    /// A name that does not fit the format of its tree (the code names the rule), or a format word nobody knows.
+    NameInvalid(&'static str),
+    /// Another node of the same folder has a name with the same compare key.
+    NameTaken,
+    /// A tree deeper than the bound.
+    TreeTooDeep,
+    /// A move that would put a folder below itself.
+    MoveCycle,
+    /// A move into a tree of another name format (a change of format is a copy into a new tree).
+    FormatDiffers,
     /// The store cannot do it now.
     Unavailable,
 }
@@ -108,6 +120,12 @@ impl Refusal {
             Self::BuildSlotsUsedUp => "build-slots-used-up",
             Self::ReferenceTargetUnknown(_) => "reference-target-unknown",
             Self::WordNotOffered(_) => "word-not-offered",
+            Self::NotMembers(_) => "kind-not-members",
+            Self::NameInvalid(code) => code,
+            Self::NameTaken => "name-taken",
+            Self::TreeTooDeep => "tree-too-deep",
+            Self::MoveCycle => "move-cycle",
+            Self::FormatDiffers => "format-differs",
             Self::Unavailable => "store-unavailable",
         }
     }

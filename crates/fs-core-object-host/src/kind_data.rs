@@ -5,6 +5,7 @@
 use fs_core_format_sheet::{AiAccess, Sees, WordSet};
 use fs_objects::Table;
 
+use crate::host::kebab;
 use crate::parts::{PartSpec, RefSpec};
 
 /// What the host knows about one kind: data, never code. The one type of a kind; a module's sheet makes it, a test builds it with
@@ -35,6 +36,8 @@ pub struct KindData {
     pub sets: Vec<WordSet>,
     /// How far an AI-origin act may go on this kind.
     pub ai_access: AiAccess,
+    /// Set when the records are MEMBERS of a tree: nodes with one parent, a name and a compare key (card 72).
+    pub members: Option<crate::members::MemberSpec>,
 }
 
 impl KindData {
@@ -58,7 +61,16 @@ impl KindData {
                 WordSet::Read,
             ],
             ai_access: AiAccess::No,
+            members: None,
         }
+    }
+
+    /// The records of this kind are members of a tree; the three columns of `spec` are written only by the member words.
+    #[must_use]
+    pub fn members(mut self, spec: crate::members::MemberSpec) -> Self {
+        self.read_only.extend(spec.columns().map(kebab));
+        self.members = Some(spec);
+        self
     }
 
     /// These field names only the module's own words write.
