@@ -3,8 +3,9 @@
 
 use std::path::{Path, PathBuf};
 
-use fs_core_object_text::{Args, Locale, Words};
+use fs_core_object_text::{Args, Words};
 use fs_core_object_text_icu::{DateDir, LoadError, Mf2Texts, PackedBytes};
+use fs_object_language_tag::Language;
 
 fn packed() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/packed")
@@ -23,7 +24,7 @@ fn files() -> Vec<(String, Vec<u8>)> {
         .collect()
 }
 
-fn from_bytes(files: &[(String, Vec<u8>)], locale: &Locale) -> Result<Mf2Texts, LoadError> {
+fn from_bytes(files: &[(String, Vec<u8>)], locale: &Language) -> Result<Mf2Texts, LoadError> {
     let pairs: Vec<(&str, &[u8])> = files
         .iter()
         .map(|(n, b)| (n.as_str(), b.as_slice()))
@@ -48,7 +49,7 @@ fn everything(texts: &Mf2Texts) -> Vec<String> {
 #[test]
 fn a_directory_and_its_bytes_say_the_same() {
     for tag in ["de", "de-AT", "en", "fr", "sv"] {
-        let locale = Locale::parse(tag).unwrap();
+        let locale = Language::parse(tag).unwrap();
         let dir = Mf2Texts::from_packed(&packed(), &locale, &DateDir::new(packed())).unwrap();
         let bytes = from_bytes(&files(), &locale).unwrap();
         assert_eq!(everything(&dir), everything(&bytes), "{tag}");
@@ -63,7 +64,7 @@ fn errors(name: &str, files: &[(String, Vec<u8>)]) -> (String, String) {
     for (n, b) in files {
         std::fs::write(dir.join(n), b).unwrap();
     }
-    let de = Locale::parse("de").unwrap();
+    let de = Language::parse("de").unwrap();
     let a = Mf2Texts::from_packed(&dir, &de, &DateDir::new(packed()))
         .err()
         .expect("directory fails");

@@ -3,11 +3,12 @@
 
 use std::sync::Arc;
 
-use fs_core_object_text::{DateNames, Locale, Weekday, Width};
+use fs_core_object_text::{DateNames, Weekday, Width};
 use fs_core_object_text_icu::{DateData, DateDir, NeutralDateNames, NoDates, date_names};
+use fs_object_language_tag::Language;
 
-fn loc(tag: &str) -> Locale {
-    Locale::parse(tag).unwrap()
+fn loc(tag: &str) -> Language {
+    Language::parse(tag).unwrap()
 }
 
 #[test]
@@ -36,10 +37,10 @@ fn a_language_without_a_package_is_neutral_next_to_ones_with() {
 fn a_broken_blob_is_neutral() {
     struct Broken;
     impl DateData for Broken {
-        fn blob(&self, _tag: &Locale) -> Option<Arc<[u8]>> {
+        fn blob(&self, _tag: &Language) -> Option<Arc<[u8]>> {
             None
         }
-        fn names(&self, _tag: &Locale) -> Option<Arc<[u8]>> {
+        fn names(&self, _tag: &Language) -> Option<Arc<[u8]>> {
             Some(Arc::from(&b"no blob"[..]))
         }
     }

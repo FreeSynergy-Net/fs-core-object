@@ -5,14 +5,14 @@
 //! `fs.shell.week-start` = `auto|mon|tue|wed|thu|fri|sat|sun`; `auto` removes the keyword, so the CLDR week of the region
 //! decides. Other keywords of the extension (`-u-ca-…`, `-u-nu-…`) are kept, in the order BCP 47 asks for (by key).
 
-use crate::locale::Locale;
+use fs_object_language_tag::Language;
 
 /// The values the setting `fs.shell.week-start` may hold: `auto` first, then the weekdays from Monday.
 pub const WEEK_START_CHOICES: [&str; 8] = ["auto", "mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
 /// `locale` with the first weekday `choice` (`mon`…`sun`); `auto` or any other value leaves the week to the region
 /// (an existing `fw` keyword is removed). Never fails: a tag that cannot be rebuilt comes back unchanged.
-pub fn with_week_start(locale: &Locale, choice: &str) -> Locale {
+pub fn with_week_start(locale: &Language, choice: &str) -> Language {
     let choice = choice.to_ascii_lowercase();
     let set = WEEK_START_CHOICES[1..].contains(&choice.as_str());
     let tokens: Vec<&str> = locale.as_str().split('-').collect();
@@ -66,5 +66,5 @@ pub fn with_week_start(locale: &Locale, choice: &str) -> Locale {
         );
     }
     out.extend_from_slice(after);
-    Locale::parse(&out.join("-")).unwrap_or_else(|_| locale.clone())
+    Language::parse(&out.join("-")).unwrap_or_else(|_| locale.clone())
 }

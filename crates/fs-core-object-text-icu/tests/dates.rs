@@ -3,8 +3,9 @@
 
 use std::sync::Arc;
 
-use fs_core_object_text::{Args, Locale, TextId, Words};
+use fs_core_object_text::{Args, TextId, Words};
 use fs_core_object_text_icu::{DateData, Mf2Texts, NoDates, Source};
+use fs_object_language_tag::Language;
 
 const THEN: i64 = 1_795_694_700; // 2026-11-26 12:05 UTC
 
@@ -32,13 +33,13 @@ const SOURCES: &[Source] = &[
 /// Hands out bytes that are no date data.
 struct Broken;
 impl DateData for Broken {
-    fn blob(&self, _tag: &Locale) -> Option<Arc<[u8]>> {
+    fn blob(&self, _tag: &Language) -> Option<Arc<[u8]>> {
         Some(Arc::from(&b"this is not an ICU4X blob"[..]))
     }
 }
 
 fn say(dates: &dyn DateData, locale: &str, id: &str, args: &Args) -> String {
-    Mf2Texts::with_dates(SOURCES, &Locale::parse(locale).unwrap(), dates)
+    Mf2Texts::with_dates(SOURCES, &Language::parse(locale).unwrap(), dates)
         .say(&TextId::new(id), args)
         .text()
         .to_owned()
