@@ -19,7 +19,14 @@ use crate::parts::PartSpec;
 use crate::{ObjectHost, Refusal};
 use fs_core_format_sheet::{FieldType, KindSource};
 
-fn leak<T: ?Sized>(boxed: Box<T>) -> &'static T {
+/// A module the host registered: its table prefix, all its tables and its steps so far (one step per kind, in the order the kinds came).
+pub(crate) struct Registered {
+    pub(crate) prefix: String,
+    pub(crate) tables: Vec<Table>,
+    pub(crate) steps: Vec<Step>,
+}
+
+pub(crate) fn leak<T: ?Sized>(boxed: Box<T>) -> &'static T {
     Box::leak(boxed)
 }
 
@@ -74,13 +81,17 @@ fn build_table(plan: &Plan) -> Table {
     }
 }
 
-/// Builds (leaks) the tables of CHECKED plans and the kinds over them.
-fn build_module(plans: &[Planned<'_>], limits: &Limits) -> (Vec<Table>, Vec<KindData>) {
-    let mut tables: Vec<Table> = Vec::new();
+/// Builds (leaks) the tables of CHECKED plans and the kinds over them. The tables of each kind (top table and parts) are one step: a
+/// kind added later appends a step, and the full sheet read again at the next start gives the same steps in the same order.
+pub(crate) fn build_module(
+    plans: &[Planned<'_>],
+    limits: &Limits,
+) -> (Vec<Vec<Table>>, Vec<KindData>) {
+    let mut tables: Vec<Vec<Table>> = Vec::new();
     let mut data: Vec<KindData> = Vec::new();
     for (kind, top, part_plans) in plans {
         let table = leak(Box::new(build_table(top)));
-        tables.push(*table);
+        let mut group: Vec<Table> = vec![*table];
         // The title was checked as a text field of the kind.
         let title = snake(&kind.title, limits.max_name).unwrap_or_default();
         let mut d = KindData::new(&kind.kind, table, &title).version(kind.version);
@@ -93,9 +104,10 @@ fn build_module(plans: &[Planned<'_>], limits: &Limits) -> (Vec<Table>, Vec<Kind
         }
         for (part, plan) in part_plans {
             let t = leak(Box::new(build_table(plan)));
-            tables.push(*t);
+            group.push(*t);
             d = d.part(PartSpec::new(&part.name, t, part.max));
         }
+        tables.push(group);
         data.push(d);
     }
     (tables, data)
@@ -103,9 +115,10 @@ fn build_module(plans: &[Planned<'_>], limits: &Limits) -> (Vec<Table>, Vec<Kind
 
 impl ObjectHost {
     /// The module is new, its kinds and tables are new, every title is a text field of its kind: still nothing built.
-    fn check_new(
+    pub(crate) fn check_new(
         &self,
         prefix: &str,
+        is_new_module: bool,
         plans: &[Planned<'_>],
         limits: &Limits,
     ) -> Result<(), Refusal> {
@@ -114,8 +127,12 @@ impl ObjectHost {
                 .modules
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if modules.iter().any(|m| m == prefix) {
+            let known = modules.iter().any(|m| m.prefix == prefix);
+            if is_new_module && known {
                 return Err(Refusal::ModuleExists(prefix.to_owned()));
+            }
+            if !is_new_module && !known {
+                return Err(Refusal::ModuleUnknown(prefix.to_owned()));
             }
         }
         let have = self
@@ -185,29 +202,57 @@ impl ObjectHost {
         let mut builds = self.builds.lock().await;
         // 1. check everything, build nothing
         let plans = plan_module(&prefix, module, kinds, &limits)?;
-        self.check_new(&prefix, &plans, &limits)?;
+        self.check_new(&prefix, true, &plans, &limits)?;
         // 2. take a build slot (also used up when the store refuses below), then build (leak)
         if *builds >= limits.max_modules {
             return Err(Refusal::BuildSlotsUsedUp);
         }
         *builds += 1;
-        let (tables, data) = build_module(&plans, &limits);
-        let tables: &'static [Table] = leak(tables.into_boxed_slice());
-        let steps: &'static [Step] = leak(vec![Step::Create(tables)].into_boxed_slice());
+        let (groups, data) = build_module(&plans, &limits);
+        let tables: Vec<Table> = groups.iter().flatten().copied().collect();
+        let steps: Vec<Step> = groups
+            .iter()
+            .map(|g| Step::Create(leak(g.clone().into_boxed_slice())))
+            .collect();
+        self.register_built(&prefix, tables, steps, data, now)
+            .await?;
+        Ok(())
+    }
+
+    /// Gives the store the domain of `prefix` (all its tables, all its steps), then adds the kinds to the host and notes the module.
+    /// A step that was applied before stays; a new one runs forward.
+    pub(crate) async fn register_built(
+        &self,
+        prefix: &str,
+        tables: Vec<Table>,
+        steps: Vec<Step>,
+        data: Vec<KindData>,
+        now: i64,
+    ) -> Result<(), Refusal> {
         let domain = Domain::new(
-            leak(prefix.clone().into_boxed_str()),
+            leak(prefix.to_owned().into_boxed_str()),
             "a module of the object host",
-            tables,
-            steps,
+            leak(tables.clone().into_boxed_slice()),
+            leak(steps.clone().into_boxed_slice()),
         );
         self.store.register_module_domain(&domain, now).await?;
         for k in data {
             self.register_kind(k)?;
         }
-        self.modules
+        let mut modules = self
+            .modules
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push(prefix);
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(m) = modules.iter_mut().find(|m| m.prefix == prefix) {
+            m.tables = tables;
+            m.steps = steps;
+        } else {
+            modules.push(Registered {
+                prefix: prefix.to_owned(),
+                tables,
+                steps,
+            });
+        }
         Ok(())
     }
 
