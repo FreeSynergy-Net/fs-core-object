@@ -35,3 +35,4 @@
 
 35. [ ] A later update path of the host must not reuse the create mapping of a failed write requirement to `reference-unseen` without checking the cause; `Error::Required` names the field, and the update word needs its own mapping.
 36. [ ] `shared` is only for kinds whose records carry nothing personal (a language, a theme): a shared record is read by every person, so whoever may create one publishes it. The permission store gives `create` on a shared kind to its maintainers only and `list` to everyone (a row proves a person who may list but not create); the check that a kind marked shared has no sensitive column moves into the kind check at start when that exists.
+37. [ ] The row "a person who may list a kind but not create it creates nothing" runs on a kind that is not shared; repeat it on a `shared = true` kind once the serving tests have one.
