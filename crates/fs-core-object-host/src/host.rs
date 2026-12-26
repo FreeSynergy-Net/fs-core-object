@@ -7,7 +7,7 @@ use fs_core_value::PersonRef;
 use fs_objects::codec::id_value;
 use fs_objects::log::Kind;
 use fs_objects::read::{Cursor, Sight, list};
-use fs_objects::{Need, Put, Require, RowWrite, Stamp, Store, Unit, new_id, put_and_log};
+use fs_objects::{Put, RowWrite, Stamp, Store, Unit, new_id, put_and_log};
 use std::sync::{Arc, PoisonError, RwLock};
 
 use turso::Value;
@@ -185,6 +185,7 @@ impl ObjectHost {
                 values,
             });
         }
+        crate::part_rules::verify(&spec, Vec::new(), &rows, &[])?;
         let unit = Unit {
             object,
             put: Put::Create {
@@ -209,40 +210,6 @@ impl ObjectHost {
             id: object,
             revision: revision.number(),
         })
-    }
-
-    /// What the unit must find at the time of the write for each reference field: the declared kind, owned by the caller unless the
-    /// target kind is shared. A reference field with no declared kind, or a malformed id, is refused here.
-    pub(crate) fn requirements<'a>(
-        &self,
-        spec: &'a KindData,
-        sorted: &parts::Sorted,
-        actor: &'a PersonRef,
-    ) -> Result<Vec<Require<'a>>, Refusal> {
-        let mut out = Vec::new();
-        for (name, generic, typed) in parts::references(spec, sorted) {
-            let declared = spec
-                .refs
-                .iter()
-                .find(|r| r.field == generic)
-                .ok_or_else(|| Refusal::FieldTypeUnsupported(name.clone()))?;
-            let object = fs_objects::codec::parse_id(&typed)
-                .ok_or_else(|| Refusal::ReferenceUnseen(name.clone()))?;
-            let shared = self
-                .kinds
-                .read()
-                .unwrap_or_else(PoisonError::into_inner)
-                .iter()
-                .any(|k| k.kind == declared.target && k.is_shared());
-            out.push(Require {
-                field: name,
-                need: Need::Live,
-                object,
-                kind: &declared.target,
-                owner: (!shared).then_some(actor),
-            });
-        }
-        Ok(out)
     }
 
     /// The live records of `kind` that the person of `call` owns, in name order, `limit` at most, after `after`.

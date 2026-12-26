@@ -26,10 +26,13 @@ mod kind_checks;
 mod kind_data;
 mod module;
 mod module_add;
+mod module_build;
 mod module_plan;
 mod module_types;
+mod part_rules;
 mod parts;
 mod refusal;
+mod requirements;
 #[cfg(feature = "samples")]
 mod samples;
 mod sql_words;
@@ -40,6 +43,7 @@ pub use items::Item;
 pub use kind_checks::{check_kinds, check_tables};
 pub use kind_data::KindData;
 pub use module_types::Limits;
+pub use part_rules::{NamesRule, OneOfRule, PartRules};
 pub use parts::{PartSpec, RefSpec};
 pub use refusal::Refusal;
 #[cfg(feature = "samples")]

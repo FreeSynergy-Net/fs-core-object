@@ -32,6 +32,14 @@ pub enum Refusal {
     PartFull(String),
     /// No part of this id in this container (absent, another container's and not seen answer the same).
     ItemUnseen,
+    /// Two rows of one container hold the same value in a column that is unique there.
+    Duplicate(String),
+    /// A row of a one-of group does not match the word of its select column.
+    SumMismatch(String),
+    /// A row names a row this unit removes (a rule `names` restricts, it never cascades).
+    StillNamed(String),
+    /// A row names a row that does not exist in the container.
+    NameUnknown(String),
     /// A refusal of the container values: a cursor, an order key or a page limit.
     Container(fs_object::ContainerError),
     /// Two kinds (or a kind and one of its parts) write the same table: their rows would mix.
@@ -82,6 +90,10 @@ impl Refusal {
             Self::PartUnknown(_) => "part-unknown",
             Self::PartFull(_) => "part-full",
             Self::ItemUnseen => "item-unseen",
+            Self::Duplicate(_) => "duplicate",
+            Self::SumMismatch(_) => "sum-mismatch",
+            Self::StillNamed(_) => "still-named",
+            Self::NameUnknown(_) => "name-unknown",
             Self::Container(e) => e.code(),
             Self::TableShared(_) => "table-shared",
             Self::KindExists(_) => "kind-exists",

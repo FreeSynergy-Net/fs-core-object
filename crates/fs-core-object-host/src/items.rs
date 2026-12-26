@@ -47,6 +47,8 @@ pub struct Item {
 pub(crate) struct Loaded {
     pub(crate) revision: Revision,
     pub(crate) rows: Vec<Vec<Value>>,
+    /// The rows of EVERY part of the container (only when the kind declares part rules), for the rules on the end state.
+    pub(crate) all: crate::part_rules::PartRows,
 }
 
 pub(crate) fn part_of(spec: &KindData, name: &str) -> Result<PartSpec, Refusal> {
@@ -189,7 +191,13 @@ impl ObjectHost {
             part.table.name
         );
         let rows = c.query(&psql, vec![id_value(container)]).await?;
+        let all = if crate::part_rules::has_rules(spec) {
+            crate::part_rules::load(&c, spec, container).await?
+        } else {
+            Vec::new()
+        };
         Ok(Loaded {
+            all,
             revision,
             rows: rows
                 .iter()

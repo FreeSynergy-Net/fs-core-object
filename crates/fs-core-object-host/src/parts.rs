@@ -28,6 +28,8 @@ pub struct PartSpec {
     pub table: &'static Table,
     /// The most parts one record may hold (at least 1).
     pub max: u32,
+    /// The rules the sheet declares on this part (unique, names, one-of); checked on the end state of every unit.
+    pub rules: crate::part_rules::PartRules,
 }
 
 impl PartSpec {
@@ -38,7 +40,15 @@ impl PartSpec {
             name: name.to_owned(),
             table,
             max,
+            rules: crate::part_rules::PartRules::default(),
         }
+    }
+
+    /// This part with the rules of its sheet.
+    #[must_use]
+    pub fn with_rules(mut self, rules: crate::part_rules::PartRules) -> Self {
+        self.rules = rules;
+        self
     }
 }
 
@@ -79,10 +89,12 @@ pub(crate) fn sort(spec: &KindData, given: &[(String, String)]) -> Result<Sorted
             if out.top.iter().any(|(c, _)| *c == col.name) {
                 return Err(unknown());
             }
+            spec.check_name(&kebab(col.name), name, typed)?;
             out.top.push((col.name, typed.clone()));
             continue;
         }
         let (part, number, col) = part_field(spec, name).ok_or_else(unknown)?;
+        spec.check_name(&format!("{}-*-{}", part.name, kebab(col.name)), name, typed)?;
         if is_read_only(spec, name) {
             return Err(read_only());
         }

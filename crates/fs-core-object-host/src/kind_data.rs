@@ -22,6 +22,8 @@ pub struct KindData {
     /// Fields (kebab names, top level or `<part>-<n>-<field>`, or `<part>-*-<field>` for every number) that only the module's own words
     /// write; the generic create refuses them.
     pub read_only: Vec<String>,
+    /// Fields (kebab, top level or `<part>-*-<field>`) of the sheet type `name`: a kebab word, checked at every write.
+    pub name_columns: Vec<String>,
     /// The owned parts of a record: child tables written and shown with their parent.
     pub parts: Vec<PartSpec>,
     /// The kind each reference field points at; a reference field with no entry is refused (fail closed).
@@ -45,6 +47,7 @@ impl KindData {
             table,
             title: title.to_owned(),
             read_only: Vec::new(),
+            name_columns: Vec::new(),
             parts: Vec::new(),
             refs: Vec::new(),
             sees: Sees::Owner,
@@ -116,5 +119,25 @@ impl KindData {
     pub fn version(mut self, version: u32) -> Self {
         self.version = version;
         self
+    }
+}
+
+impl KindData {
+    /// Refuses a value of a `name` column that is not a kebab word (`generic` is `field` or `<part>-*-<field>`).
+    pub(crate) fn check_name(
+        &self,
+        generic: &str,
+        shown: &str,
+        value: &str,
+    ) -> Result<(), crate::Refusal> {
+        if self.name_columns.iter().any(|n| n == generic)
+            && !fs_core_format_sheet::is_name_value(value)
+        {
+            return Err(crate::Refusal::Invalid(vec![fs_objects::Problem {
+                field: shown.to_owned(),
+                reason: "name-syntax".to_owned(),
+            }]));
+        }
+        Ok(())
     }
 }

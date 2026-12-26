@@ -1,0 +1,139 @@
+//! Building a module's tables and kinds from CHECKED plans: the logical type of a field, the table of a plan, the rules of a part, and the
+//! kinds over the built tables. Everything here runs only after every check passed (the tables are made `&'static` by leaking).
+//!
+//! Pattern: Builder - plans in, tables and `KindData` out.
+
+use fs_core_format_sheet::FieldType;
+use fs_objects::spec::Logical;
+use fs_objects::{Col, Table};
+
+use crate::kind_data::KindData;
+use crate::module_plan::{Plan, Planned, snake};
+use crate::module_types::Limits;
+use crate::part_rules::{NamesRule, OneOfRule, PartRules};
+use crate::parts::PartSpec;
+
+/// The rules of a part as the host holds them.
+fn rules_of(part: &fs_core_format_sheet::PartSource) -> PartRules {
+    PartRules {
+        unique: part.unique.clone(),
+        names: part
+            .names
+            .iter()
+            .map(|n| NamesRule {
+                column: n.column.clone(),
+                part: n.part.clone(),
+                target: n.target.clone(),
+            })
+            .collect(),
+        one_of: part.one_of.as_ref().map(|o| OneOfRule {
+            select: o.select.clone(),
+            groups: o.groups.clone(),
+        }),
+    }
+}
+
+pub(crate) fn leak<T: ?Sized>(boxed: Box<T>) -> &'static T {
+    Box::leak(boxed)
+}
+
+/// The logical type of a CHECKED field type (this one leaks the words of an enum).
+fn logical(t: &FieldType) -> Logical {
+    match t {
+        // A `Name` is stored as text; its kebab syntax is checked by the format and the module's words (card 83), not by the column.
+        FieldType::Text | FieldType::Name => Logical::Text,
+        FieldType::FreeText => Logical::FreeText,
+        FieldType::Int => Logical::Int,
+        FieldType::Bool => Logical::Bool,
+        FieldType::Utc => Logical::Utc,
+        FieldType::Real => Logical::Real,
+        FieldType::Iri => Logical::Iri,
+        FieldType::Ref => Logical::Ref,
+        FieldType::Enum(words) => {
+            let words: Vec<&'static str> = words
+                .iter()
+                .map(|w| leak(w.clone().into_boxed_str()))
+                .collect();
+            Logical::Enum(leak(words.into_boxed_slice()))
+        }
+    }
+}
+
+/// The table of a plan, made `&'static` (call only after every check passed).
+fn build_table(plan: &Plan) -> Table {
+    let mut cols = vec![
+        Col::req("id", Logical::Ref),
+        Col::req("object", Logical::Ref),
+    ];
+    if plan.own.contains(&"position") {
+        cols.push(Col::req("position", Logical::Int));
+    }
+    for (name, field_type, required) in &plan.fields {
+        let name: &'static str = leak(name.clone().into_boxed_str());
+        let logical = logical(field_type);
+        cols.push(if *required {
+            Col::req(name, logical)
+        } else {
+            Col::opt(name, logical)
+        });
+    }
+    let constraints: Vec<&'static str> = vec![
+        "PRIMARY KEY (id)",
+        "FOREIGN KEY (object) REFERENCES objects(id) ON DELETE CASCADE",
+    ];
+    Table {
+        name: leak(plan.name.clone().into_boxed_str()),
+        cols: leak(cols.into_boxed_slice()),
+        constraints: leak(constraints.into_boxed_slice()),
+        indexes: &[],
+    }
+}
+
+/// Builds (leaks) the tables of CHECKED plans and the kinds over them. The tables of each kind (top table and parts) are one step: a
+/// kind added later appends a step, and the full sheet read again at the next start gives the same steps in the same order.
+pub(crate) fn build_module(
+    plans: &[Planned<'_>],
+    limits: &Limits,
+) -> (Vec<Vec<Table>>, Vec<KindData>) {
+    let mut tables: Vec<Vec<Table>> = Vec::new();
+    let mut data: Vec<KindData> = Vec::new();
+    for (kind, top, part_plans) in plans {
+        let table = leak(Box::new(build_table(top)));
+        let mut group: Vec<Table> = vec![*table];
+        // The title was checked as a text field of the kind.
+        let title = snake(&kind.title, limits.max_name).unwrap_or_default();
+        let mut d = KindData::new(&kind.kind, table, &title).version(kind.version);
+        d.read_only.clone_from(&kind.read_only);
+        for (name, field_type, _) in &top.fields {
+            if matches!(field_type, FieldType::Name) {
+                d.name_columns.push(crate::host::kebab(name));
+            }
+        }
+        d.sees.clone_from(&kind.sees);
+        d.sets.clone_from(&kind.sets);
+        d.ai_access = kind.ai_access;
+        for (field, target) in &kind.refs {
+            d = d.reference(field, target);
+        }
+        for (part, plan) in part_plans {
+            let t = leak(Box::new(build_table(plan)));
+            group.push(*t);
+            d = d.part(PartSpec::new(&part.name, t, part.max).with_rules(rules_of(part)));
+            for (name, field_type, _) in &plan.fields {
+                if matches!(field_type, FieldType::Name) {
+                    d.name_columns
+                        .push(format!("{}-*-{}", part.name, crate::host::kebab(name)));
+                }
+            }
+            for column in &part.read_only {
+                d.read_only.push(format!("{}-*-{column}", part.name));
+            }
+            for (column, target) in &part.refs {
+                d = d.reference(&format!("{}-*-{column}", part.name), target);
+            }
+        }
+        tables.push(group);
+        data.push(d);
+    }
+    (tables, data)
+}
