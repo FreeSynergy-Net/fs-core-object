@@ -25,7 +25,7 @@ pub struct KindData {
     /// refuses them. Always a subset of `read_only` and of the fields of the kind.
     pub word_written: Vec<String>,
     /// The prefix of the module this kind was registered by (`None` for a kind described in code), checked against a `ModuleKey`.
-    pub module: Option<String>,
+    pub(crate) module: Option<String>,
     /// Fields (kebab names, top level or `<part>-<n>-<field>`, or `<part>-*-<field>` for every number) that only the module's own words
     /// write; the generic create refuses them.
     pub read_only: Vec<String>,

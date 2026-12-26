@@ -89,7 +89,7 @@ pub(crate) fn plan_table(
         if crate::sql_words::refused(&col) {
             return Err(Refusal::ColumnName(f.name.clone()));
         }
-        let reserved = ["id", "object", "position", "rank", "expect"];
+        let reserved = ["id", "object", "position", "rank", "expect", "module_word"];
         if reserved.contains(&col.as_str()) || hist.iter().any(|h| h.name == col) {
             return Err(Refusal::ColumnName(f.name.clone()));
         }
