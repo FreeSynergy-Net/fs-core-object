@@ -157,6 +157,10 @@ impl ObjectHost {
         actor: &PersonRef,
         now: i64,
     ) -> Result<Created, Refusal> {
+        let spec = self.kind(kind)?;
+        if spec.layered.is_some() {
+            return self.create_layered(&spec, given, actor, now).await;
+        }
         self.create_trusted(kind, given, actor, now, &[], crate::extra::Extra::default())
             .await
     }
