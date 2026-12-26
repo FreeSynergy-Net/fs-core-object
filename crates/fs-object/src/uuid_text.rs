@@ -1,4 +1,6 @@
 //! The text of a UUID without a uuid crate: 16 bytes to the hyphenated lower-case form and back (any case, with or without `urn:uuid:`).
+//!
+//! Pattern: Adapter - the text form of a UUID from and to its 16 bytes.
 
 use std::fmt::Write;
 

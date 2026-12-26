@@ -1,5 +1,7 @@
 //! The bounds of what a sheet may ask for. The sheet's own types (`KindSource`, `FieldType`, ...) belong to the format crate
 //! `fs-core-format-sheet`; the host takes those values and reads no sheet.
+//!
+//! Pattern: Value Object - plain data of the bounds a sheet is held to.
 
 /// The bounds of what a sheet may ask for, as data.
 #[derive(Clone, Copy, Debug)]

@@ -15,9 +15,9 @@ use fs_objects::{Col, Domain, Step, Table};
 use crate::kind_data::KindData;
 use crate::module_plan::{Plan, Planned, plan_module, snake};
 use crate::module_types::Limits;
-use fs_core_format_sheet::{FieldType, KindSource};
 use crate::parts::PartSpec;
 use crate::{ObjectHost, Refusal};
+use fs_core_format_sheet::{FieldType, KindSource};
 
 fn leak<T: ?Sized>(boxed: Box<T>) -> &'static T {
     Box::leak(boxed)
@@ -144,14 +144,15 @@ impl ObjectHost {
             for (field, target) in &kind.refs {
                 let in_sheet = plans.iter().any(|(k, _, _)| k.kind == *target);
                 if !in_sheet && !have.iter().any(|h| h.kind == *target) {
-                    return Err(Refusal::ReferenceTargetUnknown(format!("{field}->{target}")));
+                    return Err(Refusal::ReferenceTargetUnknown(format!(
+                        "{field}->{target}"
+                    )));
                 }
             }
             let title = snake(&kind.title, limits.max_name)?;
-            let text_field = top
-                .fields
-                .iter()
-                .any(|(c, t, _)| *c == title && matches!(t, FieldType::Text | FieldType::FreeText | FieldType::Ref));
+            let text_field = top.fields.iter().any(|(c, t, _)| {
+                *c == title && matches!(t, FieldType::Text | FieldType::FreeText | FieldType::Ref)
+            });
             if !text_field {
                 return Err(Refusal::MissingField(kind.title.clone()));
             }
@@ -208,5 +209,18 @@ impl ObjectHost {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .push(prefix);
         Ok(())
+    }
+
+    /// The host setting for the bounds of a module's sheet. Every number is cut to the compiled ceiling ([`Limits::default`]).
+    #[must_use]
+    pub fn with_limits(mut self, limits: crate::Limits) -> Self {
+        let top = crate::Limits::default();
+        self.limits = crate::Limits {
+            max_modules: limits.max_modules.min(top.max_modules),
+            max_tables: limits.max_tables.min(top.max_tables),
+            max_fields: limits.max_fields.min(top.max_fields),
+            max_name: limits.max_name.min(top.max_name),
+        };
+        self
     }
 }

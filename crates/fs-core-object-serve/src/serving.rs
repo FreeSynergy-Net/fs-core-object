@@ -1,4 +1,6 @@
 //! The dispatch: a call of a module word to the host, and the answer back.
+//!
+//! Pattern: Adapter - a module word of the contract is dispatched to the host and the answer goes back.
 
 use fs_core_command::{Command, Mode, Target, decode};
 use fs_core_connector::{Answer, Handler};

@@ -1,5 +1,7 @@
 //! The small pieces of the change words: the removal markers, the merge of given fields into a current row, the part rows and the
 //! requirement of the record itself.
+//!
+//! Pattern: Builder - the pieces of a change unit, built from the given fields and the current row.
 
 use fs_core_value::{ObjectId, PersonRef};
 use fs_objects::codec::id_value;

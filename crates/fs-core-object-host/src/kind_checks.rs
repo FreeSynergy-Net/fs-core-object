@@ -1,4 +1,6 @@
 //! The checks of kinds as a set: every name has a wire spelling, a table belongs to one kind or part.
+//!
+//! Pattern: Specification - rules a set of kinds must satisfy, checked as functions.
 
 use crate::Refusal;
 use crate::kind_data::KindData;

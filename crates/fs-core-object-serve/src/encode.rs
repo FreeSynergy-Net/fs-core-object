@@ -1,4 +1,6 @@
 //! The answers in the shapes of the contract.
+//!
+//! Pattern: Adapter - the host answers become the shapes of the contract.
 
 use fs_core_contract::common_capnp::cursor;
 use fs_core_contract::records_capnp::{page, write_result};

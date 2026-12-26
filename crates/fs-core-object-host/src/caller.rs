@@ -1,4 +1,6 @@
 //! The person behind a verified call: the one thing the host takes from a door stamp, and nothing from anywhere else.
+//!
+//! Pattern: Adapter - a verified call becomes the one person the host acts for.
 
 use fs_core_contract::Acting;
 use fs_core_door_client::Verified;

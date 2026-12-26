@@ -1,4 +1,6 @@
 //! `KindData`: the one type of a kind, with the builder methods a test or a sheet reader uses.
+//!
+//! Pattern: Value Object with a Builder - plain data about a kind, built by chained methods.
 
 use fs_core_format_sheet::{AiAccess, Sees, WordSet};
 use fs_objects::Table;
@@ -46,7 +48,12 @@ impl KindData {
             parts: Vec::new(),
             refs: Vec::new(),
             sees: Sees::Owner,
-            sets: vec![WordSet::Records, WordSet::Trash, WordSet::Versions, WordSet::Read],
+            sets: vec![
+                WordSet::Records,
+                WordSet::Trash,
+                WordSet::Versions,
+                WordSet::Read,
+            ],
             ai_access: AiAccess::No,
         }
     }
@@ -84,7 +91,10 @@ impl KindData {
         if ok {
             Ok(())
         } else {
-            Err(crate::Refusal::WordNotOffered(format!("{}.{word}", self.kind)))
+            Err(crate::Refusal::WordNotOffered(format!(
+                "{}.{word}",
+                self.kind
+            )))
         }
     }
 

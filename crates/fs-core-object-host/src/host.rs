@@ -1,4 +1,6 @@
 //! The host: kinds as data, and the words `create` and `list` on the store.
+//!
+//! Pattern: Facade over the store (one object per host).
 
 use fs_core_value::ObjectId;
 use fs_core_value::PersonRef;
@@ -81,19 +83,6 @@ impl ObjectHost {
             limits: crate::Limits::default(),
             builds: tokio::sync::Mutex::new(0),
         })
-    }
-
-    /// The host setting for the bounds of a module's sheet. Every number is cut to the compiled ceiling ([`Limits::default`]).
-    #[must_use]
-    pub fn with_limits(mut self, limits: crate::Limits) -> Self {
-        let top = crate::Limits::default();
-        self.limits = crate::Limits {
-            max_modules: limits.max_modules.min(top.max_modules),
-            max_tables: limits.max_tables.min(top.max_tables),
-            max_fields: limits.max_fields.min(top.max_fields),
-            max_name: limits.max_name.min(top.max_name),
-        };
-        self
     }
 
     /// Adds a kind to a running host: the kind comes from a module's sheet, with no change to the host. The kind key must be new (a second
