@@ -46,6 +46,7 @@ fn unit<'a>(
         rows: vec![note_row(object, body)],
         changes: vec![change("body", body)],
         stamp: fs_objects::Stamp::default(),
+        requires: Vec::new(),
     }
 }
 
@@ -190,5 +191,89 @@ fn id_text_of(v: Value) -> String {
     match v {
         Value::Text(t) => t,
         other => panic!("{other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn a_requirement_that_does_not_hold_stops_the_whole_unit() {
+    use fs_core_value::{PersonRef, Reference};
+    use fs_objects::Require;
+    let s = store(&[]).await;
+    let (target, a) = (id(T0), actor());
+    let create = Put::Create {
+        kind: "Note",
+        name: "n",
+    };
+    put_and_log(&s, &unit(target, create, Kind::Create, &a, "t"))
+        .await
+        .unwrap();
+    let other = PersonRef {
+        id: Reference::parse("urn:uuid:01927f00-0000-7000-8000-0000000000b2").unwrap(),
+        ..a.clone()
+    };
+    let cases = [
+        (
+            Require {
+                object: target,
+                kind: "Note",
+                owner: Some(&a),
+            },
+            true,
+        ),
+        (
+            Require {
+                object: target,
+                kind: "Note",
+                owner: None,
+            },
+            true,
+        ),
+        (
+            Require {
+                object: target,
+                kind: "Note",
+                owner: Some(&other),
+            },
+            false,
+        ),
+        (
+            Require {
+                object: target,
+                kind: "Other",
+                owner: None,
+            },
+            false,
+        ),
+        (
+            Require {
+                object: id(T0 + 9),
+                kind: "Note",
+                owner: None,
+            },
+            false,
+        ),
+    ];
+    let mut written = 1;
+    for (n, (need, holds)) in cases.into_iter().enumerate() {
+        let make = Put::Create {
+            kind: "Note",
+            name: "x",
+        };
+        let mut u = unit(
+            id(T0 + 100 + i64::try_from(n).unwrap()),
+            make,
+            Kind::Create,
+            &a,
+            "x",
+        );
+        u.requires = vec![need];
+        let r = put_and_log(&s, &u).await;
+        if holds {
+            r.unwrap();
+            written += 1;
+        } else {
+            assert!(matches!(r, Err(Error::NotFound(_))), "case {n}");
+        }
+        assert_eq!(count(&s, "objects").await, written, "case {n}");
     }
 }

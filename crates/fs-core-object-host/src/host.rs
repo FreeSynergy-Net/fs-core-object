@@ -1,13 +1,14 @@
 //! The host: kinds as data, and the words `create` and `list` on the store.
 
 use fs_core_value::ObjectId;
+use fs_core_value::PersonRef;
 use fs_objects::codec::id_value;
 use fs_objects::log::Kind;
 use fs_objects::read::{Cursor, Sight, list};
-use fs_objects::{Put, RowWrite, Stamp, Store, Table, Unit, new_id, put_and_log};
+use fs_objects::{Put, Require, RowWrite, Stamp, Store, Table, Unit, new_id, put_and_log};
 use turso::Value;
 
-use crate::parts::{self, PartSpec};
+use crate::parts::{self, PartSpec, RefSpec};
 use crate::{Refusal, caller};
 use fs_core_door_client::{Verified, WriteGrant};
 
@@ -24,6 +25,10 @@ pub struct KindSpec {
     pub read_only: &'static [&'static str],
     /// The owned parts of a record: child tables written and shown with their parent.
     pub parts: &'static [PartSpec],
+    /// The kind each reference field points at; a reference field with no entry is refused (fail closed).
+    pub refs: &'static [RefSpec],
+    /// Every caller may refer to a record of this kind (a shared kind: a language, a theme); other kinds are referred to by their owner only.
+    pub shared: bool,
 }
 
 /// What `create` made.
@@ -92,10 +97,7 @@ impl ObjectHost {
         let spec = self.kind(kind)?;
         let actor = &caller::person(grant.call())?;
         let sorted = parts::sort(spec, given)?;
-        {
-            let c = self.store.read().await;
-            parts::check_references(&c, &parts::references(spec, &sorted), actor).await?;
-        }
+        let requires = self.requirements(spec, &sorted, actor)?;
         let object = new_id(now)?;
         let record = new_id(now)?;
         let ids = [("id", id_value(record)), ("object", id_value(object))];
@@ -143,12 +145,47 @@ impl ObjectHost {
             rows,
             changes,
             stamp: Stamp::default(),
+            requires,
         };
-        let revision = put_and_log(&self.store, &unit).await?;
+        let revision = put_and_log(&self.store, &unit).await.map_err(|e| match e {
+            // A reference is checked inside the write: absent, trashed, another kind and not seen answer the same.
+            fs_objects::Error::NotFound(_) => Refusal::ReferenceUnseen(String::new()),
+            other => other.into(),
+        })?;
         Ok(Created {
             id: object,
             revision: revision.number(),
         })
+    }
+
+    /// What the unit must find at the time of the write for each reference field: the declared kind, owned by the caller unless the
+    /// target kind is shared. A reference field with no declared kind, or a malformed id, is refused here.
+    fn requirements<'a>(
+        &self,
+        spec: &KindSpec,
+        sorted: &parts::Sorted,
+        actor: &'a PersonRef,
+    ) -> Result<Vec<Require<'a>>, Refusal> {
+        let mut out = Vec::new();
+        for (name, generic, typed) in parts::references(spec, sorted) {
+            let declared = spec
+                .refs
+                .iter()
+                .find(|r| r.field == generic)
+                .ok_or_else(|| Refusal::FieldTypeUnsupported(name.clone()))?;
+            let object = fs_objects::codec::parse_id(&typed)
+                .ok_or_else(|| Refusal::ReferenceUnseen(name.clone()))?;
+            let shared = self
+                .kinds
+                .iter()
+                .any(|k| k.kind == declared.target && k.shared);
+            out.push(Require {
+                object,
+                kind: declared.target,
+                owner: (!shared).then_some(actor),
+            });
+        }
+        Ok(out)
     }
 
     /// The live records of `kind` that the person of `call` owns, in name order, `limit` at most, after `after`.

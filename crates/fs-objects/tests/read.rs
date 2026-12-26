@@ -53,6 +53,7 @@ async fn make(
             }],
             changes: vec![],
             stamp: fs_objects::Stamp::default(),
+            requires: Vec::new(),
         },
     )
     .await

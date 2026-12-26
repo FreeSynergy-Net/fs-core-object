@@ -31,6 +31,7 @@ fn unit<'a>(
         }],
         changes: vec![],
         stamp,
+        requires: Vec::new(),
     }
 }
 

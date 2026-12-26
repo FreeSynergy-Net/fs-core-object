@@ -8,9 +8,10 @@
 use fs_core_value::{ObjectId, PersonRef, Revision};
 use turso::Value;
 
+use super::codec::{id_value, text};
 use super::conn::Conn;
 use super::envelope;
-use super::error::Result;
+use super::error::{Error, Result};
 use super::log::{FieldChange, Kind, log_stamped};
 use super::spec::Table;
 use super::stamp::Stamp;
@@ -46,6 +47,19 @@ pub struct RowWrite<'a> {
     pub values: Vec<Value>,
 }
 
+/// A precondition checked INSIDE the transaction: the object must be live, of this kind and (when `owner` is set) owned by that person.
+/// A reference a unit writes is only valid if its target is, at the moment of the write; writers are serialised, so the target cannot be
+/// trashed between the check and the commit.
+#[derive(Clone, Debug)]
+pub struct Require<'a> {
+    /// The object the unit refers to.
+    pub object: ObjectId,
+    /// The kind it must have.
+    pub kind: &'a str,
+    /// Who must own it; `None` = anyone (a kind everybody may refer to).
+    pub owner: Option<&'a PersonRef>,
+}
+
 /// One unit of write.
 #[derive(Clone, Debug)]
 pub struct Unit<'a> {
@@ -65,9 +79,29 @@ pub struct Unit<'a> {
     pub changes: Vec<FieldChange>,
     /// Where the change came from, its command, run and step; the revision after the write is filled in by `put_and_log`.
     pub stamp: Stamp,
+    /// The objects this unit refers to; each must hold at the time of the write, else `NotFound` (the same answer for absent, trashed,
+    /// another kind and not owned) and nothing is written.
+    pub requires: Vec<Require<'a>>,
+}
+
+async fn require(c: &Conn<'_>, r: &Require<'_>) -> Result<()> {
+    let mut sql =
+        "SELECT 1 FROM objects o WHERE o.id = ? AND o.type = ? AND o.deleted IS NULL".to_owned();
+    let mut params = vec![id_value(r.object), text(r.kind)];
+    if let Some(owner) = r.owner {
+        sql.push_str(" AND o.attributed_to_id = ?");
+        params.push(text(&owner.id.canonical()));
+    }
+    if c.query(&sql, params).await?.is_empty() {
+        return Err(Error::NotFound(r.object));
+    }
+    Ok(())
 }
 
 async fn apply(c: &Conn<'_>, u: &Unit<'_>) -> Result<Revision> {
+    for r in &u.requires {
+        require(c, r).await?;
+    }
     let revision = match u.put {
         Put::Create { kind, name } => {
             envelope::insert(c, u.object, kind, name, u.actor, u.now).await?;

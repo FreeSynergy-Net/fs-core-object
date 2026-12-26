@@ -35,6 +35,8 @@ const SPEC: KindSpec = KindSpec {
     title: "title",
     read_only: &[],
     parts: &[],
+    refs: &[],
+    shared: false,
 };
 
 async fn host() -> ObjectHost {
@@ -204,6 +206,8 @@ async fn a_derived_column_given_by_the_caller_is_refused_and_nothing_is_stored()
             title: "title",
             read_only: &[],
             parts: &[],
+            refs: &[],
+            shared: false,
         }],
     );
     let refused = h

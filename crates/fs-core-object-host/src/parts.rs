@@ -216,19 +216,31 @@ pub(crate) async fn shown_parts(
     Ok(out)
 }
 
-/// The reference fields of a create: the name as the caller spelled it and the text of the target.
-pub(crate) fn references(spec: &KindSpec, sorted: &Sorted) -> Vec<(String, String)> {
+/// The declared target of a reference field: which kind it must point at.
+#[derive(Clone, Copy, Debug)]
+pub struct RefSpec {
+    /// The field, in kebab form: a top field (`parent`) or a part field of every number (`<part>-*-<field>`).
+    pub field: &'static str,
+    /// The kind of the object it points at.
+    pub target: &'static str,
+}
+
+/// The reference fields of a create: the name as the caller spelled it, the generic name (`<part>-*-<field>`) and the target text.
+pub(crate) fn references(spec: &KindSpec, sorted: &Sorted) -> Vec<(String, String, String)> {
     let mut out = Vec::new();
     for (name, typed) in &sorted.top {
         if is_ref(spec.table, name) {
-            out.push((kebab(name), typed.clone()));
+            let k = kebab(name);
+            out.push((k.clone(), k, typed.clone()));
         }
     }
     for g in &sorted.parts {
         for (name, typed) in &g.fields {
             if is_ref(g.part.table, name) {
+                let k = kebab(name);
                 out.push((
-                    format!("{}-{}-{}", g.part.name, g.number, kebab(name)),
+                    format!("{}-{}-{k}", g.part.name, g.number),
+                    format!("{}-*-{k}", g.part.name),
                     typed.clone(),
                 ));
             }
@@ -242,26 +254,4 @@ fn is_ref(table: &Table, name: &str) -> bool {
         .cols
         .iter()
         .any(|c| c.name == name && matches!(c.logical, fs_objects::Logical::Ref))
-}
-
-/// Every referenced object must be live and owned by `actor`; absent, trashed and not-seen answer the same.
-pub(crate) async fn check_references(
-    c: &Conn<'_>,
-    refs: &[(String, String)],
-    actor: &fs_core_value::PersonRef,
-) -> Result<(), Refusal> {
-    for (name, typed) in refs {
-        let unseen = || Refusal::ReferenceUnseen(name.clone());
-        let id = fs_objects::codec::parse_id(typed).ok_or_else(unseen)?;
-        let rows = c
-            .query(
-                "SELECT 1 FROM objects o WHERE o.id = ? AND o.deleted IS NULL AND o.attributed_to_id = ?",
-                vec![fs_objects::codec::id_value(id), text(&actor.id.canonical())],
-            )
-            .await?;
-        if rows.is_empty() {
-            return Err(unseen());
-        }
-    }
-    Ok(())
 }

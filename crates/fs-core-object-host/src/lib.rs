@@ -21,5 +21,5 @@ mod parts;
 mod refusal;
 
 pub use host::{Created, KindSpec, ObjectHost, RecordRow, RecordsPage};
-pub use parts::PartSpec;
+pub use parts::{PartSpec, RefSpec};
 pub use refusal::Refusal;

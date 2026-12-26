@@ -47,6 +47,8 @@ pub fn serving_with(rt: &Runtime, decide: Box<dyn Decide>) -> Serving {
             title: "title",
             read_only: &[],
             parts: &[],
+            refs: &[],
+            shared: false,
         }],
     );
     Serving::new(

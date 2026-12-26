@@ -55,6 +55,8 @@ fn serving(rt: &Runtime) -> Serving {
             title: "title",
             read_only: &[],
             parts: &[],
+            refs: &[],
+            shared: false,
         }],
     );
     Serving::new(

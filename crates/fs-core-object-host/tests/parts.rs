@@ -1,6 +1,6 @@
 //! Owned parts and field names: parts are written and shown with their record, names are kebab, read-only fields are refused.
 
-use fs_core_object_host::{KindSpec, ObjectHost, PartSpec};
+use fs_core_object_host::{KindSpec, ObjectHost, PartSpec, RefSpec};
 use fs_objects::spec::Logical::{Int, Ref, Text, Utc};
 use fs_objects::{Col, Domain, Step, Store, Table};
 
@@ -24,6 +24,7 @@ const PLAN: Table = Table {
         Col::opt("due_date", Utc),
         Col::opt("status", Text),
         Col::opt("parent", Ref),
+        Col::opt("tag", Ref),
     ],
     constraints: &[
         "PRIMARY KEY (id)",
@@ -56,6 +57,41 @@ const PLAN_SPEC: KindSpec = KindSpec {
         table: &STEP,
         max: 3,
     }],
+    refs: &[
+        RefSpec {
+            field: "parent",
+            target: "Plan",
+        },
+        RefSpec {
+            field: "tag",
+            target: "Tag",
+        },
+    ],
+    shared: false,
+};
+
+const TAG: Table = Table {
+    name: "plans_tag",
+    cols: &[
+        Col::req("id", Ref),
+        Col::req("object", Ref),
+        Col::req("title", Text),
+    ],
+    constraints: &[
+        "PRIMARY KEY (id)",
+        "FOREIGN KEY (object) REFERENCES objects(id) ON DELETE CASCADE",
+    ],
+    indexes: &[],
+};
+/// A shared kind: every caller may refer to a tag, whoever owns it.
+const TAG_SPEC: KindSpec = KindSpec {
+    kind: "Tag",
+    table: &TAG,
+    title: "title",
+    read_only: &[],
+    parts: &[],
+    refs: &[],
+    shared: true,
 };
 
 async fn plans() -> ObjectHost {
@@ -63,11 +99,11 @@ async fn plans() -> ObjectHost {
     let domain = Domain::new(
         "plans",
         "plans",
-        &[PLAN, STEP],
-        &[Step::Create(&[PLAN, STEP])],
+        &[PLAN, STEP, TAG],
+        &[Step::Create(&[PLAN, STEP, TAG])],
     );
     store.register_domain(&domain, 0).await.unwrap();
-    ObjectHost::new(store, vec![PLAN_SPEC])
+    ObjectHost::new(store, vec![PLAN_SPEC, TAG_SPEC])
 }
 
 #[tokio::test]
@@ -197,4 +233,39 @@ async fn a_reference_to_an_absent_or_unseen_record_gets_the_same_refusal() {
         h.list_as("Plan", 1, None, 10).await.unwrap().records.len(),
         2
     );
+}
+
+#[tokio::test]
+async fn a_reference_must_have_the_declared_kind_and_a_shared_kind_is_referred_to_by_everyone() {
+    let h = plans().await;
+    let tag = h
+        .create_as("Tag", &fields(&[("title", "urgent")]), 2, T0)
+        .await
+        .unwrap();
+    let plan = h
+        .create_as("Plan", &fields(&[("title", "mine")]), 1, T0)
+        .await
+        .unwrap();
+    // A tag of another person: shared, so allowed.
+    let tagged = h
+        .create_as(
+            "Plan",
+            &fields(&[("title", "tagged"), ("tag", &tag.id.to_string())]),
+            1,
+            T0,
+        )
+        .await;
+    assert!(tagged.is_ok(), "a shared kind is referred to by everyone");
+    // The right id in the wrong field: a plan where a tag is declared, a tag where a plan is declared.
+    for (field, target) in [("tag", plan.id), ("parent", tag.id)] {
+        let r = h
+            .create_as(
+                "Plan",
+                &fields(&[("title", "wrong"), (field, &target.to_string())]),
+                1,
+                T0,
+            )
+            .await;
+        assert_eq!(r.unwrap_err().code(), "reference-unseen", "{field}");
+    }
 }
