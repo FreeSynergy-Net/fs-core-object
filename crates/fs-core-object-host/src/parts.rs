@@ -55,7 +55,7 @@ pub(crate) struct Sorted {
     pub(crate) parts: Vec<Group>,
 }
 
-fn column(table: &'static Table, name: &str) -> Option<&'static Col> {
+pub(crate) fn column(table: &'static Table, name: &str) -> Option<&'static Col> {
     table
         .cols
         .iter()
@@ -108,7 +108,7 @@ pub(crate) fn sort(spec: &KindData, given: &[(String, String)]) -> Result<Sorted
 }
 
 /// A name the kind lists as read-only: the exact name, or for a part field `<part>-*-<field>` (every number at once).
-fn is_read_only(spec: &KindData, name: &str) -> bool {
+pub(crate) fn is_read_only(spec: &KindData, name: &str) -> bool {
     if spec.read_only.iter().any(|r| r == name) {
         return true;
     }
