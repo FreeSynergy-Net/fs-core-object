@@ -4,8 +4,9 @@
 //! `create` checks every field against its column, writes the envelope, the record row and the activity in ONE unit, and says the
 //! id and the revision. `list` pages the live records of a kind by name and shows their fields as text.
 //!
-//! The host knows no wire form and no caller type: the caller (the serving layer) hands in the actor as a [`PersonRef`] and the
-//! time in milliseconds, and turns [`Created`] and [`RecordsPage`] into the answer. Refusals are [`Refusal`] with a stable code.
+//! The host knows no wire form. Who acts comes ONLY from the door's `Verified` call: a write takes the `WriteGrant` (so it cannot run
+//! on a stamp fit only for reading), a list takes the `Verified`; the person and the sight are built inside, never handed in. The
+//! caller gives the time in milliseconds and turns [`Created`] and [`RecordsPage`] into the answer. Refusals are [`Refusal`] with a stable code.
 //!
 //! Pattern: Facade over the store (one object per host), Value object (`KindSpec`, `Created`, `RecordsPage`).
 
@@ -13,6 +14,7 @@
 #![warn(clippy::pedantic)]
 #![allow(clippy::missing_errors_doc, clippy::must_use_candidate)]
 
+mod caller;
 mod fields;
 mod host;
 mod parts;

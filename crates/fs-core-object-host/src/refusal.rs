@@ -10,8 +10,14 @@ pub enum Refusal {
     UnknownKind,
     /// A field that the kind does not have.
     UnknownField(String),
+    /// The stamp acts for another person: not served until the intersection of both rights exists.
+    DelegatedNotServed,
+    /// The actor is not a person (an AI, a machine, a run): nothing is written or read for it.
+    ActorNotPerson,
     /// A field only the module's own words write.
     ReadOnly(String),
+    /// A reference field points at an object that is absent, trashed or not seen by the caller (one answer for all three).
+    ReferenceUnseen(String),
     /// A required field nobody said.
     MissingField(String),
     /// The field has a column type the host does not write yet.
@@ -29,7 +35,10 @@ impl Refusal {
         match self {
             Self::UnknownKind => "kind-unknown",
             Self::UnknownField(_) => "field-unknown",
+            Self::DelegatedNotServed => "delegated-not-served",
+            Self::ActorNotPerson => "actor-not-a-person",
             Self::ReadOnly(_) => "field-read-only",
+            Self::ReferenceUnseen(_) => "reference-unseen",
             Self::MissingField(_) => "field-missing",
             Self::FieldTypeUnsupported(_) => "field-type-unsupported",
             Self::Invalid(_) => "value-invalid",

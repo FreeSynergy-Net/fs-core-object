@@ -1,14 +1,15 @@
 //! The host: kinds as data, and the words `create` and `list` on the store.
 
-use fs_core_value::{ObjectId, PersonRef};
+use fs_core_value::ObjectId;
 use fs_objects::codec::id_value;
 use fs_objects::log::Kind;
 use fs_objects::read::{Cursor, Sight, list};
 use fs_objects::{Put, RowWrite, Stamp, Store, Table, Unit, new_id, put_and_log};
 use turso::Value;
 
-use crate::Refusal;
 use crate::parts::{self, PartSpec};
+use crate::{Refusal, caller};
+use fs_core_door_client::{Verified, WriteGrant};
 
 /// What the host knows about one kind: data, never code.
 #[derive(Clone, Copy, Debug)]
@@ -76,7 +77,7 @@ impl ObjectHost {
             .ok_or(Refusal::UnknownKind)
     }
 
-    /// Makes a record of `kind` with `given` fields (kebab `name`, `text`), as `actor`, at `now` (milliseconds).
+    /// Makes a record of `kind` with `given` fields (kebab `name`, `text`), as the person of `grant`, at `now` (milliseconds).
     ///
     /// Every field must be a column of the kind's table (its name in kebab form; not `id`, `object` or a derived column) or a field of an
     /// owned part (`<part>-<n>-<field>`); a field the kind lists as read-only is refused; a required column nobody gave is refused; every
@@ -85,11 +86,16 @@ impl ObjectHost {
         &self,
         kind: &str,
         given: &[(String, String)],
-        actor: &PersonRef,
+        grant: &WriteGrant<'_>,
         now: i64,
     ) -> Result<Created, Refusal> {
         let spec = self.kind(kind)?;
+        let actor = &caller::person(grant.call())?;
         let sorted = parts::sort(spec, given)?;
+        {
+            let c = self.store.read().await;
+            parts::check_references(&c, &parts::references(spec, &sorted), actor).await?;
+        }
         let object = new_id(now)?;
         let record = new_id(now)?;
         let ids = [("id", id_value(record)), ("object", id_value(object))];
@@ -145,17 +151,18 @@ impl ObjectHost {
         })
     }
 
-    /// The live records of `kind` that `sight` allows, in name order, `limit` at most, after `after`.
+    /// The live records of `kind` that the person of `call` owns, in name order, `limit` at most, after `after`.
     pub async fn list(
         &self,
         kind: &str,
-        sight: &Sight,
+        call: &Verified,
         after: Option<&Cursor>,
         limit: usize,
     ) -> Result<RecordsPage, Refusal> {
         let spec = self.kind(kind)?;
+        let sight = Sight::Owners(vec![caller::person(call)?]);
         let c = self.store.read().await;
-        let page = list(&c, spec.kind, sight, after, limit).await?;
+        let page = list(&c, spec.kind, &sight, after, limit).await?;
         let mut records = Vec::with_capacity(page.items.len());
         for item in page.items {
             let mut values = parts::shown(&c, spec.table, "", &item.id).await?;

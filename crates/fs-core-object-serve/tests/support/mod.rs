@@ -1,0 +1,110 @@
+//! Shared by the tests of the host and the serving layer: a REAL door client, a signed stamp and the `Verified` it makes.
+
+#![allow(dead_code)]
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use ed25519_dalek::{Signer, SigningKey};
+use fs_core_contract::canonical::{DOMAIN_TAG, encode};
+use fs_core_contract::names::HostName;
+use fs_core_contract::{
+    Acting, BootId, ConnectionId, PeerFacts, Stamp, StampParts, Ticks, TicksSource,
+};
+use fs_core_door_client::{
+    ConnectionFacts, DoorClient, EPOCH_DOMAIN_TAG, Signed, SignedEpoch, Verified, epoch_bytes,
+};
+use fs_core_value::{CheckedName, Reference};
+
+struct Clock;
+
+impl TicksSource for Clock {
+    fn boot(&self) -> Option<BootId> {
+        BootId::parse("boot-1").ok()
+    }
+    fn now(&self) -> Option<Ticks> {
+        Some(ms(200_000))
+    }
+}
+
+fn ms(millis: u64) -> Ticks {
+    Ticks::since_boot(Duration::from_millis(millis))
+}
+
+fn peer() -> PeerFacts {
+    PeerFacts {
+        uid: 1000,
+        pid: 42,
+        started: ms(5),
+    }
+}
+
+fn key() -> SigningKey {
+    SigningKey::from_bytes(&[7; 32])
+}
+
+pub fn person(n: u8) -> Reference {
+    Reference::parse(&format!("urn:uuid:01927f00-0000-7000-8000-0000000000a{n}")).unwrap()
+}
+
+fn parts(caller: Reference) -> StampParts {
+    StampParts {
+        caller,
+        acting: Acting::Person,
+        seat: None,
+        delegated: None,
+        audience: HostName::parse("host-x").unwrap(),
+        home: None,
+        peer: peer(),
+        connection: ConnectionId::from_bytes([9; 16]),
+        boot: BootId::parse("boot-1").unwrap(),
+        issued: ms(100_000),
+        expiry: ms(400_000),
+        rights_epoch: 3,
+        nonce: vec![1; 16],
+        protected: Vec::new(),
+    }
+}
+
+fn signed(p: StampParts) -> Signed {
+    let bytes = encode(&Stamp::from_parts(p)).unwrap();
+    let mut message = DOMAIN_TAG.as_bytes().to_vec();
+    message.extend_from_slice(&bytes);
+    Signed {
+        bytes,
+        signature: key().sign(&message).to_bytes(),
+    }
+}
+
+/// The door client of the tests, with a fresh epoch event heard (so writes are open), and the stamp it verifies.
+fn verified_with(p: StampParts, writes_open: bool) -> Verified {
+    let door = DoorClient::new(key().verifying_key(), "host-x", Arc::new(Clock));
+    if writes_open {
+        let bytes = epoch_bytes(&BootId::parse("boot-1").unwrap(), 3, ms(190_000)).unwrap();
+        let mut message = EPOCH_DOMAIN_TAG.as_bytes().to_vec();
+        message.extend_from_slice(&bytes);
+        door.hear_epoch(&SignedEpoch {
+            bytes,
+            signature: key().sign(&message).to_bytes(),
+        })
+        .unwrap();
+    }
+    let facts = ConnectionFacts {
+        connection: ConnectionId::from_bytes([9; 16]),
+        peer: peer(),
+    };
+    door.verify(&facts, Some(&signed(p))).unwrap()
+}
+
+/// A verified call of person `n` acting as `acting`, delegated for `for_person` when given, with writes open or stopped.
+pub fn call(n: u8, acting: Acting, for_person: Option<u8>, writes_open: bool) -> Verified {
+    let mut p = parts(person(n));
+    p.acting = acting;
+    p.delegated = for_person.map(person);
+    verified_with(p, writes_open)
+}
+
+/// The usual call: person `n` acting as a person with writes open.
+pub fn me(n: u8) -> Verified {
+    call(n, Acting::Person, None, true)
+}

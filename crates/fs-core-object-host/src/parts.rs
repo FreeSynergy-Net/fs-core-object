@@ -56,7 +56,7 @@ pub(crate) fn sort(spec: &KindSpec, given: &[(String, String)]) -> Result<Sorted
         parts: Vec::new(),
     };
     for (name, typed) in given {
-        if spec.read_only.contains(&name.as_str()) {
+        if is_read_only(spec, name) {
             return Err(Refusal::ReadOnly(name.clone()));
         }
         let unknown = || Refusal::UnknownField(name.clone());
@@ -89,12 +89,34 @@ pub(crate) fn sort(spec: &KindSpec, given: &[(String, String)]) -> Result<Sorted
     Ok(out)
 }
 
+/// A name the kind lists as read-only: the exact name, or for a part field `<part>-*-<field>` (every number at once).
+fn is_read_only(spec: &KindSpec, name: &str) -> bool {
+    if spec.read_only.contains(&name) {
+        return true;
+    }
+    spec.parts.iter().any(|p| {
+        let Some(rest) = name.strip_prefix(p.name).and_then(|r| r.strip_prefix('-')) else {
+            return false;
+        };
+        rest.split_once('-').is_some_and(|(n, field)| {
+            n.parse::<u32>().is_ok()
+                && spec
+                    .read_only
+                    .contains(&format!("{}-*-{field}", p.name).as_str())
+        })
+    })
+}
+
 /// `<part>-<n>-<field>`: the part, its number (1 to `max`) and the column.
 fn part_field(spec: &KindSpec, name: &str) -> Option<(&'static PartSpec, u32, &'static Col)> {
     spec.parts.iter().find_map(|p| {
         let rest = name.strip_prefix(p.name)?.strip_prefix('-')?;
         let (n, field) = rest.split_once('-')?;
         let number: u32 = n.parse().ok().filter(|n| (1..=p.max).contains(n))?;
+        // One spelling per number: `step-01-title` is not `step-1-title`.
+        if number.to_string() != n {
+            return None;
+        }
         Some((p, number, column(p.table, field)?))
     })
 }
@@ -192,4 +214,54 @@ pub(crate) async fn shown_parts(
         }
     }
     Ok(out)
+}
+
+/// The reference fields of a create: the name as the caller spelled it and the text of the target.
+pub(crate) fn references(spec: &KindSpec, sorted: &Sorted) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for (name, typed) in &sorted.top {
+        if is_ref(spec.table, name) {
+            out.push((kebab(name), typed.clone()));
+        }
+    }
+    for g in &sorted.parts {
+        for (name, typed) in &g.fields {
+            if is_ref(g.part.table, name) {
+                out.push((
+                    format!("{}-{}-{}", g.part.name, g.number, kebab(name)),
+                    typed.clone(),
+                ));
+            }
+        }
+    }
+    out
+}
+
+fn is_ref(table: &Table, name: &str) -> bool {
+    table
+        .cols
+        .iter()
+        .any(|c| c.name == name && matches!(c.logical, fs_objects::Logical::Ref))
+}
+
+/// Every referenced object must be live and owned by `actor`; absent, trashed and not-seen answer the same.
+pub(crate) async fn check_references(
+    c: &Conn<'_>,
+    refs: &[(String, String)],
+    actor: &fs_core_value::PersonRef,
+) -> Result<(), Refusal> {
+    for (name, typed) in refs {
+        let unseen = || Refusal::ReferenceUnseen(name.clone());
+        let id = fs_objects::codec::parse_id(typed).ok_or_else(unseen)?;
+        let rows = c
+            .query(
+                "SELECT 1 FROM objects o WHERE o.id = ? AND o.deleted IS NULL AND o.attributed_to_id = ?",
+                vec![fs_objects::codec::id_value(id), text(&actor.id.canonical())],
+            )
+            .await?;
+        if rows.is_empty() {
+            return Err(unseen());
+        }
+    }
+    Ok(())
 }

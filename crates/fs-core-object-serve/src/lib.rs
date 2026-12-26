@@ -13,10 +13,7 @@
 #![warn(clippy::pedantic)]
 #![allow(clippy::missing_errors_doc, clippy::must_use_candidate)]
 
-mod call;
 mod encode;
 mod serving;
-#[cfg(test)]
-mod tests;
 
 pub use serving::{Decide, Served, Serving};
