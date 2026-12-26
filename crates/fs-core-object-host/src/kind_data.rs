@@ -129,14 +129,17 @@ impl KindData {
         self
     }
 
-    /// The generic word `word` is offered when the kind lists a word set that holds it: `create` and `update` need `Records`, `delete`
-    /// (it moves a record to the trash) and `restore` need `Trash`, `list` needs `Records` or `Read`.
+    /// The generic word `word` is offered when a word set of the kind holds it: the table is the format crate's `SET_WORDS` (`create` and
+    /// `update` need `Records`, `delete` and `restore` need `Trash`, `list` needs `Records` or `Read`, `versions` needs `Versions`), the
+    /// read word of the parts (`items`) needs `Records` or `Read`, and a word in no table is not offered.
     pub(crate) fn offers(&self, word: &'static str) -> Result<(), crate::Refusal> {
-        let has = |set: WordSet| self.sets.contains(&set);
-        let ok = match word {
-            "create" | "update" => has(WordSet::Records),
-            "delete" | "restore" => has(WordSet::Trash),
-            _ => has(WordSet::Records) || has(WordSet::Read),
+        let held = |set: &WordSet| self.sets.contains(set);
+        let ok = if fs_format_fsp::PART_READ_WORDS.contains(&word) {
+            held(&WordSet::Records) || held(&WordSet::Read)
+        } else {
+            fs_format_fsp::SET_WORDS
+                .iter()
+                .any(|(set, words)| held(set) && words.contains(&word))
         };
         if ok {
             Ok(())
