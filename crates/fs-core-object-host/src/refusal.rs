@@ -144,6 +144,10 @@ pub enum Refusal {
     CopyExists,
     /// The kind is not a layered kind (it has no shelf).
     NotLayered(String),
+    /// The layer of this entry is not the actor's to change (a shipped entry nobody changes; an installation entry only its owner).
+    LayerReadOnly,
+    /// The person has an own entry for this slot in the trash: restore or purge it first (the id is named).
+    CopyInTrash(fs_core_value::ObjectId),
     /// The store cannot do it now.
     Unavailable,
 }
@@ -220,6 +224,8 @@ impl Refusal {
             Self::LayeredIndexMissing(_) => "layered-index-missing",
             Self::CopyExists => "copy-exists",
             Self::NotLayered(_) => "not-layered",
+            Self::LayerReadOnly => "layer-read-only",
+            Self::CopyInTrash(_) => "copy-in-trash",
             Self::Unavailable => "store-unavailable",
         }
     }
