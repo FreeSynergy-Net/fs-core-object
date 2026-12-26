@@ -44,11 +44,25 @@ entry_table!(
     &["CREATE UNIQUE INDEX lay_entry_unique ON lay_entry (title, layer, holder)"]
 );
 entry_table!(BARE, "lay_bare", &[]);
+const STEP: Table = Table {
+    name: "lay_step",
+    cols: &[
+        Col::req("id", Ref),
+        Col::req("object", Ref),
+        Col::req("position", Int),
+        Col::req("label", Text),
+    ],
+    constraints: &[
+        "PRIMARY KEY (id)",
+        "FOREIGN KEY (object) REFERENCES objects(id) ON DELETE CASCADE",
+    ],
+    indexes: &[],
+};
 const DOMAIN: Domain = Domain::new(
     "lay",
     "lay",
-    &[ENTRY, BARE],
-    &[Step::Create(&[ENTRY, BARE])],
+    &[ENTRY, BARE, STEP],
+    &[Step::Create(&[ENTRY, BARE, STEP])],
 );
 
 fn spec() -> LayerSpec {
@@ -65,6 +79,7 @@ fn spec() -> LayerSpec {
 pub(crate) fn shelf(table: &'static Table) -> KindData {
     let mut kind = KindData::new("Slot", table, "title")
         .layered(spec())
+        .part(crate::PartSpec::new("step", &STEP, 3))
         .secure();
     kind.name_columns = vec!["title".to_owned()];
     kind
