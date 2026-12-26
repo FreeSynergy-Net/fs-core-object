@@ -18,6 +18,10 @@ mod caller;
 mod change_rows;
 mod fields;
 mod host;
+mod item_place;
+mod item_plans;
+mod item_words;
+mod items;
 mod kind_checks;
 mod kind_data;
 mod module;
@@ -31,6 +35,7 @@ mod samples;
 mod update;
 
 pub use host::{Created, ObjectHost, RecordRow, RecordsPage};
+pub use items::Item;
 pub use kind_checks::{check_kinds, check_tables};
 pub use kind_data::KindData;
 pub use module_types::Limits;

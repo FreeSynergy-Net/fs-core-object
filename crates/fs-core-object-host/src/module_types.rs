@@ -14,6 +14,10 @@ pub struct Limits {
     pub max_fields: usize,
     /// The longest name, in bytes.
     pub max_name: usize,
+    /// How many times an item word retries when a racing writer moved the container's revision between its read and its write.
+    pub max_retries: usize,
+    /// The most items one page of `items` holds, whatever the caller asked for.
+    pub max_page: usize,
 }
 
 impl Default for Limits {
@@ -23,6 +27,8 @@ impl Default for Limits {
             max_tables: 64,
             max_fields: 64,
             max_name: 48,
+            max_retries: 3,
+            max_page: 100,
         }
     }
 }

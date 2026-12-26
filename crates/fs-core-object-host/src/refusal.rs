@@ -26,6 +26,14 @@ pub enum Refusal {
     ModuleExists(String),
     /// A kind is added to a module that is not registered.
     ModuleUnknown(String),
+    /// The kind has no owned part of this name.
+    PartUnknown(String),
+    /// The container holds the most parts of this name it may.
+    PartFull(String),
+    /// No part of this id in this container (absent, another container's and not seen answer the same).
+    ItemUnseen,
+    /// A refusal of the container values: a cursor, an order key or a page limit.
+    Container(fs_object::ContainerError),
     /// Two kinds (or a kind and one of its parts) write the same table: their rows would mix.
     TableShared(String),
     /// A kind of this name is already served: a second description of it is refused.
@@ -71,6 +79,10 @@ impl Refusal {
             Self::ColumnName(_) => "column-name-invalid",
             Self::ModuleExists(_) => "module-exists",
             Self::ModuleUnknown(_) => "module-unknown",
+            Self::PartUnknown(_) => "part-unknown",
+            Self::PartFull(_) => "part-full",
+            Self::ItemUnseen => "item-unseen",
+            Self::Container(e) => e.code(),
             Self::TableShared(_) => "table-shared",
             Self::KindExists(_) => "kind-exists",
             Self::ReadOnly(_) => "field-read-only",

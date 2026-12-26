@@ -266,6 +266,8 @@ impl ObjectHost {
             max_tables: limits.max_tables.min(top.max_tables),
             max_fields: limits.max_fields.min(top.max_fields),
             max_name: limits.max_name.min(top.max_name),
+            max_retries: limits.max_retries.min(top.max_retries),
+            max_page: limits.max_page.min(top.max_page),
         };
         self
     }
