@@ -5,6 +5,9 @@
 //! written), and the part rules (unique, names, one-of, max) are verified on the END state of the whole batch: removing a card AND the
 //! connectors that name it passes where a lone remove answers `still-named`. One unit, one revision, one activity.
 //!
+//! A batch that removes every row and adds every row again can need up to twice the sum of the part maxima and is refused as too long: the
+//! caller splits it in two batches.
+//!
 //! The revision the unit expects is the one the FIRST load saw; a later change of the container makes the write answer `changed` and the
 //! batch runs again, bounded by `Limits::max_retries`. A row that a put made and a later operation of the same batch removed is not written,
 //! but the log of the unit keeps both changes (the batch is one activity that says what was asked).
@@ -110,11 +113,11 @@ impl ObjectHost {
             .map(|p| p.max as usize)
             .sum::<usize>()
             .clamp(1, MAX_BATCH);
-        let named_twice = ops.iter().enumerate().any(|(i, a)| {
-            ops[..i].iter().any(|b| {
-                a.part() == b.part() && a.item_id().is_some() && a.item_id() == b.item_id()
-            })
-        });
+        let mut named = std::collections::HashSet::new();
+        let named_twice = ops
+            .iter()
+            .filter_map(|o| o.item_id().map(|id| (o.part(), id)))
+            .any(|key| !named.insert(key));
         if ops.is_empty() || ops.len() > most || named_twice {
             return Err(Refusal::Invalid(vec![fs_objects::Problem {
                 field: "items".to_owned(),
