@@ -73,6 +73,13 @@ pub async fn host() -> ObjectHost {
     ObjectHost::new(store, vec![folder_kind(), file_kind()]).unwrap()
 }
 
+/// A host whose folders are a SHARED kind: every person sees every folder, by the one sight rule.
+pub async fn shared_host() -> ObjectHost {
+    let store = Store::open(":memory:", 0).await.unwrap();
+    store.register_domain(&DOMAIN, 0).await.unwrap();
+    ObjectHost::new(store, vec![folder_kind().shared(), file_kind()]).unwrap()
+}
+
 pub async fn root(h: &ObjectHost, who: u8, name: &str, f: PathFormat) -> ObjectId {
     let v = me(who);
     let g = v.write().unwrap();

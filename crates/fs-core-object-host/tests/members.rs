@@ -9,7 +9,7 @@ mod support;
 use fs_core_format_path::PathFormat::Portable;
 use fs_core_object_host::{KindData, MemberSpec, ObjectHost, Refusal};
 use fs_objects::Store;
-use members_fixture::{T0, file_kind, folder, folder_kind, host, make, names, root};
+use members_fixture::{T0, file_kind, folder, folder_kind, host, make, names, root, shared_host};
 use support::me;
 
 fn code<T: std::fmt::Debug>(r: Result<T, Refusal>) -> &'static str {
@@ -282,4 +282,27 @@ async fn a_name_is_stored_in_nfc_so_two_canonical_spellings_are_one_name() {
         "name-taken",
         "and the fold applies after NFC"
     );
+}
+
+#[tokio::test]
+async fn the_folder_listing_follows_the_one_sight_rule_of_a_shared_kind() {
+    let own = host().await;
+    root(&own, 1, "mine", Portable).await;
+    let theirs = own.members("Folder", None, &me(2), None, 10).await.unwrap();
+    assert_eq!(theirs.members.len(), 0);
+    let shared = shared_host().await;
+    let r = root(&shared, 1, "ours", Portable).await;
+    let seen = shared
+        .members("Folder", None, &me(2), None, 10)
+        .await
+        .unwrap();
+    assert_eq!(seen.members.len(), 1);
+    assert_eq!(seen.members[0].id, r);
+    // The parent check of a listing is a read too: a shared folder is listed below by anybody, never written by anybody.
+    folder(&shared, 1, r, "sub").await;
+    let below = shared
+        .members("Folder", Some(r), &me(2), None, 10)
+        .await
+        .unwrap();
+    assert_eq!(below.members.len(), 1);
 }
