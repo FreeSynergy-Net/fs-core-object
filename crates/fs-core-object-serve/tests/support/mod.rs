@@ -105,6 +105,9 @@ pub fn call(n: u8, acting: Acting, for_person: Option<u8>, writes_open: bool) ->
     // The door sets the principal from its own records: the caller alone, or the person the stamp acts for.
     if let Some(n) = for_person {
         p.principal = person(n);
+    } else if acting != Acting::Person {
+        // An AI, a machine or a run is never its own principal: a person (another one than the caller) is accountable for it.
+        p.principal = person(if n == 8 { 9 } else { 8 });
     }
     verified_with(p, writes_open)
 }

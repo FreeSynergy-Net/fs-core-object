@@ -98,8 +98,19 @@ impl ObjectHost {
         grant: &WriteGrant<'_>,
         now: i64,
     ) -> Result<Created, Refusal> {
-        let spec = self.kind(kind)?;
         let actor = &caller::person(grant.call())?;
+        self.create_for(kind, given, actor, now).await
+    }
+
+    /// The create behind `create` and the sample start: the actor is already decided by the caller of this function.
+    pub(crate) async fn create_for(
+        &self,
+        kind: &str,
+        given: &[(String, String)],
+        actor: &PersonRef,
+        now: i64,
+    ) -> Result<Created, Refusal> {
+        let spec = self.kind(kind)?;
         let sorted = parts::sort(spec, given)?;
         let requires = self.requirements(spec, &sorted, actor)?;
         let object = new_id(now)?;

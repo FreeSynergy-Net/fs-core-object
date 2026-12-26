@@ -20,8 +20,10 @@ mod fields;
 mod host;
 mod parts;
 mod refusal;
+mod samples;
 mod update;
 
 pub use host::{Created, KindSpec, ObjectHost, RecordRow, RecordsPage};
 pub use parts::{PartSpec, RefSpec, check_kinds};
 pub use refusal::Refusal;
+pub use samples::{SampleProblem, SampleSet};

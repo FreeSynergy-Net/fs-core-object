@@ -3,6 +3,7 @@
 Version = tag.
 
 ## 0.9.0
+- Added (AI help, Claude Sonnet 5.5): the sample start in the host crate: `SampleSet::parse` and `ObjectHost::seed` make the records of a `samples.toml` through the ordinary create into an empty store (`sample-*` codes). Changed: `ObjectHost::new` returns a `Result` and refuses a column with no wire spelling.
 - Changed (AI help, Claude Sonnet 5.5): `update` answers `record-unseen` before anything else for a record that is not live, of the kind and the caller's (no answer about the existence or the revision of another person's record); an unknown part number is `field-unknown` before `field-read-only`; new `check_kinds` refuses a column with no wire spelling (`column-name-invalid`).
 - Added (AI help, Claude Sonnet 5.5): the words `update`, `delete` and `restore` (host and serving layer): change under the seen revision, trash and take back, parts changed, added and removed with the record; every check that the record is live and the caller's runs inside the write. `fs-objects`: `Put::Trash` and `Put::Restore`, `Unit.removes` (`RowRemove`), `Require.need` (`Need`). Breaking: `Unit` and `Require` literals gain fields. New refusal codes `changed` and `record-unseen`.
 - Changed (AI help, Claude Sonnet 5.5): a shared kind (`KindSpec.shared`) is also LISTED by every person (any other kind by its owner only); a failed write requirement is its own error `Error::Required { field }` (not `NotFound`) and names the field of the reference.
