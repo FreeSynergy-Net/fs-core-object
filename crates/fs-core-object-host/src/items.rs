@@ -160,6 +160,9 @@ impl ObjectHost {
         who: &fs_core_value::PersonRef,
         reading: bool,
     ) -> Result<Loaded, Refusal> {
+        if !reading {
+            self.layer_guard(spec, container, who).await?;
+        }
         let c = self.store.read().await;
         let seen_by = if reading {
             crate::sight::Seen::of_kind(spec, who)
