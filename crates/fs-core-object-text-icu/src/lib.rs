@@ -27,10 +27,11 @@ mod date_names_load;
 mod date_names_neutral;
 mod icu_dates;
 #[cfg(feature = "compile")]
+mod language_files;
 #[cfg(feature = "compile")]
+mod number_symbols;
 mod package_files;
 mod packed;
-#[cfg(feature = "compile")]
 #[cfg(feature = "compile")]
 mod source;
 #[cfg(feature = "compile")]
@@ -44,9 +45,9 @@ pub use date_names::IcuDateNames;
 pub use date_names_load::date_names;
 pub use date_names_neutral::NeutralDateNames;
 #[cfg(feature = "compile")]
+pub use number_symbols::NumberSymbols;
 pub use package_files::{PackageDir, PackageFiles, PackedBytes};
 pub use packed::LoadError;
-#[cfg(feature = "compile")]
 #[cfg(feature = "compile")]
 pub use source::Source;
 pub use texts::Mf2Texts;
