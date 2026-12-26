@@ -1,34 +1,28 @@
-//! The release of the Unicode data the stored compare keys were made with, and the re-key step.
+//! The stamp of the Unicode data the stored compare keys were made with, and the re-key step.
 //!
-//! A compare key depends on the NFC, the case fold and the character properties of ONE release of the ICU4X data (the path crate names it
-//! in `ICU4X_RELEASE`). A library lock of the path crate does not bind this host: the host resolves its own lock. So the host stores the
-//! release it ran next to the keys (`fs_member_meta`), and when it starts with another release the words that write refuse
-//! (`member-keys-stale`) until `member_rekey` has made every key again under the data this host runs, with a collision check.
+//! A compare key depends on the NFC, the case fold and the character properties of ONE state of the Unicode data. A library lock of the
+//! path crate does not bind this host: the host resolves its own lock, and a version number can lie. So the host stores the path crate's
+//! `data_stamp()` (a hash over the whole scalar sweep of the data that actually runs) next to the keys (`fs_member_meta`), and when it
+//! starts with another stamp the words that write refuse (`member-keys-stale`) until `member_rekey` has made every key again under the data
+//! this host runs, with a collision check.
 //!
 //! Pattern: Version stamp beside derived data; the re-key is one transaction (all keys or none).
 
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 
-use fs_core_format_path::ICU4X_RELEASE;
+use fs_core_format_path::data_stamp;
 use fs_core_value::ObjectId;
 use fs_objects::codec::{get_id, get_text, id_text, text};
 
 use crate::member_tables::{META, NAME};
 use crate::{ObjectHost, Refusal};
 
+/// The name of the stamp row in `fs_member_meta`.
 const RELEASE_NAME: &str = "icu4x";
 
-/// The release this host runs, as text.
-fn release() -> String {
-    format!(
-        "{}.{}.{}",
-        ICU4X_RELEASE.0, ICU4X_RELEASE.1, ICU4X_RELEASE.2
-    )
-}
-
 impl ObjectHost {
-    /// Reads the stored release (stores the current one when there is none) and notes whether the stored keys are stale.
+    /// Reads the stored stamp (stores the current one when there is none) and notes whether the stored keys are stale.
     pub(crate) async fn check_key_release(&self) -> Result<(), Refusal> {
         let c = self.store.begin().await?;
         let r = async {
@@ -39,10 +33,14 @@ impl ObjectHost {
                 )
                 .await?;
             if let Some(row) = rows.first() {
-                return Ok(get_text(row, 0)? != release());
+                return Ok(get_text(row, 0)? != data_stamp());
             }
-            c.upsert(&META, &["name"], vec![text(RELEASE_NAME), text(&release())])
-                .await?;
+            c.upsert(
+                &META,
+                &["name"],
+                vec![text(RELEASE_NAME), text(&data_stamp())],
+            )
+            .await?;
             Ok(false)
         }
         .await;
@@ -51,7 +49,7 @@ impl ObjectHost {
         Ok(())
     }
 
-    /// Refuses a write while the stored keys were made by another release.
+    /// Refuses a write while the stored keys were made under other Unicode data.
     pub(crate) fn keys_current(&self) -> Result<(), Refusal> {
         if self.keys_stale.load(Ordering::SeqCst) {
             Err(Refusal::KeysStale)
@@ -177,8 +175,12 @@ impl ObjectHost {
         for ch in &changes {
             self.write_change(c, ch, now).await?;
         }
-        c.upsert(&META, &["name"], vec![text(RELEASE_NAME), text(&release())])
-            .await?;
+        c.upsert(
+            &META,
+            &["name"],
+            vec![text(RELEASE_NAME), text(&data_stamp())],
+        )
+        .await?;
         Ok(changes.len())
     }
 }

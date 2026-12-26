@@ -223,3 +223,21 @@ async fn a_re_key_that_swaps_two_keys_works_under_the_unique_name_index() {
     assert_eq!(again.member_rekey(T0, &[]).await.unwrap(), 2);
     assert_eq!(keys(&again).await, ["x", "y"]);
 }
+
+#[tokio::test]
+async fn the_stored_stamp_is_the_stamp_of_the_data_that_runs() {
+    let h = host().await;
+    let r = make(&h, None, "r").await.unwrap();
+    make(&h, Some(r), "a").await.unwrap();
+    let c = h.store.read().await;
+    let rows = c
+        .query(
+            "SELECT value FROM fs_member_meta WHERE name = 'icu4x'",
+            vec![],
+        )
+        .await
+        .unwrap();
+    let stored = fs_objects::codec::get_text(&rows[0], 0).unwrap();
+    assert_eq!(stored, fs_core_format_path::data_stamp());
+    assert!(stored.starts_with("v1:") && stored.len() == 19, "{stored}");
+}
