@@ -30,6 +30,8 @@ fn base() -> KindSource {
         ai_access: AiAccess::No,
         extends: vec![],
         forms: vec![],
+        member: None,
+        ordered_in: None,
     }
 }
 
@@ -165,6 +167,7 @@ async fn a_module_with_too_many_tables_or_a_table_name_too_long_is_refused_with_
         refs: vec![],
         read_only: vec![],
         one_of: None,
+        native_only: false,
         name: longest('p'),
         max: 2,
         fields: vec![FieldData::required("label", FieldType::Text)],

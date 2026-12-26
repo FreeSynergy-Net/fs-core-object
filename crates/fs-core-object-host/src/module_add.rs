@@ -10,9 +10,8 @@
 //! Pattern: Command - one appended migration step per added kind; the steps already applied never change.
 
 use fs_core_format_sheet::KindSource;
-use fs_objects::Step;
 
-use crate::module_build::{build_module, leak};
+use crate::module_build::build_module;
 use crate::module_plan::{plan_module, snake};
 use crate::{ObjectHost, Refusal};
 
@@ -40,7 +39,7 @@ impl ObjectHost {
             return Err(Refusal::BuildSlotsUsedUp);
         }
         *builds += 1;
-        let (groups, data) = build_module(&plans, &limits);
+        let (groups, kind_steps, data) = build_module(&plans, &limits);
         let (mut tables, mut steps) = {
             let modules = self
                 .modules
@@ -54,8 +53,8 @@ impl ObjectHost {
         };
         for group in &groups {
             tables.extend(group.iter().copied());
-            steps.push(Step::Create(leak(group.clone().into_boxed_slice())));
         }
+        steps.extend(kind_steps.into_iter().flatten());
         self.register_built(&prefix, tables, steps, data, now).await
     }
 }

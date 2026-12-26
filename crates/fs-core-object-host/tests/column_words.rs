@@ -29,6 +29,7 @@ fn source(column: &str) -> KindSource {
             refs: vec![],
             read_only: vec![],
             one_of: None,
+            native_only: false,
             name: "row".into(),
             max: 3,
             fields: vec![FieldData::optional(column, FieldType::Text)],
@@ -45,6 +46,8 @@ fn source(column: &str) -> KindSource {
         ai_access: AiAccess::No,
         extends: vec![],
         forms: vec![],
+        member: None,
+        ordered_in: None,
     }
 }
 

@@ -3,6 +3,7 @@
 //! Pattern: Builder - the checked plan of a module's tables, before anything is built.
 
 use crate::Refusal;
+use crate::module_hist::{Hist, check_drops, default_literal};
 use crate::module_types::Limits;
 use fs_core_format_sheet::{FieldData, FieldType, KindSource, PartSource, Sees};
 
@@ -63,7 +64,10 @@ pub(crate) fn check_type(t: &FieldType, max: usize) -> Result<(), Refusal> {
 pub(crate) struct Plan {
     pub(crate) name: String,
     pub(crate) own: &'static [&'static str],
+    /// The LIVE columns (not retired): the table as it is after the last version.
     pub(crate) fields: Vec<(String, FieldType, bool)>,
+    /// Every column with its history, live or retired, in the order of the sheet.
+    pub(crate) hist: Vec<Hist>,
 }
 
 pub(crate) fn plan_table(
@@ -79,19 +83,49 @@ pub(crate) fn plan_table(
         return Err(Refusal::ModuleTooLarge(name));
     }
     let mut out = Vec::new();
+    let mut hist: Vec<Hist> = Vec::new();
     for f in fields {
         let col = snake(&f.name, limits.max_name)?;
         if crate::sql_words::refused(&col) {
             return Err(Refusal::ColumnName(f.name.clone()));
         }
         let reserved = ["id", "object", "position", "expect"];
-        if reserved.contains(&col.as_str())
-            || out.iter().any(|(c, _, _): &(String, _, _)| *c == col)
-        {
+        if reserved.contains(&col.as_str()) || hist.iter().any(|h| h.name == col) {
             return Err(Refusal::ColumnName(f.name.clone()));
         }
         check_type(&f.field_type, limits.max_name)?; // checked now, built after every check passed
-        out.push((col, f.field_type.clone(), f.required));
+        let h = &f.history;
+        let was = match &h.renamed {
+            Some(r) => {
+                let old = snake(&r.was, limits.max_name)?;
+                if crate::sql_words::refused(&old) || reserved.contains(&old.as_str()) {
+                    return Err(Refusal::ColumnName(r.was.clone()));
+                }
+                Some((old, r.in_version))
+            }
+            None => None,
+        };
+        if f.required && h.since > 1 && h.default.is_none() {
+            return Err(Refusal::ColumnRequiredWithoutDefault(f.name.clone()));
+        }
+        let default = h
+            .default
+            .as_ref()
+            .map(|d| default_literal(&f.name, &f.field_type, d))
+            .transpose()?;
+        if h.retired_in.is_none() {
+            out.push((col.clone(), f.field_type.clone(), f.required));
+        }
+        hist.push(Hist {
+            kebab: f.name.clone(),
+            name: col,
+            was,
+            field_type: f.field_type.clone(),
+            required: f.required,
+            since: h.since,
+            default,
+            retired_in: h.retired_in,
+        });
     }
     let own: &'static [&'static str] = if part {
         &["id", "object", "position"]
@@ -102,6 +136,7 @@ pub(crate) fn plan_table(
         name,
         own,
         fields: out,
+        hist,
     })
 }
 
@@ -138,6 +173,7 @@ pub(crate) fn plan_module<'a>(
                 plan_table(format!("{prefix}_{k}_{p}"), true, &part.fields, limits)?,
             ));
         }
+        check_drops(kind, &top, &part_plans)?;
         count += 1 + part_plans.len();
         plans.push((kind, top, part_plans));
     }

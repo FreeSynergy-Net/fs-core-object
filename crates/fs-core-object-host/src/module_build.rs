@@ -38,7 +38,7 @@ pub(crate) fn leak<T: ?Sized>(boxed: Box<T>) -> &'static T {
 }
 
 /// The logical type of a CHECKED field type (this one leaks the words of an enum).
-fn logical(t: &FieldType) -> Logical {
+pub(crate) fn logical(t: &FieldType) -> Logical {
     match t {
         // A `Name` is stored as text; its kebab syntax is checked by the format and the module's words (card 83), not by the column.
         FieldType::Text | FieldType::Name => Logical::Text,
@@ -46,6 +46,8 @@ fn logical(t: &FieldType) -> Logical {
         FieldType::Int => Logical::Int,
         FieldType::Bool => Logical::Bool,
         FieldType::Utc => Logical::Utc,
+        FieldType::Local => Logical::Local,
+        FieldType::Date => Logical::Date,
         FieldType::Real => Logical::Real,
         FieldType::Iri => Logical::Iri,
         FieldType::Ref => Logical::Ref,
@@ -61,6 +63,11 @@ fn logical(t: &FieldType) -> Logical {
 
 /// The table of a plan, made `&'static` (call only after every check passed).
 fn build_table(plan: &Plan) -> Table {
+    build_table_with(plan, &plan.fields)
+}
+
+/// The table of a plan with the given columns (the live ones now, or those of an earlier version).
+pub(crate) fn build_table_with(plan: &Plan, fields: &[(String, FieldType, bool)]) -> Table {
     let mut cols = vec![
         Col::req("id", Logical::Ref),
         Col::req("object", Logical::Ref),
@@ -68,7 +75,7 @@ fn build_table(plan: &Plan) -> Table {
     if plan.own.contains(&"position") {
         cols.push(Col::req("position", Logical::Int));
     }
-    for (name, field_type, required) in &plan.fields {
+    for (name, field_type, required) in fields {
         let name: &'static str = leak(name.clone().into_boxed_str());
         let logical = logical(field_type);
         cols.push(if *required {
@@ -94,8 +101,9 @@ fn build_table(plan: &Plan) -> Table {
 pub(crate) fn build_module(
     plans: &[Planned<'_>],
     limits: &Limits,
-) -> (Vec<Vec<Table>>, Vec<KindData>) {
+) -> (Vec<Vec<Table>>, Vec<Vec<fs_objects::Step>>, Vec<KindData>) {
     let mut tables: Vec<Vec<Table>> = Vec::new();
+    let mut steps: Vec<Vec<fs_objects::Step>> = Vec::new();
     let mut data: Vec<KindData> = Vec::new();
     for (kind, top, part_plans) in plans {
         let table = leak(Box::new(build_table(top)));
@@ -132,8 +140,16 @@ pub(crate) fn build_module(
                 d = d.reference(&format!("{}-*-{column}", part.name), target);
             }
         }
+        let all: Vec<&Plan> = std::iter::once(top)
+            .chain(part_plans.iter().map(|(_, p)| p))
+            .collect();
+        steps.push(crate::column_history::kind_steps(
+            &all,
+            kind.version,
+            &group,
+        ));
         tables.push(group);
         data.push(d);
     }
-    (tables, data)
+    (tables, steps, data)
 }

@@ -22,6 +22,12 @@ pub enum Refusal {
     RecordUnseen,
     /// A column name that has no kebab spelling on the wire (it must be lower-case words of letters and digits joined by `_`).
     ColumnName(String),
+    /// A required column that joins after the first version of its kind has no default for the rows that exist.
+    ColumnRequiredWithoutDefault(String),
+    /// A default that the column's type does not take, or whose text is outside the characters a default may hold.
+    ColumnDefaultRefused(String),
+    /// A column retired while the kind still needs it (its title, its flag, a rule of a part).
+    ColumnDropRefused(String),
     /// The module is registered already, or the host holds the most modules it may.
     ModuleExists(String),
     /// A kind is added to a module that is not registered.
@@ -110,6 +116,9 @@ impl Refusal {
             Self::Changed => "changed",
             Self::RecordUnseen => "record-unseen",
             Self::ColumnName(_) => "column-name-invalid",
+            Self::ColumnRequiredWithoutDefault(_) => "column-required-without-default",
+            Self::ColumnDefaultRefused(_) => "column-default-refused",
+            Self::ColumnDropRefused(_) => "column-drop-refused",
             Self::ModuleExists(_) => "module-exists",
             Self::ModuleUnknown(_) => "module-unknown",
             Self::PartUnknown(_) => "part-unknown",

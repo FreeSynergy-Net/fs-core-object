@@ -1,5 +1,4 @@
-//! The rules of a part, on a workflow-like kind: a step id unique in the container, columns that name a step (restrict, checked on the end
-//! state of the unit), a one-of group, a `name` column that is a kebab word, and a reference column in a part.
+//! The rules of a part on a workflow-like kind: unique step ids, names that restrict, a one-of group, a kebab `name`, a reference column.
 
 #![allow(clippy::many_single_char_names)]
 
@@ -26,6 +25,7 @@ fn workflow() -> KindSource {
         refs: vec![],
         read_only: vec![],
         one_of: None,
+        native_only: false,
     };
     let names = |column: &str| ColumnNames {
         column: column.into(),
@@ -94,6 +94,8 @@ fn workflow() -> KindSource {
         ai_access: AiAccess::No,
         extends: vec![],
         forms: vec![],
+        member: None,
+        ordered_in: None,
     }
 }
 
@@ -229,7 +231,6 @@ async fn the_one_of_group_needs_exactly_the_columns_of_the_chosen_word() {
 async fn removing_a_named_step_is_still_named_and_removing_it_with_its_rows_passes() {
     let h = host().await;
     let id = make(&h, TWO_STEPS).await.unwrap();
-    // `start` is named by its argument and `end` by the goto of `start`.
     assert_eq!(
         update(&h, id, 1, &[("step-2-remove", "true")])
             .await
@@ -242,7 +243,6 @@ async fn removing_a_named_step_is_still_named_and_removing_it_with_its_rows_pass
             .unwrap_err(),
         "still-named"
     );
-    // Together with the rows that name them, in ONE unit, the end state is clean.
     let both = [
         ("step-1-remove", "true"),
         ("step-2-remove", "true"),

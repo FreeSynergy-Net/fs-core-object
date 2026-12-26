@@ -25,6 +25,7 @@ fn workflow() -> KindSource {
         refs: vec![],
         read_only: vec![],
         one_of: None,
+        native_only: false,
     };
     let names = |column: &str| ColumnNames {
         column: column.into(),
@@ -93,6 +94,8 @@ fn workflow() -> KindSource {
         ai_access: AiAccess::No,
         extends: vec![],
         forms: vec![],
+        member: None,
+        ordered_in: None,
     }
 }
 

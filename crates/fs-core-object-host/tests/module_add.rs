@@ -30,6 +30,8 @@ fn kind(name: &str, fields: Vec<FieldData>, refs: Vec<(String, String)>) -> Kind
         ai_access: AiAccess::No,
         extends: vec![],
         forms: vec![],
+        member: None,
+        ordered_in: None,
     }
 }
 
