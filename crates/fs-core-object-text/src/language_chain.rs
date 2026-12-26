@@ -14,11 +14,16 @@ pub fn english() -> Language {
     Language::parse("en").expect("`en` is a well-formed language tag")
 }
 
-/// The tag and its shorter forms, longest first: `zh-Hans-CN`, `zh-Hans`, `zh`. English is not added; the caller ends every chain
-/// with it. A shorter form that is no tag by itself (a singleton left at the end, as in `de-x`) is left out.
+/// The tag and its shorter forms, longest first: `zh-Hans-CN`, `zh-Hans`, `zh`. The extensions (`-u-`, `-t-`, `-x-` and every other
+/// singleton with what follows) are not part of a language and are cut first, so `de-u-co-phonebk` gives `de`, never a half
+/// extension. English is not added; the caller ends every chain with it. A shorter form that is no tag by itself is left out.
 #[must_use]
 pub fn chain(language: &Language) -> Vec<Language> {
-    let parts: Vec<&str> = language.as_str().split('-').collect();
+    let parts: Vec<&str> = language
+        .as_str()
+        .split('-')
+        .take_while(|part| part.len() != 1)
+        .collect();
     (1..=parts.len())
         .rev()
         .filter_map(|n| Language::parse(&parts[..n].join("-")).ok())
