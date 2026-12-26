@@ -231,3 +231,58 @@ async fn a_history_the_host_cannot_carry_is_refused_and_nothing_is_built() {
     );
     assert_eq!(h.kind_version("Note"), None);
 }
+
+#[tokio::test]
+async fn a_rename_and_a_new_column_with_the_old_name_share_a_version_and_a_history_out_of_order_is_refused()
+ {
+    let path = scratch_file("swap");
+    first_version(&path).await;
+    // version 2: `old-name` becomes `new-name`, and a NEW column takes the name `old-name` (renames run before adds)
+    let mut renamed = FieldData::optional("new-name", FieldType::Text);
+    renamed.history = FieldHistory {
+        renamed: Some(Renamed {
+            was: "old-name".into(),
+            in_version: 2,
+        }),
+        ..FieldHistory::default()
+    };
+    let fresh = since(FieldData::optional("old-name", FieldType::Text), 2);
+    let h = host(&path).await;
+    h.register_module("notes", &[kind(2, vec![title(), renamed, fresh])], 0)
+        .await
+        .unwrap();
+    // a rename in the version the column joined, and a retirement before its rename, are refused
+    let h = host(":memory:").await;
+    let mut late = since(FieldData::optional("later", FieldType::Text), 2);
+    late.history.renamed = Some(Renamed {
+        was: "earlier".into(),
+        in_version: 2,
+    });
+    let refused = h
+        .register_module("notes", &[kind(2, vec![title(), late])], 0)
+        .await;
+    assert_eq!(refused.unwrap_err().code(), "sheet-entry-unknown");
+}
+
+#[tokio::test]
+async fn a_retired_reference_column_is_dropped_too() {
+    let path = scratch_file("ref");
+    {
+        let h = host(&path).await;
+        let mut with_ref = kind(
+            1,
+            vec![title(), FieldData::optional("other", FieldType::Ref)],
+        );
+        with_ref.refs = vec![("other".into(), "Note".into())];
+        h.register_module("notes", &[with_ref], 0).await.unwrap();
+    }
+    let mut gone = FieldData::optional("other", FieldType::Ref);
+    gone.history.retired_in = Some(2);
+    let mut v2 = kind(2, vec![title(), gone]);
+    v2.refs = vec![("other".into(), "Note".into())];
+    let h = host(&path).await;
+    h.register_module("notes", &[v2], 0).await.unwrap();
+    h.create_as("Note", &given(&[("title", "after")]), 1, T0)
+        .await
+        .unwrap();
+}

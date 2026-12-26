@@ -81,3 +81,35 @@ pub(crate) fn check_drops(
     }
     Ok(())
 }
+
+/// The versions of one column must be in order (it renames and retires after it joined, and retires no earlier than it renames), and no
+/// column may take the name another column still has in the version the rename happens.
+pub(crate) fn check_history(hist: &[Hist]) -> Result<(), Refusal> {
+    let bad = |h: &Hist| Refusal::SheetEntryUnknown(h.kebab.clone());
+    for h in hist {
+        let renamed_at = h.was.as_ref().map(|(_, v)| *v);
+        let late_rename = renamed_at.is_some_and(|r| r <= h.since);
+        let early_drop = h.retired_in.is_some_and(|r| r <= h.since);
+        let drop_before_rename = matches!((h.retired_in, renamed_at), (Some(d), Some(r)) if d < r);
+        if late_rename || early_drop || drop_before_rename {
+            return Err(bad(h));
+        }
+    }
+    for h in hist {
+        let Some((old, at)) = &h.was else { continue };
+        // At the version of the rename another column, alive then, may not already carry the old name.
+        let clash = hist.iter().any(|g| {
+            !std::ptr::eq(g, h)
+                && g.since < *at
+                && g.retired_in.is_none_or(|r| r > *at)
+                && match &g.was {
+                    Some((was, in_version)) if *at < *in_version => was == old,
+                    _ => g.name == *old,
+                }
+        });
+        if clash {
+            return Err(bad(h));
+        }
+    }
+    Ok(())
+}

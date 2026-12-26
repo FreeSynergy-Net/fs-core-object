@@ -28,6 +28,8 @@ pub enum Refusal {
     ColumnDefaultRefused(String),
     /// A column retired while the kind still needs it (its title, its flag, a rule of a part).
     ColumnDropRefused(String),
+    /// The part is written by the module's own words only (`native_only` in the sheet): a generic word may not write it.
+    PartNativeOnly(String),
     /// The module is registered already, or the host holds the most modules it may.
     ModuleExists(String),
     /// A kind is added to a module that is not registered.
@@ -119,6 +121,7 @@ impl Refusal {
             Self::ColumnRequiredWithoutDefault(_) => "column-required-without-default",
             Self::ColumnDefaultRefused(_) => "column-default-refused",
             Self::ColumnDropRefused(_) => "column-drop-refused",
+            Self::PartNativeOnly(_) => "part-native-only",
             Self::ModuleExists(_) => "module-exists",
             Self::ModuleUnknown(_) => "module-unknown",
             Self::PartUnknown(_) => "part-unknown",

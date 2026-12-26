@@ -66,6 +66,9 @@ impl ObjectHost {
         spec.offers("update")?;
         let expect = Revision::from_number(expect).ok_or(Refusal::Changed)?;
         let (removes, rest) = split_removes(&spec, given);
+        if let Some((part, _)) = removes.iter().find(|(p, _)| p.native_only) {
+            return Err(Refusal::PartNativeOnly(part.name.clone()));
+        }
         let sorted = parts::sort_trusted(&spec, &rest, trusted)?;
         if rest.is_empty() && removes.is_empty() {
             return Err(Refusal::MissingField("change".to_owned()));

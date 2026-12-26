@@ -3,7 +3,7 @@
 //! Pattern: Builder - the checked plan of a module's tables, before anything is built.
 
 use crate::Refusal;
-use crate::module_hist::{Hist, check_drops, default_literal};
+use crate::module_hist::{Hist, check_drops, check_history, default_literal};
 use crate::module_types::Limits;
 use fs_core_format_sheet::{FieldData, FieldType, KindSource, PartSource, Sees};
 
@@ -127,6 +127,7 @@ pub(crate) fn plan_table(
             retired_in: h.retired_in,
         });
     }
+    check_history(&hist)?;
     let own: &'static [&'static str] = if part {
         &["id", "object", "position"]
     } else {
