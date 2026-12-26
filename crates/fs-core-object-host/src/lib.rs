@@ -23,5 +23,5 @@ mod refusal;
 mod update;
 
 pub use host::{Created, KindSpec, ObjectHost, RecordRow, RecordsPage};
-pub use parts::{PartSpec, RefSpec};
+pub use parts::{PartSpec, RefSpec, check_kinds};
 pub use refusal::Refusal;

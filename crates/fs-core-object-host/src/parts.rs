@@ -56,11 +56,13 @@ pub(crate) fn sort(spec: &KindSpec, given: &[(String, String)]) -> Result<Sorted
         parts: Vec::new(),
     };
     for (name, typed) in given {
-        if is_read_only(spec, name) {
-            return Err(Refusal::ReadOnly(name.clone()));
-        }
         let unknown = || Refusal::UnknownField(name.clone());
+        // Unknown first (a name that is no field, or a part number out of range, is `field-unknown`), then read-only.
+        let read_only = || Refusal::ReadOnly(name.clone());
         if let Some(col) = column(spec.table, name) {
+            if is_read_only(spec, name) {
+                return Err(read_only());
+            }
             if out.top.iter().any(|(c, _)| *c == col.name) {
                 return Err(unknown());
             }
@@ -68,6 +70,9 @@ pub(crate) fn sort(spec: &KindSpec, given: &[(String, String)]) -> Result<Sorted
             continue;
         }
         let (part, number, col) = part_field(spec, name).ok_or_else(unknown)?;
+        if is_read_only(spec, name) {
+            return Err(read_only());
+        }
         let at = out
             .parts
             .iter()
@@ -254,4 +259,30 @@ fn is_ref(table: &Table, name: &str) -> bool {
         .cols
         .iter()
         .any(|c| c.name == name && matches!(c.logical, fs_objects::Logical::Ref))
+}
+
+/// The columns of every kind and part must be spelled so that the wire can name them: lower-case words of letters and digits joined by
+/// `_` (`due_date` is `due-date` on the wire); a name like `dueDate` could never be written, so it is refused when the kinds are built.
+///
+/// # Errors
+/// [`Refusal::ColumnName`] naming the first column that has no wire spelling.
+pub fn check_kinds(kinds: &[KindSpec]) -> Result<(), Refusal> {
+    let tables = kinds
+        .iter()
+        .flat_map(|k| std::iter::once(k.table).chain(k.parts.iter().map(|p| p.table)));
+    for table in tables {
+        for col in table.cols {
+            let ok = col.name.split('_').all(|w| {
+                !w.is_empty()
+                    && w.chars()
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+                    && w.starts_with(|c: char| c.is_ascii_lowercase())
+            });
+            // `id` and `expect` are the reserved parameter names of the change words.
+            if !ok || col.name == "expect" {
+                return Err(Refusal::ColumnName(col.name.to_owned()));
+            }
+        }
+    }
+    Ok(())
 }

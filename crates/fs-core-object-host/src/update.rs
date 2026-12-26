@@ -7,7 +7,7 @@
 
 use fs_core_door_client::WriteGrant;
 use fs_core_value::{ObjectId, Revision};
-use fs_objects::codec::{get_id, id_value};
+use fs_objects::codec::{get_id, get_int, id_value, text};
 use fs_objects::log::{FieldChange, Kind};
 use fs_objects::log_codec::LogValue;
 use fs_objects::{Need, Put, RowRemove, RowWrite, Stamp, Unit, put_and_log};
@@ -46,16 +46,21 @@ impl ObjectHost {
         let mut requires = self.requirements(spec, &sorted, actor)?;
         requires.push(record(spec, id, Need::Live, actor));
         let c = self.store.read().await;
-        let sql = "SELECT 1 FROM objects o WHERE o.id = ? AND o.rev = ?";
+        // First of all: is this a live record of this kind that the caller owns? Nothing else answers before that (no oracle for the
+        // existence or the revision of another person's record).
+        let sql = "SELECT o.rev FROM objects o WHERE o.id = ? AND o.type = ? AND o.deleted IS NULL AND o.attributed_to_id = ?";
         let seen = c
             .query(
                 sql,
-                vec![
-                    id_value(id),
-                    Value::Integer(i64::try_from(expect.number()).unwrap_or(-1)),
-                ],
+                vec![id_value(id), text(spec.kind), text(&actor.id.canonical())],
             )
             .await?;
+        let Some(row) = seen.first() else {
+            return Err(Refusal::RecordUnseen);
+        };
+        if get_int(row, 0)? != i64::try_from(expect.number()).unwrap_or(-1) {
+            return Err(Refusal::Changed);
+        }
         let top_sql = format!(
             "SELECT {} FROM {} WHERE object = ?",
             all_columns(spec.table),
@@ -65,9 +70,6 @@ impl ObjectHost {
         let Some(current) = top.first() else {
             return Err(Refusal::RecordUnseen);
         };
-        if seen.is_empty() {
-            return Err(Refusal::Changed);
-        }
         let (row, mut changes) = merged(spec.table, current, &sorted.top, "", None)?;
         let mut rows = vec![RowWrite {
             table: spec.table,

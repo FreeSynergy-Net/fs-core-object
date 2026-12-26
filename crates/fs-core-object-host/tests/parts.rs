@@ -2,7 +2,7 @@
 
 mod plans_fixture;
 mod support;
-use plans_fixture::plans;
+use plans_fixture::{PLAN_SPEC, plans};
 use support::As;
 
 const T0: i64 = 1_794_823_200_000;
@@ -44,7 +44,7 @@ async fn a_record_is_written_and_shown_with_its_parts_in_kebab_names() {
 #[tokio::test]
 async fn read_only_names_and_bad_part_fields_are_refused_and_store_nothing() {
     let h = plans().await;
-    let cases: [(&[(&str, &str)], &str); 7] = [
+    let cases: [(&[(&str, &str)], &str); 8] = [
         (&[("title", "x"), ("status", "done")], "field-read-only"),
         (
             &[
@@ -56,6 +56,7 @@ async fn read_only_names_and_bad_part_fields_are_refused_and_store_nothing() {
         ),
         (&[("title", "x"), ("due_date", "1")], "field-unknown"),
         (&[("title", "x"), ("step-4-label", "a")], "field-unknown"),
+        (&[("title", "x"), ("step-4-effort", "1")], "field-unknown"),
         (&[("title", "x"), ("step-0-label", "a")], "field-unknown"),
         (&[("title", "x"), ("step-1-position", "9")], "field-unknown"),
         (&[("title", "x"), ("step-1-effort", "1")], "field-read-only"),
@@ -197,5 +198,31 @@ async fn a_shared_kind_is_listed_for_everyone_and_any_other_kind_for_its_owner_o
     assert_eq!(
         h.list_as("Plan", 2, None, 10).await.unwrap().records.len(),
         1
+    );
+}
+
+#[tokio::test]
+async fn a_column_with_no_wire_spelling_is_refused_when_the_kinds_are_built() {
+    use fs_core_object_host::{KindSpec, check_kinds};
+    use fs_objects::spec::Logical::{Ref, Text};
+    use fs_objects::{Col, Table};
+    const CAMEL: Table = Table {
+        name: "x_camel",
+        cols: &[
+            Col::req("id", Ref),
+            Col::req("object", Ref),
+            Col::req("dueDate", Text),
+        ],
+        constraints: &[],
+        indexes: &[],
+    };
+    let bad = KindSpec {
+        table: &CAMEL,
+        ..PLAN_SPEC
+    };
+    assert_eq!(check_kinds(&[PLAN_SPEC]), Ok(()));
+    assert_eq!(
+        check_kinds(&[bad]).unwrap_err().code(),
+        "column-name-invalid"
     );
 }

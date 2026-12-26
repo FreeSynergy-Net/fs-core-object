@@ -149,3 +149,35 @@ async fn only_the_owner_updates_deletes_and_restores_a_live_record() {
         1
     );
 }
+
+#[tokio::test]
+async fn a_non_owner_learns_nothing_about_a_record_by_any_expect_or_remove_marker() {
+    let h = plans().await;
+    let made = h
+        .create_as(
+            "Plan",
+            &fields(&[("title", "mine"), ("step-1-label", "a")]),
+            1,
+            T0,
+        )
+        .await
+        .unwrap();
+    for expect in [1, 7] {
+        for given in [
+            &[("title", "x")][..],
+            &[("step-1-remove", "true")][..],
+            &[("step-3-remove", "true")][..],
+        ] {
+            assert_eq!(
+                update(&h, made.id, expect, given, 2).await,
+                Err("record-unseen"),
+                "{expect} {given:?}"
+            );
+        }
+    }
+    // The owner, with the same wrong expect, does learn it.
+    assert_eq!(
+        update(&h, made.id, 7, &[("title", "x")], 1).await,
+        Err("changed")
+    );
+}

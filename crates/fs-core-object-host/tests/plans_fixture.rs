@@ -38,7 +38,7 @@ const STEP: Table = Table {
     ],
     indexes: &[],
 };
-const PLAN_SPEC: KindSpec = KindSpec {
+pub const PLAN_SPEC: KindSpec = KindSpec {
     kind: "Plan",
     table: &PLAN,
     title: "title",
