@@ -21,6 +21,11 @@ pub struct KindData {
     pub table: &'static Table,
     /// The text column whose value is the name of a record (shown in lists, sorted by).
     pub title: String,
+    /// The names of `read_only` that the module's OWN word may write (behind its `ModuleKey`, `ObjectHost::module_apply`); a generic word still
+    /// refuses them. Always a subset of `read_only` and of the fields of the kind.
+    pub word_written: Vec<String>,
+    /// The prefix of the module this kind was registered by (`None` for a kind described in code), checked against a `ModuleKey`.
+    pub module: Option<String>,
     /// Fields (kebab names, top level or `<part>-<n>-<field>`, or `<part>-*-<field>` for every number) that only the module's own words
     /// write; the generic create refuses them.
     pub read_only: Vec<String>,
@@ -56,6 +61,8 @@ impl KindData {
             version: 1,
             table,
             title: title.to_owned(),
+            word_written: Vec::new(),
+            module: None,
             read_only: Vec::new(),
             name_columns: Vec::new(),
             parts: Vec::new(),
@@ -161,6 +168,13 @@ impl KindData {
     #[must_use]
     pub fn shared(mut self) -> Self {
         self.sees = Sees::Shared;
+        self
+    }
+
+    /// The read-only names the module's own word may write (see [`KindData::word_written`]).
+    #[must_use]
+    pub fn word_written(mut self, names: &[&str]) -> Self {
+        self.word_written = names.iter().map(|n| (*n).to_owned()).collect();
         self
     }
 

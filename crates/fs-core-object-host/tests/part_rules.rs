@@ -1,5 +1,4 @@
 //! The rules of a part on a workflow-like kind: unique step ids, names that restrict, a one-of group, a kebab `name`, a reference column.
-
 #![allow(clippy::many_single_char_names)]
 
 mod support;
@@ -96,6 +95,7 @@ fn workflow() -> KindSource {
         forms: vec![],
         member: None,
         ordered_in: None,
+        word_written: vec![],
     }
 }
 

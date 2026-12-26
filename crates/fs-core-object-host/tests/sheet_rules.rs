@@ -52,6 +52,7 @@ fn kind(name: &str, offered: &[WordSet], shape: Sees, refers_to: Option<&str>) -
         forms: vec![],
         member: None,
         ordered_in: None,
+        word_written: vec![],
     }
 }
 

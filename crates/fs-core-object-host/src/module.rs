@@ -109,7 +109,7 @@ impl ObjectHost {
         module: &str,
         kinds: &[KindSource],
         now: i64,
-    ) -> Result<(), Refusal> {
+    ) -> Result<crate::module_key::ModuleKey, Refusal> {
         let limits = self.limits;
         let prefix = snake(module, limits.max_name)?;
         if fs_objects::registry::RESERVED.contains(&prefix.as_str())
@@ -129,12 +129,15 @@ impl ObjectHost {
             return Err(Refusal::BuildSlotsUsedUp);
         }
         *builds += 1;
-        let (groups, kind_steps, data) = build_module(&plans, &limits);
+        let (groups, kind_steps, mut data) = build_module(&plans, &limits);
+        for d in &mut data {
+            d.module = Some(prefix.clone());
+        }
         let tables: Vec<Table> = groups.iter().flatten().copied().collect();
         let steps: Vec<Step> = kind_steps.into_iter().flatten().collect();
         self.register_built(&prefix, tables, steps, data, now)
             .await?;
-        Ok(())
+        Ok(crate::module_key::ModuleKey::new(&prefix))
     }
 
     /// Gives the store the domain of `prefix` (all its tables, all its steps), then adds the kinds to the host and notes the module.

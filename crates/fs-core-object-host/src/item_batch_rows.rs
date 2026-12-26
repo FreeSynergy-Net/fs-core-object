@@ -8,7 +8,7 @@ use fs_objects::{Require, RowRemove, RowWrite};
 use turso::Value;
 
 use crate::change_rows::RECORD;
-use crate::item_batch::Tried;
+use crate::item_batch_ops::Tried;
 use crate::{ObjectHost, Refusal};
 use fs_core_value::ObjectId;
 
@@ -22,15 +22,16 @@ impl ObjectHost {
         &self,
         spec: &'a crate::KindData,
         container: ObjectId,
-        own: &[(String, String)],
+        how: &crate::item_batch_ops::Apply<'_>,
         actor: &'a fs_core_value::PersonRef,
         out: (&mut Written, &mut Vec<FieldChange>, &mut Vec<Require<'a>>),
     ) -> Result<Option<String>, Tried> {
+        let own = how.own;
         if own.is_empty() {
             return Ok(None);
         }
         let (rows, changes, requires) = out;
-        let sorted = crate::parts::sort_trusted(spec, own, &[])?;
+        let sorted = crate::parts::sort_trusted(spec, own, how.trusted)?;
         if !sorted.parts.is_empty() {
             return Err(Refusal::UnknownField(own[0].0.clone()).into());
         }
@@ -132,5 +133,17 @@ pub(crate) fn merge(rows: &mut Written, gone: &mut Gone, new_rows: Written, new_
                 && matches!(x.values.first(), Some(Value::Text(t)) if fs_objects::codec::parse_id(t) == Some(g.id)))
         });
         gone.push(g);
+    }
+}
+
+/// The audit trail tells a column a module's word wrote from a person's edit: one more line of the unit names the module.
+pub(crate) fn mark_module(changes: &mut Vec<FieldChange>, how: &crate::item_batch_ops::Apply<'_>) {
+    if let Some(prefix) = how.by {
+        changes.push(FieldChange {
+            field: "module-word".to_owned(),
+            row_key: None,
+            old: None,
+            new: Some(fs_objects::log_codec::LogValue::Text(prefix.to_owned())),
+        });
     }
 }

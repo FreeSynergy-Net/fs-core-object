@@ -32,6 +32,9 @@ pub fn check_kinds(kinds: &[KindData]) -> Result<(), Refusal> {
             return Err(Refusal::AppendNeedsNative(format!("{}.{}", k.kind, p.name)));
         }
     }
+    for k in kinds {
+        word_written_ok(k)?;
+    }
     crate::members::check(kinds)?;
     crate::group_spec::check(kinds)?;
     crate::layer::check(kinds)
@@ -91,4 +94,26 @@ fn is_snake(name: &str) -> bool {
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
             && w.starts_with(|c: char| c.is_ascii_lowercase())
     })
+}
+
+/// Every name of `word_written` is a name of `read_only` AND a field of the kind (a record column, or `<part>-*-<column>` of a part): the
+/// names are matched exactly, `*` stands only for the part number.
+fn word_written_ok(kind: &KindData) -> Result<(), Refusal> {
+    for name in &kind.word_written {
+        let is_field = kind
+            .table
+            .cols
+            .iter()
+            .any(|c| crate::host::kebab(c.name) == *name)
+            || kind.parts.iter().any(|p| {
+                p.table
+                    .cols
+                    .iter()
+                    .any(|c| format!("{}-*-{}", p.name, crate::host::kebab(c.name)) == *name)
+            });
+        if !kind.read_only.contains(name) || !is_field {
+            return Err(Refusal::WordWrittenInvalid(name.clone()));
+        }
+    }
+    Ok(())
 }

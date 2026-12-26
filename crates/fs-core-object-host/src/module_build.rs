@@ -123,6 +123,7 @@ pub(crate) fn build_module(
         let title = snake(&kind.title, limits.max_name).unwrap_or_default();
         let mut d = KindData::new(&kind.kind, table, &title).version(kind.version);
         d.read_only.clone_from(&kind.read_only);
+        d.word_written.clone_from(&kind.word_written);
         for (name, field_type, _) in &top.fields {
             if matches!(field_type, FieldType::Name) {
                 d.name_columns.push(crate::host::kebab(name));
