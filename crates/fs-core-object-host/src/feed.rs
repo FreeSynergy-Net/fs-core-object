@@ -6,14 +6,15 @@
 //! cursor handed to another container shows only that container's entries the asker may see. The before-image of a change is the old
 //! value the log holds ([`FieldChange`]); nothing is kept anywhere else.
 //!
-//! The entries of a trashed object stay in the feed (a delete is an entry like any other, and the owner sees what was trashed). Members
-//! with their own parent column are not in the scope yet.
+//! Trash: a live object's entries are shown to whoever sees it; the entries of a TRASHED object are shown to its owner only (the owner sees
+//! what was trashed, a stranger's trashed record is hidden as `list` hides it). The walk below the container descends through live
+//! containers only, so everything below a trashed container is hidden with it. Members with their own parent column are not in the scope yet.
 //!
 //! Pattern: Keyset paging over the activity id; sight as a condition of the query (never a filter after it).
 
 use fs_core_door_client::Verified;
 use fs_core_value::ObjectId;
-use fs_objects::codec::{get_id, get_int, get_text, id_value, parse_id, text};
+use fs_objects::codec::{get_id, get_int, get_opt_int, get_text, id_value, parse_id, text};
 use fs_objects::log::{FieldChange, changes_of};
 use turso::Value;
 
@@ -100,7 +101,7 @@ impl ObjectHost {
         if c.query(&sql, head).await?.is_empty() {
             return Err(Refusal::RecordUnseen);
         }
-        let scope = scope_of(&c, container).await?;
+        let scope = scope_of(&c, container, &owner).await?;
         let n = limit.clamp(1, PAGE_MAX);
         let from = after.map_or(String::new(), |k| k.0.clone());
         let mut found: Vec<(String, ObjectId, String, String, i64, bool)> = Vec::new();
@@ -110,10 +111,11 @@ impl ObjectHost {
             params.push(text(&from));
             params.push(owner.clone());
             params.extend(extra.iter().cloned());
+            params.push(owner.clone());
             params.push(Value::Integer(i64::try_from(n + 1).unwrap_or(i64::MAX)));
             let sql = format!(
                 "SELECT a.id, a.object, a.kind, a.actor_id, a.at, a.redacted FROM activity a JOIN objects o ON o.id = a.object \
-                 WHERE a.object IN ({marks}) AND a.id > ?{clause} ORDER BY a.id LIMIT ?"
+                 WHERE a.object IN ({marks}) AND a.id > ?{clause} AND (o.deleted IS NULL OR o.attributed_to_id = ?) ORDER BY a.id LIMIT ?"
             );
             for r in c.query(&sql, params).await? {
                 found.push((
@@ -168,24 +170,37 @@ fn seen_clause(shared: &[String]) -> (String, Vec<Value>) {
 }
 
 /// The container and every object below it in the tree of containers, level by level.
-async fn scope_of(c: &fs_objects::Conn<'_>, container: ObjectId) -> Result<Vec<ObjectId>, Refusal> {
+async fn scope_of(
+    c: &fs_objects::Conn<'_>,
+    container: ObjectId,
+    owner: &Value,
+) -> Result<Vec<ObjectId>, Refusal> {
     let mut all = vec![container];
     let mut level = vec![container];
     while !level.is_empty() {
         let mut next = Vec::new();
         for ids in level.chunks(CHUNK) {
             let marks = vec!["?"; ids.len()].join(",");
+            let mut params: Vec<Value> = ids.iter().map(|i| id_value(*i)).collect();
+            params.push(owner.clone());
             let rows = c
                 .query(
-                    &format!("SELECT child FROM object_containment WHERE parent IN ({marks})"),
-                    ids.iter().map(|i| id_value(*i)).collect(),
+                    &format!(
+                        "SELECT k.child, o.deleted FROM object_containment k JOIN objects o ON o.id = k.child \
+                         WHERE k.parent IN ({marks}) AND (o.deleted IS NULL OR o.attributed_to_id = ?)"
+                    ),
+                    params,
                 )
                 .await?;
             for r in &rows {
-                next.push(get_id(r, 0)?);
+                let child = get_id(r, 0)?;
+                all.push(child);
+                // A trashed child (the asker's own) is shown, but the walk goes no deeper through it.
+                if get_opt_int(r, 1)?.is_none() {
+                    next.push(child);
+                }
             }
         }
-        all.extend(next.iter().copied());
         if all.len() > SCOPE_MAX {
             return Err(Refusal::TreeTooDeep);
         }
