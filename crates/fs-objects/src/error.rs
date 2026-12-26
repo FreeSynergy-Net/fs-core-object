@@ -21,6 +21,13 @@ pub enum Error {
     /// There is no such object (or it is in the trash where a live one is needed).
     #[error("object not found")]
     NotFound(ObjectId),
+    /// A condition of a unit did not hold when it was written (a referenced object is absent, trashed, of another kind or not the
+    /// caller's: one answer for all); `field` names the field of the unit that carries it.
+    #[error("a condition of the write does not hold at {field}")]
+    Required {
+        /// The field of the unit whose requirement failed.
+        field: String,
+    },
     /// A value breaks a rule; one problem per field (`field` is `table.column`, `reason` a code).
     #[error("invalid input: {}", .0.iter().map(|p| format!("{}: {}", p.field, p.reason)).collect::<Vec<_>>().join("; "))]
     Invalid(Vec<Problem>),

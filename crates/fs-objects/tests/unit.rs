@@ -214,6 +214,7 @@ async fn a_requirement_that_does_not_hold_stops_the_whole_unit() {
     let cases = [
         (
             Require {
+                field: "link".into(),
                 object: target,
                 kind: "Note",
                 owner: Some(&a),
@@ -222,6 +223,7 @@ async fn a_requirement_that_does_not_hold_stops_the_whole_unit() {
         ),
         (
             Require {
+                field: "link".into(),
                 object: target,
                 kind: "Note",
                 owner: None,
@@ -230,6 +232,7 @@ async fn a_requirement_that_does_not_hold_stops_the_whole_unit() {
         ),
         (
             Require {
+                field: "link".into(),
                 object: target,
                 kind: "Note",
                 owner: Some(&other),
@@ -238,6 +241,7 @@ async fn a_requirement_that_does_not_hold_stops_the_whole_unit() {
         ),
         (
             Require {
+                field: "link".into(),
                 object: target,
                 kind: "Other",
                 owner: None,
@@ -246,6 +250,7 @@ async fn a_requirement_that_does_not_hold_stops_the_whole_unit() {
         ),
         (
             Require {
+                field: "link".into(),
                 object: id(T0 + 9),
                 kind: "Note",
                 owner: None,
@@ -272,7 +277,13 @@ async fn a_requirement_that_does_not_hold_stops_the_whole_unit() {
             r.unwrap();
             written += 1;
         } else {
-            assert!(matches!(r, Err(Error::NotFound(_))), "case {n}");
+            assert_eq!(
+                r.unwrap_err(),
+                Error::Required {
+                    field: "link".into()
+                },
+                "case {n}"
+            );
         }
         assert_eq!(count(&s, "objects").await, written, "case {n}");
     }

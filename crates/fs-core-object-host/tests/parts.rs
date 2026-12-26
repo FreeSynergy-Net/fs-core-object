@@ -269,3 +269,26 @@ async fn a_reference_must_have_the_declared_kind_and_a_shared_kind_is_referred_t
         assert_eq!(r.unwrap_err().code(), "reference-unseen", "{field}");
     }
 }
+
+#[tokio::test]
+async fn a_shared_kind_is_listed_for_everyone_and_any_other_kind_for_its_owner_only() {
+    let h = plans().await;
+    h.create_as("Tag", &fields(&[("title", "urgent")]), 2, T0)
+        .await
+        .unwrap();
+    h.create_as("Plan", &fields(&[("title", "private")]), 2, T0)
+        .await
+        .unwrap();
+    assert_eq!(
+        h.list_as("Tag", 1, None, 10).await.unwrap().records.len(),
+        1
+    );
+    assert_eq!(
+        h.list_as("Plan", 1, None, 10).await.unwrap().records.len(),
+        0
+    );
+    assert_eq!(
+        h.list_as("Plan", 2, None, 10).await.unwrap().records.len(),
+        1
+    );
+}

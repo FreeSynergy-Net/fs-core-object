@@ -52,6 +52,8 @@ pub struct RowWrite<'a> {
 /// trashed between the check and the commit.
 #[derive(Clone, Debug)]
 pub struct Require<'a> {
+    /// The field of the unit that carries the reference (named in the error).
+    pub field: String,
     /// The object the unit refers to.
     pub object: ObjectId,
     /// The kind it must have.
@@ -79,7 +81,7 @@ pub struct Unit<'a> {
     pub changes: Vec<FieldChange>,
     /// Where the change came from, its command, run and step; the revision after the write is filled in by `put_and_log`.
     pub stamp: Stamp,
-    /// The objects this unit refers to; each must hold at the time of the write, else `NotFound` (the same answer for absent, trashed,
+    /// The objects this unit refers to; each must hold at the time of the write, else `Required` (the same answer for absent, trashed,
     /// another kind and not owned) and nothing is written.
     pub requires: Vec<Require<'a>>,
 }
@@ -93,7 +95,9 @@ async fn require(c: &Conn<'_>, r: &Require<'_>) -> Result<()> {
         params.push(text(&owner.id.canonical()));
     }
     if c.query(&sql, params).await?.is_empty() {
-        return Err(Error::NotFound(r.object));
+        return Err(Error::Required {
+            field: r.field.clone(),
+        });
     }
     Ok(())
 }

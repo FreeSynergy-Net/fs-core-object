@@ -27,7 +27,8 @@ pub struct KindSpec {
     pub parts: &'static [PartSpec],
     /// The kind each reference field points at; a reference field with no entry is refused (fail closed).
     pub refs: &'static [RefSpec],
-    /// Every caller may refer to a record of this kind (a shared kind: a language, a theme); other kinds are referred to by their owner only.
+    /// A shared kind (a language, a theme): every person may refer to AND read its records; any other kind is referred to and read by its
+    /// owner only. Set it only for kinds that are public to every person of the installation.
     pub shared: bool,
 }
 
@@ -148,8 +149,8 @@ impl ObjectHost {
             requires,
         };
         let revision = put_and_log(&self.store, &unit).await.map_err(|e| match e {
-            // A reference is checked inside the write: absent, trashed, another kind and not seen answer the same.
-            fs_objects::Error::NotFound(_) => Refusal::ReferenceUnseen(String::new()),
+            // Create only (an update would need its own mapping): a reference is checked inside the write: absent, trashed, another kind and not seen answer the same.
+            fs_objects::Error::Required { field } => Refusal::ReferenceUnseen(field),
             other => other.into(),
         })?;
         Ok(Created {
@@ -180,6 +181,7 @@ impl ObjectHost {
                 .iter()
                 .any(|k| k.kind == declared.target && k.shared);
             out.push(Require {
+                field: name,
                 object,
                 kind: declared.target,
                 owner: (!shared).then_some(actor),
@@ -197,7 +199,13 @@ impl ObjectHost {
         limit: usize,
     ) -> Result<RecordsPage, Refusal> {
         let spec = self.kind(kind)?;
-        let sight = Sight::Owners(vec![caller::person(call)?]);
+        let person = caller::person(call)?;
+        // A shared kind is read by every person (the same flag that lets everyone refer to it); any other kind by its owner only.
+        let sight = if spec.shared {
+            Sight::All
+        } else {
+            Sight::Owners(vec![person])
+        };
         let c = self.store.read().await;
         let page = list(&c, spec.kind, &sight, after, limit).await?;
         let mut records = Vec::with_capacity(page.items.len());
