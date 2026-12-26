@@ -72,8 +72,10 @@ pub(crate) fn build_table_with(plan: &Plan, fields: &[(String, FieldType, bool)]
         Col::req("id", Logical::Ref),
         Col::req("object", Logical::Ref),
     ];
-    if plan.own.contains(&"position") {
+    if plan.own.contains(&"rank") {
         cols.push(Col::req("position", Logical::Int));
+        // The order key (host-written text, binary order): the part number in `position` never moves, a reorder writes only this.
+        cols.push(Col::req("rank", Logical::Text));
     }
     for (name, field_type, required) in fields {
         let name: &'static str = leak(name.clone().into_boxed_str());
@@ -88,11 +90,20 @@ pub(crate) fn build_table_with(plan: &Plan, fields: &[(String, FieldType, bool)]
         "PRIMARY KEY (id)",
         "FOREIGN KEY (object) REFERENCES objects(id) ON DELETE CASCADE",
     ];
+    let indexes: Vec<&'static str> = if plan.own.contains(&"rank") {
+        let sql = format!(
+            "CREATE UNIQUE INDEX {0}_rank_unique ON {0} (object, rank)",
+            plan.name
+        );
+        vec![leak(sql.into_boxed_str())]
+    } else {
+        Vec::new()
+    };
     Table {
         name: leak(plan.name.clone().into_boxed_str()),
         cols: leak(cols.into_boxed_slice()),
         constraints: leak(constraints.into_boxed_slice()),
-        indexes: &[],
+        indexes: leak(indexes.into_boxed_slice()),
     }
 }
 

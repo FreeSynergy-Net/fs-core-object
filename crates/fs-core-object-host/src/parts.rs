@@ -1,6 +1,6 @@
 //! Owned parts and field names: the kebab spelling of the wire, the read-only fields, and the child tables written and shown with a record.
 //!
-//! A part is a child table of a kind (columns `id`, `object` = the parent's object, `position` = its number, and its own fields). On the
+//! A part is a child table of a kind (columns `id`, `object` = the parent's object, `position` = its number, `rank` = its order key, and its own fields). On the
 //! wire a field of a part is named `<part>-<n>-<field>` (`step-2-title`), `n` from 1 to the part's `max`. The host writes the parent and
 //! all its parts in one unit and shows them in the parent's list under the same names.
 //!
@@ -17,7 +17,7 @@ use crate::kind_data::KindData;
 use crate::{Refusal, fields};
 
 /// The columns the host fills itself; a caller never names them.
-const OWN: [&str; 3] = ["id", "object", "position"];
+const OWN: [&str; 4] = ["id", "object", "position", "rank"];
 
 /// One owned part of a kind: a child table with its own fields.
 #[derive(Clone, Debug)]
@@ -268,7 +268,7 @@ pub(crate) async fn shown_parts(
             .and_then(|i| r.get(i))
             .and_then(fields::show)
             .ok_or(Refusal::Unavailable)?;
-        for (n, v) in cols.iter().zip(r).filter(|(n, _)| **n != "position") {
+        for (n, v) in cols.iter().zip(r).filter(|(n, _)| !matches!(**n, "position" | "rank")) {
             if let Some(t) = fields::show_named(part.table, n, v) {
                 out.push((format!("{}-{number}-{}", part.name, kebab(n)), t));
             }

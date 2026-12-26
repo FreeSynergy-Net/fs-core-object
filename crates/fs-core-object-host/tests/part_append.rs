@@ -29,13 +29,14 @@ const LOG: Table = Table {
         Col::req("id", Ref),
         Col::req("object", Ref),
         Col::req("position", Int),
+        Col::req("rank", Text),
         Col::req("line", Text),
     ],
     constraints: &[
         "PRIMARY KEY (id)",
         "FOREIGN KEY (object) REFERENCES objects(id) ON DELETE CASCADE",
     ],
-    indexes: &[],
+    indexes: &["CREATE UNIQUE INDEX runs_log_rank_unique ON runs_log (object, rank)"],
 };
 const DOMAIN: Domain = Domain::new("runs", "runs", &[RUN, LOG], &[Step::Create(&[RUN, LOG])]);
 
