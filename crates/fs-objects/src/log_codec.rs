@@ -29,6 +29,10 @@ pub enum LogValue {
     Bool(bool),
     /// An instant.
     Utc(Utc),
+    /// A wall-clock moment without a zone: seconds since 1970-01-01T00:00:00 read as a wall clock.
+    Local(i64),
+    /// A calendar day: days since 1970-01-01.
+    Date(i64),
     /// An object of the own store.
     Object(ObjectId),
     /// A foreign reference.
@@ -56,6 +60,14 @@ pub fn encode(v: Option<&LogValue>) -> Result<(Option<&'static str>, [Value; SID
         LogValue::Utc(u) => {
             c[0] = Value::Integer(u.millis());
             "utc"
+        }
+        LogValue::Local(n) => {
+            c[0] = Value::Integer(*n);
+            "local"
+        }
+        LogValue::Date(n) => {
+            c[0] = Value::Integer(*n);
+            "date"
         }
         LogValue::Real(f) => {
             c[1] = Value::Real(*f);
@@ -98,6 +110,8 @@ pub fn decode(kind: &str, row: &[Value], at: usize) -> Result<Option<LogValue>> 
         "int" => LogValue::Int(get_int(&r, 0)?),
         "bool" => LogValue::Bool(get_int(&r, 0)? != 0),
         "utc" => LogValue::Utc(Utc::from_millis(get_int(&r, 0)?)),
+        "local" => LogValue::Local(get_int(&r, 0)?),
+        "date" => LogValue::Date(get_int(&r, 0)?),
         "real" => match r.get(1) {
             Some(Value::Real(f)) => LogValue::Real(*f),
             _ => return Err(damaged("real")),

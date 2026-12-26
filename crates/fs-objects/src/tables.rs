@@ -12,7 +12,7 @@ use super::spec::{
 pub const ART: &[&str] = fs_core_value::PARTY_KIND_WORDS;
 /// The kinds of a logged value.
 pub const VALUE_KINDS: &[&str] = &[
-    "int", "real", "text", "bool", "utc", "object", "iri", "person",
+    "int", "real", "text", "bool", "utc", "local", "date", "object", "iri", "person",
 ];
 
 /// Scalar program settings (`trash_days`).
@@ -102,7 +102,7 @@ macro_rules! kind_check {
         concat!(
             "CHECK ((",
             $p,
-            "_int IS NULL OR value_kind IN ('int','bool','utc'))",
+            "_int IS NULL OR value_kind IN ('int','bool','utc','local','date'))",
             " AND (",
             $p,
             "_real IS NULL OR value_kind = 'real')",

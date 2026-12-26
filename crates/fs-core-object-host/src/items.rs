@@ -138,7 +138,7 @@ pub(crate) fn item_of(part: &PartSpec, row: &[Value]) -> Result<Item, Refusal> {
         .iter()
         .zip(row)
         .filter(|(c, _)| !matches!(c.name, "id" | "object" | "position"))
-        .filter_map(|(c, v)| fields::show(v).map(|t| (kebab(c.name), t)))
+        .filter_map(|(c, v)| fields::show_col(c, v).map(|t| (kebab(c.name), t)))
         .collect();
     Ok(Item {
         id: id_of(part, row)?,

@@ -17,7 +17,7 @@ door-mint = []
 fs-core-value = { version = "0.1.0", registry = "freesynergy", features = ["serde"] }
 # No store, no runtime, no database: only the data types and their JSON names.
 serde = { version = "1", features = ["derive"] }
-fs-core-time = { version = "0.1.0", registry = "freesynergy" }
+fs-core-time = { version = "0.3.0", registry = "freesynergy" }
 sha2 = "0.11.0"
 
 [dev-dependencies]

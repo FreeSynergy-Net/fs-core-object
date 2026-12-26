@@ -14,7 +14,7 @@ samples = ["dep:toml"]
 
 [dependencies]
 fs-core-value = { version = "0.1.0", registry = "freesynergy" }
-fs-core-time = { version = "0.1.0", registry = "freesynergy" }
+fs-core-time = { version = "0.3.0", registry = "freesynergy" }
 fs-core-contract = { version = "0.1.0", registry = "freesynergy" }
 fs-core-door-client = { version = "0.1.0", registry = "freesynergy" }
 fs-core-format-sheet = { version = "0.1.0", registry = "freesynergy" }
