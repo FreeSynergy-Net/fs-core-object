@@ -36,7 +36,10 @@ pub(crate) fn placed(
             .ok_or(Refusal::ItemUnseen)?,
         _ => return Err(Refusal::Container(ContainerError::BadPlace)),
     };
-    let low = at.checked_sub(1).and_then(|i| others.get(i)).map(|(_, k)| k);
+    let low = at
+        .checked_sub(1)
+        .and_then(|i| others.get(i))
+        .map(|(_, k)| k);
     let high = others.get(at).map(|(_, k)| k);
     Ok(OrderKey::between(low, high)?)
 }

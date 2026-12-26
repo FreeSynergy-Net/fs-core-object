@@ -35,7 +35,6 @@ mod item_place;
 mod item_plans;
 mod item_words;
 mod items;
-mod rank;
 mod kind_checks;
 mod kind_data;
 mod layer;
@@ -57,6 +56,7 @@ mod module_types;
 mod part_append;
 mod part_rules;
 mod parts;
+mod rank;
 #[cfg(test)]
 extern crate self as fs_core_object_host;
 #[cfg(test)]
