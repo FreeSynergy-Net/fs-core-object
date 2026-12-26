@@ -6,30 +6,88 @@ use fs_objects::codec::id_value;
 use fs_objects::log::Kind;
 use fs_objects::read::{Cursor, Sight, list};
 use fs_objects::{Need, Put, Require, RowWrite, Stamp, Store, Table, Unit, new_id, put_and_log};
+use std::sync::{Arc, PoisonError, RwLock};
+
 use turso::Value;
 
 use crate::parts::{self, PartSpec, RefSpec};
 use crate::{Refusal, caller};
 use fs_core_door_client::{Verified, WriteGrant};
 
-/// What the host knows about one kind: data, never code.
-#[derive(Clone, Copy, Debug)]
-pub struct KindSpec {
+/// What the host knows about one kind: data, never code. The one type of a kind; a module's sheet makes it, a test builds it with
+/// [`KindData::new`] and the chained methods.
+#[derive(Clone, Debug)]
+pub struct KindData {
     /// The kind key of the objects (`Task`).
-    pub kind: &'static str,
+    pub kind: String,
+    /// The version of this description of the kind (starts at 1; the registry refuses a second description of the same kind).
+    pub version: u32,
     /// The typed table that holds the records: a column `id` (the record), a column `object` (the envelope) and the fields.
     pub table: &'static Table,
     /// The text column whose value is the name of a record (shown in lists, sorted by).
-    pub title: &'static str,
-    /// Fields (kebab names, top level or `<part>-<n>-<field>`) that only the module's own words write; the generic create refuses them.
-    pub read_only: &'static [&'static str],
+    pub title: String,
+    /// Fields (kebab names, top level or `<part>-<n>-<field>`, or `<part>-*-<field>` for every number) that only the module's own words
+    /// write; the generic create refuses them.
+    pub read_only: Vec<String>,
     /// The owned parts of a record: child tables written and shown with their parent.
-    pub parts: &'static [PartSpec],
+    pub parts: Vec<PartSpec>,
     /// The kind each reference field points at; a reference field with no entry is refused (fail closed).
-    pub refs: &'static [RefSpec],
+    pub refs: Vec<RefSpec>,
     /// A shared kind (a language, a theme): every person may refer to AND read its records; any other kind is referred to and read by its
     /// owner only. Set it only for kinds that are public to every person of the installation.
     pub shared: bool,
+}
+
+impl KindData {
+    /// A kind `kind` over `table`, named by the column `title`: version 1, no part, no reference, not shared, nothing read-only.
+    #[must_use]
+    pub fn new(kind: &str, table: &'static Table, title: &str) -> Self {
+        Self {
+            kind: kind.to_owned(),
+            version: 1,
+            table,
+            title: title.to_owned(),
+            read_only: Vec::new(),
+            parts: Vec::new(),
+            refs: Vec::new(),
+            shared: false,
+        }
+    }
+
+    /// These field names only the module's own words write.
+    #[must_use]
+    pub fn read_only(mut self, names: &[&str]) -> Self {
+        self.read_only = names.iter().map(|n| (*n).to_owned()).collect();
+        self
+    }
+
+    /// The kind owns this part.
+    #[must_use]
+    pub fn part(mut self, part: PartSpec) -> Self {
+        self.parts.push(part);
+        self
+    }
+
+    /// The reference field `field` points at records of kind `target`.
+    #[must_use]
+    pub fn reference(mut self, field: &str, target: &str) -> Self {
+        self.refs.push(RefSpec::new(field, target));
+        self
+    }
+
+    /// Every person may refer to and read the records of this kind.
+    #[must_use]
+    pub fn shared(mut self) -> Self {
+        self.shared = true;
+        self
+    }
+
+    /// This description is version `version`.
+    #[must_use]
+    pub fn version(mut self, version: u32) -> Self {
+        self.version = version;
+        self
+    }
 }
 
 /// What `create` made.
@@ -66,7 +124,7 @@ pub struct RecordsPage {
 /// The host: a store and the kinds it serves.
 pub struct ObjectHost {
     pub(crate) store: Store,
-    pub(crate) kinds: Vec<KindSpec>,
+    pub(crate) kinds: RwLock<Vec<Arc<KindData>>>,
 }
 
 impl ObjectHost {
@@ -74,15 +132,50 @@ impl ObjectHost {
     ///
     /// # Errors
     /// [`Refusal::ColumnName`] when a column has no wire spelling (`check_kinds`): no host starts with a bad kind.
-    pub fn new(store: Store, kinds: Vec<KindSpec>) -> Result<Self, Refusal> {
+    pub fn new(store: Store, kinds: Vec<KindData>) -> Result<Self, Refusal> {
         parts::check_kinds(&kinds)?;
-        Ok(Self { store, kinds })
+        let mut seen: Vec<&str> = Vec::new();
+        for k in &kinds {
+            if seen.contains(&k.kind.as_str()) {
+                return Err(Refusal::KindExists(k.kind.clone()));
+            }
+            seen.push(&k.kind);
+        }
+        let kinds = kinds.into_iter().map(Arc::new).collect();
+        Ok(Self {
+            store,
+            kinds: RwLock::new(kinds),
+        })
     }
 
-    pub(crate) fn kind(&self, name: &str) -> Result<&KindSpec, Refusal> {
-        self.kinds
+    /// Adds a kind to a running host: the kind comes from a module's sheet, with no change to the host. The kind key must be new (a second
+    /// description of the same kind is refused, `kind-exists`) and its columns must have a wire spelling. The tables of the kind are
+    /// registered with the store by its program, as for the kinds the host started with.
+    ///
+    /// # Errors
+    /// [`Refusal::KindExists`] or [`Refusal::ColumnName`].
+    pub fn register_kind(&self, kind: KindData) -> Result<(), Refusal> {
+        parts::check_kinds(std::slice::from_ref(&kind))?;
+        let mut kinds = self.kinds.write().unwrap_or_else(PoisonError::into_inner);
+        if kinds.iter().any(|k| k.kind == kind.kind) {
+            return Err(Refusal::KindExists(kind.kind));
+        }
+        kinds.push(Arc::new(kind));
+        Ok(())
+    }
+
+    /// The version of the description of `kind`; `None` when the host serves no such kind.
+    #[must_use]
+    pub fn kind_version(&self, kind: &str) -> Option<u32> {
+        self.kind(kind).ok().map(|k| k.version)
+    }
+
+    pub(crate) fn kind(&self, name: &str) -> Result<Arc<KindData>, Refusal> {
+        let kinds = self.kinds.read().unwrap_or_else(PoisonError::into_inner);
+        kinds
             .iter()
             .find(|k| k.kind == name)
+            .cloned()
             .ok_or(Refusal::UnknownKind)
     }
 
@@ -111,8 +204,8 @@ impl ObjectHost {
         now: i64,
     ) -> Result<Created, Refusal> {
         let spec = self.kind(kind)?;
-        let sorted = parts::sort(spec, given)?;
-        let requires = self.requirements(spec, &sorted, actor)?;
+        let sorted = parts::sort(&spec, given)?;
+        let requires = self.requirements(&spec, &sorted, actor)?;
         let object = new_id(now)?;
         let record = new_id(now)?;
         let ids = [("id", id_value(record)), ("object", id_value(object))];
@@ -122,7 +215,7 @@ impl ObjectHost {
             .iter()
             .find(|(c, _)| *c == spec.title)
             .map(|(_, typed)| typed.clone());
-        let name = title.ok_or_else(|| Refusal::MissingField(kebab(spec.title)))?;
+        let name = title.ok_or_else(|| Refusal::MissingField(kebab(&spec.title)))?;
         let mut rows = vec![RowWrite {
             table: spec.table,
             key: &["id"],
@@ -151,7 +244,7 @@ impl ObjectHost {
         let unit = Unit {
             object,
             put: Put::Create {
-                kind: spec.kind,
+                kind: &spec.kind,
                 name: &name,
             },
             activity: Kind::Create,
@@ -178,7 +271,7 @@ impl ObjectHost {
     /// target kind is shared. A reference field with no declared kind, or a malformed id, is refused here.
     pub(crate) fn requirements<'a>(
         &self,
-        spec: &KindSpec,
+        spec: &'a KindData,
         sorted: &parts::Sorted,
         actor: &'a PersonRef,
     ) -> Result<Vec<Require<'a>>, Refusal> {
@@ -193,13 +286,15 @@ impl ObjectHost {
                 .ok_or_else(|| Refusal::ReferenceUnseen(name.clone()))?;
             let shared = self
                 .kinds
+                .read()
+                .unwrap_or_else(PoisonError::into_inner)
                 .iter()
                 .any(|k| k.kind == declared.target && k.shared);
             out.push(Require {
                 field: name,
                 need: Need::Live,
                 object,
-                kind: declared.target,
+                kind: &declared.target,
                 owner: (!shared).then_some(actor),
             });
         }
@@ -223,11 +318,11 @@ impl ObjectHost {
             Sight::Owners(vec![person])
         };
         let c = self.store.read().await;
-        let page = list(&c, spec.kind, &sight, after, limit).await?;
+        let page = list(&c, &spec.kind, &sight, after, limit).await?;
         let mut records = Vec::with_capacity(page.items.len());
         for item in page.items {
             let mut values = parts::shown(&c, spec.table, "", &item.id).await?;
-            for part in spec.parts {
+            for part in &spec.parts {
                 let rows = parts::shown_parts(&c, part, &item.id).await?;
                 values.extend(rows);
             }

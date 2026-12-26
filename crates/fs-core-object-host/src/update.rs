@@ -38,13 +38,13 @@ impl ObjectHost {
         let spec = self.kind(kind)?;
         let actor = &caller::person(grant.call())?;
         let expect = Revision::from_number(expect).ok_or(Refusal::Changed)?;
-        let (removes, rest) = split_removes(spec, given);
-        let sorted = parts::sort(spec, &rest)?;
+        let (removes, rest) = split_removes(&spec, given);
+        let sorted = parts::sort(&spec, &rest)?;
         if rest.is_empty() && removes.is_empty() {
             return Err(Refusal::MissingField("change".to_owned()));
         }
-        let mut requires = self.requirements(spec, &sorted, actor)?;
-        requires.push(record(spec, id, Need::Live, actor));
+        let mut requires = self.requirements(&spec, &sorted, actor)?;
+        requires.push(record(&spec, id, Need::Live, actor));
         let c = self.store.read().await;
         // First of all: is this a live record of this kind that the caller owns? Nothing else answers before that (no oracle for the
         // existence or the revision of another person's record).
@@ -52,7 +52,7 @@ impl ObjectHost {
         let seen = c
             .query(
                 sql,
-                vec![id_value(id), text(spec.kind), text(&actor.id.canonical())],
+                vec![id_value(id), text(&spec.kind), text(&actor.id.canonical())],
             )
             .await?;
         let Some(row) = seen.first() else {
@@ -77,7 +77,7 @@ impl ObjectHost {
             values: row,
         }];
         let mut gone = Vec::new();
-        for part in spec.parts {
+        for part in &spec.parts {
             let psql = format!(
                 "SELECT {} FROM {} WHERE object = ? ORDER BY position",
                 all_columns(part.table),
@@ -98,7 +98,7 @@ impl ObjectHost {
                     id: get_id(found, 0)?,
                 });
                 changes.push(FieldChange {
-                    field: part.name.to_owned(),
+                    field: part.name.clone(),
                     row_key: Some(n.to_string()),
                     old: Some(LogValue::Text("present".to_owned())),
                     new: None,
@@ -139,7 +139,7 @@ impl ObjectHost {
         let actor = &caller::person(grant.call())?;
         let expect = Revision::from_number(expect).ok_or(Refusal::Changed)?;
         let unit = lifecycle(
-            spec,
+            &spec,
             id,
             actor,
             now,
@@ -161,7 +161,7 @@ impl ObjectHost {
         let spec = self.kind(kind)?;
         let actor = &caller::person(grant.call())?;
         let unit = lifecycle(
-            spec,
+            &spec,
             id,
             actor,
             now,

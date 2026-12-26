@@ -4,7 +4,7 @@
 
 use fs_core_command::{Command, Mode, ParamName, Target, encode};
 use fs_core_connector::Answer;
-use fs_core_object_host::{KindSpec, ObjectHost};
+use fs_core_object_host::{KindData, ObjectHost};
 use fs_core_object_serve::{Decide, Served, Serving};
 use fs_core_value::{CheckedName, CommandWord, ModuleName, Reference};
 use fs_objects::spec::Logical::{Bool, Ref, Text};
@@ -39,19 +39,7 @@ pub fn serving_with(rt: &Runtime, decide: Box<dyn Decide>) -> Serving {
         s.register_domain(&DOMAIN, 0).await.unwrap();
         s
     });
-    let host = ObjectHost::new(
-        store,
-        vec![KindSpec {
-            kind: "Task",
-            table: &TASK,
-            title: "title",
-            read_only: &[],
-            parts: &[],
-            refs: &[],
-            shared: false,
-        }],
-    )
-    .unwrap();
+    let host = ObjectHost::new(store, vec![KindData::new("Task", &TASK, "title")]).unwrap();
     Serving::new(
         host,
         rt.handle().clone(),

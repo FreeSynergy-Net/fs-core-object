@@ -1,6 +1,6 @@
 //! The words `create` and `list`: one record of a kind is written whole or not at all, and a list shows what the reader may see.
 
-use fs_core_object_host::{KindSpec, ObjectHost, Refusal};
+use fs_core_object_host::{KindData, ObjectHost, Refusal};
 use fs_objects::spec::Logical::{Bool, FreeText, Int, Ref, Text, Utc};
 use fs_objects::{Col, Domain, Step, Store, Table};
 
@@ -29,20 +29,14 @@ const TASK: Table = Table {
 const DOMAIN: Domain = Domain::new("tasks", "tasks", &[TASK], &[Step::Create(&[TASK])]);
 type Case = (&'static str, Vec<(String, String)>, &'static str);
 
-const SPEC: KindSpec = KindSpec {
-    kind: "Task",
-    table: &TASK,
-    title: "title",
-    read_only: &[],
-    parts: &[],
-    refs: &[],
-    shared: false,
-};
+fn spec() -> KindData {
+    KindData::new("Task", &TASK, "title")
+}
 
 async fn host() -> ObjectHost {
     let store = Store::open(":memory:", 0).await.unwrap();
     store.register_domain(&DOMAIN, 0).await.unwrap();
-    ObjectHost::new(store, vec![SPEC]).unwrap()
+    ObjectHost::new(store, vec![spec()]).unwrap()
 }
 
 fn fields(list: &[(&str, &str)]) -> Vec<(String, String)> {
@@ -198,19 +192,7 @@ async fn a_derived_column_given_by_the_caller_is_refused_and_nothing_is_stored()
     let store = Store::open(":memory:", 0).await.unwrap();
     let domain = Domain::new("scored", "scored", &[SCORED], &[Step::Create(&[SCORED])]);
     store.register_domain(&domain, 0).await.unwrap();
-    let h = ObjectHost::new(
-        store,
-        vec![KindSpec {
-            kind: "Item",
-            table: &SCORED,
-            title: "title",
-            read_only: &[],
-            parts: &[],
-            refs: &[],
-            shared: false,
-        }],
-    )
-    .unwrap();
+    let h = ObjectHost::new(store, vec![KindData::new("Item", &SCORED, "title")]).unwrap();
     let refused = h
         .create_as("Item", &fields(&[("title", "x"), ("score", "99")]), 1, T0)
         .await

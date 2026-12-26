@@ -2,7 +2,7 @@
 
 mod plans_fixture;
 mod support;
-use plans_fixture::{PLAN_SPEC, plans};
+use plans_fixture::{plan_spec, plans};
 use support::As;
 
 const T0: i64 = 1_794_823_200_000;
@@ -203,7 +203,7 @@ async fn a_shared_kind_is_listed_for_everyone_and_any_other_kind_for_its_owner_o
 
 #[tokio::test]
 async fn a_column_with_no_wire_spelling_is_refused_when_the_kinds_are_built() {
-    use fs_core_object_host::{KindSpec, check_kinds};
+    use fs_core_object_host::{KindData, check_kinds};
     use fs_objects::spec::Logical::{Ref, Text};
     use fs_objects::{Col, Table};
     const CAMEL: Table = Table {
@@ -216,11 +216,8 @@ async fn a_column_with_no_wire_spelling_is_refused_when_the_kinds_are_built() {
         constraints: &[],
         indexes: &[],
     };
-    let bad = KindSpec {
-        table: &CAMEL,
-        ..PLAN_SPEC
-    };
-    assert_eq!(check_kinds(&[PLAN_SPEC]), Ok(()));
+    let bad = KindData::new("Plan", &CAMEL, "title");
+    assert_eq!(check_kinds(&[plan_spec()]), Ok(()));
     assert_eq!(
         check_kinds(&[bad]).unwrap_err().code(),
         "column-name-invalid"

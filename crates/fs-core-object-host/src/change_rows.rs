@@ -8,25 +8,25 @@ use fs_objects::log_codec::LogValue;
 use fs_objects::{Need, Put, Require, RowWrite, Stamp, Table, Unit, new_id};
 use turso::Value;
 
-use crate::host::{KindSpec, kebab};
+use crate::host::{KindData, kebab};
 use crate::parts::{self, Group, PartSpec};
 use crate::{Refusal, fields};
 
 /// The part rows to remove: the part and its number.
-pub(crate) type Removals = Vec<(&'static PartSpec, u32)>;
+pub(crate) type Removals = Vec<(PartSpec, u32)>;
 
 /// The part rows named `<part>-<n>-remove = true`, taken out of `given`; the rest stays.
 pub(crate) fn split_removes(
-    spec: &KindSpec,
+    spec: &KindData,
     given: &[(String, String)],
 ) -> (Removals, Vec<(String, String)>) {
     let (mut removes, mut rest) = (Vec::new(), Vec::new());
     for (name, value) in given {
         let hit = spec.parts.iter().find_map(|p| {
-            let n = name.strip_prefix(p.name)?.strip_prefix('-')?;
+            let n = name.strip_prefix(p.name.as_str())?.strip_prefix('-')?;
             let n = n.strip_suffix("-remove")?;
             Some((
-                p,
+                p.clone(),
                 n.parse::<u32>().ok().filter(|n| (1..=p.max).contains(n))?,
             ))
         });
@@ -82,7 +82,7 @@ pub(crate) fn merged(
 pub(crate) const RECORD: &str = "record";
 
 pub(crate) fn record<'a>(
-    spec: &KindSpec,
+    spec: &'a KindData,
     id: ObjectId,
     need: Need,
     actor: &'a PersonRef,
@@ -91,13 +91,13 @@ pub(crate) fn record<'a>(
         field: RECORD.to_owned(),
         need,
         object: id,
-        kind: spec.kind,
+        kind: &spec.kind,
         owner: Some(actor),
     }
 }
 
 pub(crate) fn lifecycle<'a>(
-    spec: &KindSpec,
+    spec: &'a KindData,
     id: ObjectId,
     actor: &'a PersonRef,
     now: i64,
@@ -129,7 +129,7 @@ pub(crate) fn position_of(part: &PartSpec) -> usize {
 
 /// The row of one named part: the existing one with the given fields replaced, or a new whole row.
 pub(crate) fn part_row<'a>(
-    part: &'static PartSpec,
+    part: &PartSpec,
     group: &Group,
     existing: Option<&Vec<Value>>,
     object: ObjectId,

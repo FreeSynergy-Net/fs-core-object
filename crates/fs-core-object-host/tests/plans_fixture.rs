@@ -2,7 +2,7 @@
 
 #![allow(dead_code, clippy::missing_panics_doc, clippy::must_use_candidate)]
 
-use fs_core_object_host::{KindSpec, ObjectHost, PartSpec, RefSpec};
+use fs_core_object_host::{KindData, ObjectHost, PartSpec};
 use fs_objects::spec::Logical::{Int, Ref, Text, Utc};
 use fs_objects::{Col, Domain, Step, Store, Table};
 
@@ -38,28 +38,13 @@ const STEP: Table = Table {
     ],
     indexes: &[],
 };
-pub const PLAN_SPEC: KindSpec = KindSpec {
-    kind: "Plan",
-    table: &PLAN,
-    title: "title",
-    read_only: &["status", "step-*-effort"],
-    parts: &[PartSpec {
-        name: "step",
-        table: &STEP,
-        max: 3,
-    }],
-    refs: &[
-        RefSpec {
-            field: "parent",
-            target: "Plan",
-        },
-        RefSpec {
-            field: "tag",
-            target: "Tag",
-        },
-    ],
-    shared: false,
-};
+pub fn plan_spec() -> KindData {
+    KindData::new("Plan", &PLAN, "title")
+        .read_only(&["status", "step-*-effort"])
+        .part(PartSpec::new("step", &STEP, 3))
+        .reference("parent", "Plan")
+        .reference("tag", "Tag")
+}
 
 const TAG: Table = Table {
     name: "plans_tag",
@@ -75,22 +60,16 @@ const TAG: Table = Table {
     indexes: &[],
 };
 /// A shared kind: every caller may refer to a tag, whoever owns it.
-const TAG_SPEC: KindSpec = KindSpec {
-    kind: "Tag",
-    table: &TAG,
-    title: "title",
-    read_only: &[],
-    parts: &[],
-    refs: &[],
-    shared: true,
-};
+pub fn tag_spec() -> KindData {
+    KindData::new("Tag", &TAG, "title").shared()
+}
 
 pub async fn plans() -> ObjectHost {
     ObjectHost::new(plans_store(":memory:").await, plan_kinds()).unwrap()
 }
 
-pub fn plan_kinds() -> Vec<KindSpec> {
-    vec![PLAN_SPEC, TAG_SPEC]
+pub fn plan_kinds() -> Vec<KindData> {
+    vec![plan_spec(), tag_spec()]
 }
 
 /// A store at `path` with the tables of the plans registered.

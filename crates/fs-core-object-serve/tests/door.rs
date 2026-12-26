@@ -9,7 +9,7 @@ use fs_core_command::{Command, Mode, ParamName, Target, encode as encode_command
 use fs_core_connector::{Answer, Handler};
 use fs_core_contract::Acting;
 use fs_core_contract::records_capnp::page;
-use fs_core_object_host::{KindSpec, ObjectHost};
+use fs_core_object_host::{KindData, ObjectHost};
 use fs_core_object_serve::{Decide, Served, Serving};
 use fs_core_value::{CheckedName, CommandWord, ModuleName, Reference};
 use fs_objects::spec::Logical::{Ref, Text};
@@ -47,19 +47,7 @@ fn serving(rt: &Runtime) -> Serving {
         s.register_domain(&d, 0).await.unwrap();
         s
     });
-    let host = ObjectHost::new(
-        store,
-        vec![KindSpec {
-            kind: "Note",
-            table: &NOTE,
-            title: "title",
-            read_only: &[],
-            parts: &[],
-            refs: &[],
-            shared: false,
-        }],
-    )
-    .unwrap();
+    let host = ObjectHost::new(store, vec![KindData::new("Note", &NOTE, "title")]).unwrap();
     Serving::new(
         host,
         rt.handle().clone(),

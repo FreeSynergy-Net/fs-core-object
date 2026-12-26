@@ -20,6 +20,8 @@ pub enum Refusal {
     RecordUnseen,
     /// A column name that has no kebab spelling on the wire (it must be lower-case words of letters and digits joined by `_`).
     ColumnName(String),
+    /// A kind of this name is already served: a second description of it is refused.
+    KindExists(String),
     /// A field only the module's own words write.
     ReadOnly(String),
     /// A reference field points at an object that is absent, trashed or not seen by the caller (one answer for all three).
@@ -46,6 +48,7 @@ impl Refusal {
             Self::Changed => "changed",
             Self::RecordUnseen => "record-unseen",
             Self::ColumnName(_) => "column-name-invalid",
+            Self::KindExists(_) => "kind-exists",
             Self::ReadOnly(_) => "field-read-only",
             Self::ReferenceUnseen(_) => "reference-unseen",
             Self::MissingField(_) => "field-missing",

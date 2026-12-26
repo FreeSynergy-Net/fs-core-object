@@ -18,7 +18,7 @@ use toml::{Table, Value};
 
 use fs_core_value::{PartyKind, Reference};
 
-use crate::host::KindSpec;
+use crate::host::KindData;
 use crate::{ObjectHost, Refusal};
 
 /// The sample person: the owner of every sample record, a reference the door never issues. Nobody can pick another owner for a sample, and a
@@ -182,7 +182,7 @@ impl ObjectHost {
     /// [`SampleProblem`], with the code of the refusal that stopped it.
     pub async fn new_with_samples(
         store: Store,
-        kinds: Vec<KindSpec>,
+        kinds: Vec<KindData>,
         set: &SampleSet,
         now: i64,
     ) -> Result<Self, SampleProblem> {
@@ -223,8 +223,11 @@ impl ObjectHost {
             };
             let kind = self
                 .kinds
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .iter()
-                .find(|k| sample_key(k.kind) == record.key)
+                .find(|k| sample_key(&k.kind) == record.key)
+                .cloned()
                 .ok_or_else(|| SampleProblem::KindUnknown(record.key.clone()))?;
             let mut given = Vec::with_capacity(record.fields.len());
             for (field, value) in &record.fields {
@@ -239,7 +242,7 @@ impl ObjectHost {
                 given.push((field.clone(), value));
             }
             let done = self
-                .create_for(kind.kind, &given, owner, now)
+                .create_for(&kind.kind, &given, owner, now)
                 .await
                 .map_err(|r: Refusal| SampleProblem::Refused(record.key.clone(), n, r.code()))?;
             if let Some(name) = &record.name {

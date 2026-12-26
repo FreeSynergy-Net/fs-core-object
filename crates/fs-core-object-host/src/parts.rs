@@ -4,7 +4,7 @@
 //! wire a field of a part is named `<part>-<n>-<field>` (`step-2-title`), `n` from 1 to the part's `max`. The host writes the parent and
 //! all its parts in one unit and shows them in the parent's list under the same names.
 //!
-//! Pattern: Value object (`PartSpec`), small pure functions over `KindSpec` data.
+//! Pattern: Value object (`PartSpec`), small pure functions over `KindData` data.
 
 use fs_core_value::ObjectId;
 use fs_objects::codec::{id_text, text};
@@ -12,26 +12,38 @@ use fs_objects::log::FieldChange;
 use fs_objects::{Col, Conn, Table};
 use turso::Value;
 
-use crate::host::{KindSpec, kebab};
+use crate::host::{KindData, kebab};
 use crate::{Refusal, fields};
 
 /// The columns the host fills itself; a caller never names them.
 const OWN: [&str; 3] = ["id", "object", "position"];
 
 /// One owned part of a kind: a child table with its own fields.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct PartSpec {
     /// The name of the part in kebab form (`step`).
-    pub name: &'static str,
+    pub name: String,
     /// The table: columns `id`, `object`, `position` and the part's fields.
     pub table: &'static Table,
     /// The most parts one record may hold (at least 1).
     pub max: u32,
 }
 
+impl PartSpec {
+    /// A part `name` over `table`, at most `max` rows per record.
+    #[must_use]
+    pub fn new(name: &str, table: &'static Table, max: u32) -> Self {
+        Self {
+            name: name.to_owned(),
+            table,
+            max,
+        }
+    }
+}
+
 /// The fields of one part row of a create.
 pub(crate) struct Group {
-    pub(crate) part: &'static PartSpec,
+    pub(crate) part: PartSpec,
     pub(crate) number: u32,
     pub(crate) fields: Vec<(&'static str, String)>,
 }
@@ -50,7 +62,7 @@ fn column(table: &'static Table, name: &str) -> Option<&'static Col> {
 }
 
 /// Sorts `given` into the record's columns and the part rows; refuses an unknown, a read-only or a repeated field.
-pub(crate) fn sort(spec: &KindSpec, given: &[(String, String)]) -> Result<Sorted, Refusal> {
+pub(crate) fn sort(spec: &KindData, given: &[(String, String)]) -> Result<Sorted, Refusal> {
     let mut out = Sorted {
         top: Vec::new(),
         parts: Vec::new(),
@@ -95,34 +107,34 @@ pub(crate) fn sort(spec: &KindSpec, given: &[(String, String)]) -> Result<Sorted
 }
 
 /// A name the kind lists as read-only: the exact name, or for a part field `<part>-*-<field>` (every number at once).
-fn is_read_only(spec: &KindSpec, name: &str) -> bool {
-    if spec.read_only.contains(&name) {
+fn is_read_only(spec: &KindData, name: &str) -> bool {
+    if spec.read_only.iter().any(|r| r == name) {
         return true;
     }
     spec.parts.iter().any(|p| {
-        let Some(rest) = name.strip_prefix(p.name).and_then(|r| r.strip_prefix('-')) else {
+        let Some(rest) = name
+            .strip_prefix(p.name.as_str())
+            .and_then(|r| r.strip_prefix('-'))
+        else {
             return false;
         };
         rest.split_once('-').is_some_and(|(n, field)| {
-            n.parse::<u32>().is_ok()
-                && spec
-                    .read_only
-                    .contains(&format!("{}-*-{field}", p.name).as_str())
+            n.parse::<u32>().is_ok() && spec.read_only.contains(&format!("{}-*-{field}", p.name))
         })
     })
 }
 
 /// `<part>-<n>-<field>`: the part, its number (1 to `max`) and the column.
-fn part_field(spec: &KindSpec, name: &str) -> Option<(&'static PartSpec, u32, &'static Col)> {
+fn part_field(spec: &KindData, name: &str) -> Option<(PartSpec, u32, &'static Col)> {
     spec.parts.iter().find_map(|p| {
-        let rest = name.strip_prefix(p.name)?.strip_prefix('-')?;
+        let rest = name.strip_prefix(p.name.as_str())?.strip_prefix('-')?;
         let (n, field) = rest.split_once('-')?;
         let number: u32 = n.parse().ok().filter(|n| (1..=p.max).contains(n))?;
         // One spelling per number: `step-01-title` is not `step-1-title`.
         if number.to_string() != n {
             return None;
         }
-        Some((p, number, column(p.table, field)?))
+        Some((p.clone(), number, column(p.table, field)?))
     })
 }
 
@@ -222,16 +234,27 @@ pub(crate) async fn shown_parts(
 }
 
 /// The declared target of a reference field: which kind it must point at.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct RefSpec {
     /// The field, in kebab form: a top field (`parent`) or a part field of every number (`<part>-*-<field>`).
-    pub field: &'static str,
+    pub field: String,
     /// The kind of the object it points at.
-    pub target: &'static str,
+    pub target: String,
+}
+
+impl RefSpec {
+    /// The reference field `field` points at records of kind `target`.
+    #[must_use]
+    pub fn new(field: &str, target: &str) -> Self {
+        Self {
+            field: field.to_owned(),
+            target: target.to_owned(),
+        }
+    }
 }
 
 /// The reference fields of a create: the name as the caller spelled it, the generic name (`<part>-*-<field>`) and the target text.
-pub(crate) fn references(spec: &KindSpec, sorted: &Sorted) -> Vec<(String, String, String)> {
+pub(crate) fn references(spec: &KindData, sorted: &Sorted) -> Vec<(String, String, String)> {
     let mut out = Vec::new();
     for (name, typed) in &sorted.top {
         if is_ref(spec.table, name) {
@@ -266,7 +289,7 @@ fn is_ref(table: &Table, name: &str) -> bool {
 ///
 /// # Errors
 /// [`Refusal::ColumnName`] naming the first column that has no wire spelling.
-pub fn check_kinds(kinds: &[KindSpec]) -> Result<(), Refusal> {
+pub fn check_kinds(kinds: &[KindData]) -> Result<(), Refusal> {
     let tables = kinds
         .iter()
         .flat_map(|k| std::iter::once(k.table).chain(k.parts.iter().map(|p| p.table)));

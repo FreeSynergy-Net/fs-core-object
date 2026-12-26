@@ -2,7 +2,7 @@
 
 mod support;
 
-use fs_core_object_host::{KindSpec, ObjectHost, RefSpec};
+use fs_core_object_host::{KindData, ObjectHost};
 use fs_objects::spec::Logical::{Enum, Ref, Text};
 use fs_objects::{Col, Domain, Step, Store, Table};
 use support::As;
@@ -39,40 +39,15 @@ const NAMED: Table = Table {
     indexes: &[],
 };
 
-const fn shared(kind: &'static str, table: &'static Table) -> KindSpec {
-    KindSpec {
-        kind,
-        table,
-        title: "title",
-        read_only: &[],
-        parts: &[],
-        refs: &[],
-        shared: true,
-    }
+fn specs() -> Vec<KindData> {
+    vec![
+        KindData::new("PersonSettings", &SETTINGS, "title")
+            .reference("language", "LanguageTag")
+            .reference("theme", "Theme"),
+        KindData::new("LanguageTag", &NAMED, "title").shared(),
+        KindData::new("Theme", &NAMED, "title").shared(),
+    ]
 }
-
-const SPECS: [KindSpec; 3] = [
-    KindSpec {
-        kind: "PersonSettings",
-        table: &SETTINGS,
-        title: "title",
-        read_only: &[],
-        parts: &[],
-        refs: &[
-            RefSpec {
-                field: "language",
-                target: "LanguageTag",
-            },
-            RefSpec {
-                field: "theme",
-                target: "Theme",
-            },
-        ],
-        shared: false,
-    },
-    shared("LanguageTag", &NAMED),
-    shared("Theme", &NAMED),
-];
 
 fn fields(list: &[(&str, &str)]) -> Vec<(String, String)> {
     list.iter()
@@ -89,7 +64,7 @@ async fn host() -> ObjectHost {
         &[Step::Create(&[SETTINGS, NAMED])],
     );
     store.register_domain(&domain, 0).await.unwrap();
-    ObjectHost::new(store, SPECS.to_vec()).unwrap()
+    ObjectHost::new(store, specs()).unwrap()
 }
 
 #[tokio::test]
