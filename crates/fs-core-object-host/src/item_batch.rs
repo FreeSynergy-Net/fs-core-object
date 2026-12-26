@@ -5,6 +5,10 @@
 //! written), and the part rules (unique, names, one-of, max) are verified on the END state of the whole batch: removing a card AND the
 //! connectors that name it passes where a lone remove answers `still-named`. One unit, one revision, one activity.
 //!
+//! The revision the unit expects is the one the FIRST load saw; a later change of the container makes the write answer `changed` and the
+//! batch runs again, bounded by `Limits::max_retries`. A row that a put made and a later operation of the same batch removed is not written,
+//! but the log of the unit keeps both changes (the batch is one activity that says what was asked).
+//!
 //! Pattern: Unit of work over the store, as the single item words; Composite - a batch is a list of the same small plans.
 
 use fs_core_door_client::WriteGrant;
