@@ -39,3 +39,40 @@ async fn the_count_leaves_out_the_owner_and_follows_the_edges() {
     let count = h.other_people(g, &owner).await.unwrap();
     assert!(last_owner_may_depart(&owner, &owner, count));
 }
+
+#[tokio::test]
+async fn people_only_in_a_nested_group_count_and_a_trashed_nested_group_does_not() {
+    use crate::group_managers_fixture::trash;
+    use crate::group_nest_tests::{circle, host as nest_host, nest};
+    let h = nest_host(8).await;
+    let (g, low) = (circle(&h, 1).await, circle(&h, 1).await);
+    join(&h, "Circle", low, 1, 2).await;
+    join(&h, "Circle", low, 1, 3).await;
+    join(&h, "Circle", g, 1, 3).await;
+    assert_eq!(h.other_people(g, &who(1)).await, Ok(OtherPeople(1)));
+    nest(&h, 1, g, low).await.unwrap();
+    // Two people, one of them in both groups: counted once; the owner is never counted.
+    join(&h, "Circle", low, 1, 1).await;
+    assert_eq!(h.other_people(g, &who(1)).await, Ok(OtherPeople(2)));
+    let owner = who(1);
+    assert!(!last_owner_may_depart(
+        &owner,
+        &owner,
+        h.other_people(g, &owner).await.unwrap()
+    ));
+    trash(&h, "Circle", low, 1).await;
+    assert_eq!(h.other_people(g, &who(1)).await, Ok(OtherPeople(1)));
+}
+
+#[tokio::test]
+async fn a_group_whose_only_other_people_sit_in_a_nested_group_is_not_departable() {
+    use crate::group_nest_tests::{circle, host as nest_host, nest};
+    let h = nest_host(8).await;
+    let (g, low) = (circle(&h, 1).await, circle(&h, 1).await);
+    join(&h, "Circle", low, 1, 2).await;
+    nest(&h, 1, g, low).await.unwrap();
+    let owner = who(1);
+    let count = h.other_people(g, &owner).await.unwrap();
+    assert_eq!(count, OtherPeople(1));
+    assert!(!last_owner_may_depart(&owner, &owner, count));
+}
