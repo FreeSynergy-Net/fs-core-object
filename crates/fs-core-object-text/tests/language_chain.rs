@@ -63,6 +63,10 @@ fn the_chain_goes_from_the_long_tag_to_the_language() {
     };
     assert_eq!(chain("zh-Hans-CN"), ["zh-Hans-CN", "zh-Hans", "zh"]);
     assert_eq!(chain("de"), ["de"]);
+    // an extension is cut first: no half extension is a stage
+    assert_eq!(chain("de-AT-u-co-phonebk"), ["de-AT", "de"]);
+    assert_eq!(chain("en-x-private"), ["en"]);
+    assert_eq!(chain("de-DE-u-fw-sun"), ["de-DE", "de"]);
     assert_eq!(Language::parse("de-AT").unwrap().primary_language(), "de");
     assert_eq!(english().as_str(), "en");
 }
