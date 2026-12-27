@@ -18,6 +18,8 @@ mod caller;
 mod change_rows;
 mod column_history;
 mod content;
+#[cfg(test)]
+mod content_tests;
 mod extra;
 mod feed;
 mod fields;

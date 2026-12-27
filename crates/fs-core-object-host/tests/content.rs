@@ -79,20 +79,6 @@ impl MediaFinder for PngOnly {
     }
 }
 
-/// A sink the test can read after the word has returned.
-#[derive(Clone, Default)]
-struct Shared(Arc<Mutex<Vec<u8>>>);
-
-impl std::io::Write for Shared {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().extend_from_slice(buf);
-        Ok(buf.len())
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
 async fn host(ceiling: u64) -> (ObjectHost, Arc<Memory>) {
     let memory = Arc::new(Memory::default());
     let h = ObjectHost::new(
@@ -120,8 +106,8 @@ fn png_bytes() -> Vec<u8> {
 }
 
 #[tokio::test]
-async fn c1_the_host_measures_size_digest_and_media_type_and_reads_the_same_bytes_back() {
-    let (h, _) = host(CEILING_FLOOR).await;
+async fn c1_the_host_measures_size_digest_and_media_type_and_the_store_holds_the_bytes() {
+    let (h, memory) = host(CEILING_FLOOR).await;
     let v = me(1);
     let grant = v.write().unwrap();
     let bytes = png_bytes();
@@ -132,13 +118,11 @@ async fn c1_the_host_measures_size_digest_and_media_type_and_reads_the_same_byte
     assert_eq!(measured.digest, sha(&bytes));
     assert_eq!(measured.size, bytes.len() as u64);
     assert_eq!(measured.media_type, "image/png");
-    let sink = Shared::default();
-    let size = h
-        .read_content(&v, &measured.digest, sink.clone())
-        .await
-        .unwrap();
-    assert_eq!(size, bytes.len() as u64);
-    assert_eq!(*sink.0.lock().unwrap(), bytes);
+    // the store holds exactly the bytes, under the measured digest (the read word is crate-private: its rows are in src/content_tests.rs)
+    assert_eq!(
+        memory.held.lock().unwrap().get(measured.digest.as_bytes()),
+        Some(&bytes)
+    );
 }
 
 #[tokio::test]
@@ -189,34 +173,7 @@ async fn c4_a_ceiling_below_the_floor_is_put_at_the_floor() {
 }
 
 #[tokio::test]
-async fn c5_bytes_that_changed_in_the_store_are_refused_and_a_missing_digest_says_so() {
-    let (h, memory) = host(CEILING_FLOOR).await;
-    let v = me(1);
-    let grant = v.write().unwrap();
-    let measured = h
-        .store_content(&grant, Cursor::new(b"the right bytes".to_vec()))
-        .await
-        .unwrap();
-    // the store is changed behind the host's back
-    memory
-        .held
-        .lock()
-        .unwrap()
-        .insert(*measured.digest.as_bytes(), b"other bytes!!!!".to_vec());
-    let err = h
-        .read_content(&v, &measured.digest, Shared::default())
-        .await
-        .unwrap_err();
-    assert_eq!(err.code(), "content-digest-mismatch");
-    let err = h
-        .read_content(&v, &sha(b"never stored"), Shared::default())
-        .await
-        .unwrap_err();
-    assert_eq!(err.code(), "content-missing");
-}
-
-#[tokio::test]
-async fn c6_a_host_without_the_seam_says_so() {
+async fn c5_a_host_without_the_seam_says_so() {
     let h = ObjectHost::new(
         Store::open(":memory:", 0).await.unwrap(),
         Vec::<KindData>::new(),
