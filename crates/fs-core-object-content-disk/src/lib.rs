@@ -2,9 +2,18 @@
 //!
 //! Layout: `<root>/blobs/<hh>/<hh>/<digest hex>` (the first two byte pairs of the digest as folders) and `<root>/stage/` for the writes in
 //! flight. A path is made ONLY from a digest (64 lower-case hex characters), never from a name a person wrote, so no name can leave the root.
-//! A write streams into `stage`, is synced, and is renamed into place when the host seals it under the digest it measured; an abort or a
-//! drop removes what was staged. The same bytes twice are one file. The host re-verifies the digest on every read, so this store never has
-//! to be trusted for the bytes it hands back.
+//!
+//! The ROOT must be a private folder of the process that serves the host: [`DiskContent::open`] asks the OS part (`PrivateFolderPart`) to open
+//! it without following a link and to judge owner and mode (0700) on the handle, and refuses anything else. Everything below the root is then
+//! out of any other user's reach whatever the umask makes of the files, and this crate holds no permission code of its own (the family code
+//! lives in the OS crate).
+//!
+//! A write streams into `stage`, is synced, and is renamed into place when the host seals it under the digest it measured (a rename over an
+//! existing blob replaces it, so a damaged blob is repaired by the next store of the same bytes); the folder that holds the new entry is
+//! synced before the seal returns. An abort or a drop removes what was staged. The host re-verifies the digest on every read, so this store
+//! never has to be trusted for the bytes it hands back; a blob is opened only when it is a regular file (never a link, a pipe or a device).
+//!
+//! One process per root: `open` clears `stage`, which would break the write of a second process.
 //!
 //! Pattern: Adapter (the host's port over the file system); atomic publish by rename.
 
@@ -14,31 +23,57 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use fs_core_object_host::{ContentFault, ContentRead, ContentStore, ContentWriter};
+use fs_core_os::{OsNode, PrivateFolder, Refusal};
 use fs_core_value::Digest;
 
-/// The store: one root folder, owned by the process that serves the host.
+/// Why a root could not be opened.
+#[derive(Debug)]
+pub enum OpenRefusal {
+    /// The OS part refused the root (not private, not ours, a link, or the family has no such part): the stable code of the reason.
+    Root(&'static str),
+    /// The folders below the root could not be made.
+    Io(io::ErrorKind),
+}
+
+/// The store: one private root folder, owned by the process that serves the host.
 pub struct DiskContent {
     root: PathBuf,
     counter: AtomicU64,
+    // the judged handle of the root, kept open for as long as the store lives
+    _private: PrivateFolder,
 }
 
 impl DiskContent {
-    /// Opens the store under `root`: makes `blobs` and `stage`, and clears what an earlier run left in `stage`.
+    /// Opens the store under `root`: the OS part must judge it private, then `blobs` and `stage` are made, and what an earlier run left in
+    /// `stage` is cleared.
     ///
     /// # Errors
-    /// The folders cannot be made.
-    pub fn open(root: impl Into<PathBuf>) -> io::Result<Self> {
+    /// [`OpenRefusal::Root`] when the root is not a private folder of this person; [`OpenRefusal::Io`] when the folders cannot be made.
+    pub fn open(root: impl Into<PathBuf>, node: &dyn OsNode) -> Result<Self, OpenRefusal> {
         let root = root.into();
-        fs::create_dir_all(root.join("blobs"))?;
+        let private = node
+            .private_folder()
+            .open_private(&root)
+            .map_err(|refusal: Refusal| OpenRefusal::Root(refusal.code()))?;
+        let io = |error: io::Error| OpenRefusal::Io(error.kind());
+        fs::create_dir_all(root.join("blobs")).map_err(io)?;
         let stage = root.join("stage");
         if stage.exists() {
-            fs::remove_dir_all(&stage)?;
+            fs::remove_dir_all(&stage).map_err(io)?;
         }
-        fs::create_dir_all(&stage)?;
+        fs::create_dir_all(&stage).map_err(io)?;
+        sync_folder(&root);
         Ok(Self {
             root,
             counter: AtomicU64::new(0),
+            _private: private,
         })
+    }
+
+    /// The root folder.
+    #[must_use]
+    pub fn root(&self) -> &Path {
+        &self.root
     }
 
     fn stage_path(&self) -> PathBuf {
@@ -46,6 +81,13 @@ impl DiskContent {
         self.root
             .join("stage")
             .join(format!("{}-{n}", std::process::id()))
+    }
+}
+
+/// Makes the entries of `folder` durable. A family that cannot open a folder for this has nothing to sync: it is skipped, never an error.
+fn sync_folder(folder: &Path) {
+    if let Ok(handle) = File::open(folder) {
+        let _ = handle.sync_all();
     }
 }
 
@@ -66,14 +108,24 @@ impl ContentWriter for Staged {
         let file = self.file.take().ok_or(ContentFault::Failed)?;
         file.sync_all().map_err(|_| ContentFault::Failed)?;
         drop(file);
-        if target.exists() {
-            // the same bytes are held already: keep them as they are
-            return Ok(());
-        }
         let parent = target.parent().ok_or(ContentFault::Failed)?;
+        let made = !parent.exists();
         fs::create_dir_all(parent).map_err(|_| ContentFault::Failed)?;
-        fs::rename(&self.path, &target).map_err(|_| ContentFault::Failed)?;
-        // the staged file is gone (renamed); `Drop` finds nothing to remove
+        // A rename over an existing blob replaces it (a damaged one is repaired). Where a family refuses to rename onto an existing file,
+        // the bytes are held already: the staged copy is dropped.
+        if fs::rename(&self.path, &target).is_err() && !target.is_file() {
+            return Err(ContentFault::Failed);
+        }
+        sync_folder(parent);
+        if made {
+            // a new `hh` folder: its own parent must hold the entry too
+            if let Some(up) = parent.parent() {
+                sync_folder(up);
+                if let Some(top) = up.parent() {
+                    sync_folder(top);
+                }
+            }
+        }
         Ok(())
     }
 
@@ -104,10 +156,22 @@ impl ContentStore for DiskContent {
 
     fn open(&self, digest: &Digest) -> Result<Box<dyn ContentRead>, ContentFault> {
         let path = blob_path(&self.root, digest).ok_or(ContentFault::Missing)?;
-        match File::open(path) {
-            Ok(file) => Ok(Box::new(file)),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Err(ContentFault::Missing),
-            Err(_) => Err(ContentFault::Failed),
+        // judged WITHOUT following a link: only a regular file is ever opened (opening a pipe would hang the host's re-verify)
+        match fs::symlink_metadata(&path) {
+            Ok(found) if found.is_file() => {}
+            Ok(_) => return Err(ContentFault::Failed),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                return Err(ContentFault::Missing);
+            }
+            Err(_) => return Err(ContentFault::Failed),
+        }
+        let file = File::open(&path).map_err(|_| ContentFault::Failed)?;
+        // the opened handle is judged again: what was opened is a regular file
+        let opened = file.metadata().map_err(|_| ContentFault::Failed)?;
+        if opened.is_file() {
+            Ok(Box::new(file))
+        } else {
+            Err(ContentFault::Failed)
         }
     }
 
@@ -137,13 +201,4 @@ fn blob_path(root: &Path, digest: &Digest) -> Option<PathBuf> {
             .join(&hex[2..4])
             .join(&hex)
     })
-}
-
-/// The folder the store works in (for the person who runs it).
-impl DiskContent {
-    /// The root folder.
-    #[must_use]
-    pub fn root(&self) -> &Path {
-        &self.root
-    }
 }
