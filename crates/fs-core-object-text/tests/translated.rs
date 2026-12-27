@@ -9,9 +9,9 @@ fn tag(s: &str) -> Language {
 
 fn sample() -> Translated<String> {
     let mut t = Translated::new();
-    t.insert_text(tag("en"), "Hello").unwrap();
-    t.insert_text(tag("de"), "Hallo").unwrap();
-    t.insert_text(tag("pt-BR"), "Ola").unwrap();
+    t.insert(tag("en"), "Hello".to_owned()).unwrap();
+    t.insert(tag("de"), "Hallo".to_owned()).unwrap();
+    t.insert(tag("pt-BR"), "Ola".to_owned()).unwrap();
     t
 }
 
@@ -27,7 +27,7 @@ fn t2_a_wider_form_is_a_told_fallback() {
     match t.resolve(&tag("de-AT")) {
         Told::Fallback { used, value } => {
             assert_eq!(used.as_str(), "de");
-            assert_eq!(value, "Hallo");
+            assert_eq!(value.as_str(), "Hallo");
         }
         other => panic!("{other:?}"),
     }
@@ -50,7 +50,7 @@ fn t4_english_ends_the_chain_and_says_so() {
     match t.resolve(&tag("fr")) {
         Told::Fallback { used, value } => {
             assert_eq!(used.as_str(), "en");
-            assert_eq!(value, "Hello");
+            assert_eq!(value.as_str(), "Hello");
         }
         other => panic!("{other:?}"),
     }
@@ -59,10 +59,10 @@ fn t4_english_ends_the_chain_and_says_so() {
 #[test]
 fn t5_untagged_comes_after_every_language_and_is_told() {
     let mut t = Translated::new();
-    t.insert_text(tag("de"), "Hallo").unwrap();
-    t.insert_untagged_text("plain").unwrap();
+    t.insert(tag("de"), "Hallo".to_owned()).unwrap();
+    t.insert_untagged("plain".to_owned()).unwrap();
     assert_eq!(t.resolve(&tag("fr")), Told::Untagged(&"plain".to_owned()));
-    assert_eq!(t.resolve(&tag("de")).value().unwrap(), "Hallo");
+    assert_eq!(t.resolve(&tag("de")).value().unwrap().as_str(), "Hallo");
 }
 
 #[test]
@@ -86,10 +86,10 @@ fn t7_a_tag_with_an_extension_falls_back_without_it() {
 #[test]
 fn t8_the_same_language_twice_is_refused() {
     let mut t = sample();
-    assert_eq!(t.insert_text(tag("de"), "x"), Err(Refused::Duplicate));
-    t.insert_untagged_text("a").unwrap();
-    assert_eq!(t.insert_untagged_text("b"), Err(Refused::Duplicate));
-    assert_eq!(t.resolve(&tag("de")).value().unwrap(), "Hallo");
+    assert_eq!(t.insert(tag("de"), "x".to_owned()), Err(Refused::Duplicate));
+    t.insert_untagged("a".to_owned()).unwrap();
+    assert_eq!(t.insert_untagged("b".to_owned()), Err(Refused::Duplicate));
+    assert_eq!(t.resolve(&tag("de")).value().unwrap().as_str(), "Hallo");
 }
 
 #[test]
@@ -97,24 +97,23 @@ fn t9_the_tag_count_is_bounded() {
     let mut t = Translated::new();
     for n in 0..MAX_TAGS {
         // distinct well-formed tags: x-<n> private-use forms
-        t.insert(tag(&format!("en-x-t{n}")), n).unwrap();
+        t.insert(tag(&format!("en-x-t{n}")), n.to_string()).unwrap();
     }
     assert_eq!(t.len(), MAX_TAGS);
-    assert_eq!(t.insert(tag("de"), 0), Err(Refused::TooManyTags));
+    assert_eq!(
+        t.insert(tag("de"), String::new()),
+        Err(Refused::TooManyTags)
+    );
 }
 
 #[test]
 fn t10_a_long_text_is_refused_not_cut() {
     let mut t = Translated::new();
     let long = "a".repeat(TEXT_MAX_BYTES + 1);
-    assert_eq!(
-        t.insert_text(tag("en"), long.clone()),
-        Err(Refused::TextTooLong)
-    );
-    assert_eq!(t.insert_untagged_text(long), Err(Refused::TextTooLong));
+    assert_eq!(t.insert(tag("en"), long.clone()), Err(Refused::TextTooLong));
+    assert_eq!(t.insert_untagged(long), Err(Refused::TextTooLong));
     assert!(t.is_empty());
-    t.insert_text(tag("en"), "a".repeat(TEXT_MAX_BYTES))
-        .unwrap();
+    t.insert(tag("en"), "a".repeat(TEXT_MAX_BYTES)).unwrap();
 }
 
 #[test]
