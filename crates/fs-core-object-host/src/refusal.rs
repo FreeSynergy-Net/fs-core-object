@@ -87,18 +87,20 @@ pub enum Refusal {
     ReferenceTargetUnknown(String),
     /// The kind does not offer this generic word (its sheet lists no word set that holds it); the module's own words do the work.
     WordNotOffered(String),
-    /// A kind's `run_outcome` names a column that is not one, a column a generic word could write, or a part that is not native-only and append-only with `value`, `actor` and `acting`.
-    RunOutcomeSpecWrong(String),
+    /// A kind's `run_log` names a state column that is not one or that a generic word could write, states that do not fit, or a part that is not native-only and append-only with the columns of a step.
+    RunLogSpecWrong(String),
+    /// The state a run was asked to take is not one of its states.
+    RunStateUnknown,
+    /// The state of a run never goes back.
+    RunStateBackward,
     /// Two live records of the kind share the name the asker looks for.
     NameAmbiguous,
     /// The outcome text is over the host's bound or is not the canonical text of an outcome (the codec of `Outcome` is the judge).
     OutcomeInvalid,
-    /// The step already holds its outcome: an outcome is written once, never changed.
-    OutcomeExists,
+    /// The run already holds this step: a step is written once, never changed.
+    StepExists,
     /// The run of this step has ended: no outcome is added after the end.
     RunEnded,
-    /// The caller is not the machine seat declared for this step (no seat declared is the same answer).
-    SeatNotDeclared,
     /// The kind is not a kind of members (its description has no `members`).
     NotMembers(String),
     /// A name that does not fit the format of its tree (the code names the rule), or a format word nobody knows.
@@ -226,12 +228,13 @@ impl Refusal {
             Self::BuildSlotsUsedUp => "build-slots-used-up",
             Self::ReferenceTargetUnknown(_) => "reference-target-unknown",
             Self::WordNotOffered(_) => "word-not-offered",
-            Self::RunOutcomeSpecWrong(_) => "run-outcome-spec-wrong",
+            Self::RunLogSpecWrong(_) => "run-log-spec-wrong",
+            Self::RunStateUnknown => "run-state-unknown",
+            Self::RunStateBackward => "run-state-backward",
             Self::NameAmbiguous => "name-ambiguous",
             Self::OutcomeInvalid => "outcome-invalid",
-            Self::OutcomeExists => "outcome-exists",
+            Self::StepExists => "step-exists",
             Self::RunEnded => "run-ended",
-            Self::SeatNotDeclared => "seat-not-declared",
             Self::NotMembers(_) => "kind-not-members",
             Self::NameInvalid(code) => code,
             Self::NameTaken => "name-taken",
