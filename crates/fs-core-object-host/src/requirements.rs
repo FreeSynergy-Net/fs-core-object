@@ -29,6 +29,10 @@ impl ObjectHost {
                 .ok_or_else(|| Refusal::FieldTypeUnsupported(name.clone()))?;
             let object = fs_objects::codec::parse_id(&typed)
                 .ok_or_else(|| Refusal::ReferenceUnseen(name.clone()))?;
+            // A link may point at nothing: its target is not checked here (a read says `dangling`).
+            if spec.links.contains(&generic) {
+                continue;
+            }
             let shared = self
                 .kinds
                 .read()
