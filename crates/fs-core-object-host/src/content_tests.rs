@@ -285,3 +285,31 @@ async fn b4_a_digest_no_record_holds_is_released_and_a_kind_without_content_fiel
         .unwrap_err();
     assert_eq!(err.code(), "kind-unknown");
 }
+
+#[tokio::test]
+async fn b5_stored_bytes_are_pinned_until_a_record_holds_them() {
+    let (host, memory) = file_host().await;
+    let h = &host;
+    let v = me(1);
+    let g = v.write().unwrap();
+    // another record already holds the same bytes, then is purged; a new store of the same bytes is on its way to its own record
+    let (first, digest) = make_file(h, 1, b"in flight").await;
+    assert_eq!(h.content_references(&digest).await.unwrap(), 1);
+    let measured = h
+        .store_content(&g, Cursor::new(b"in flight".to_vec()))
+        .await
+        .unwrap();
+    assert_eq!(measured.digest(), &digest);
+    h.delete("File", first.id, first.revision, &g, T0)
+        .await
+        .unwrap();
+    // the trash still refers to it, and the new store pins it: nothing is released
+    assert!(!h.release_content(&digest).await.unwrap());
+    assert_eq!(memory.0.lock().unwrap().len(), 1);
+    // the record that takes the new store binds it and clears the pin; the bytes are then counted by that record
+    h.create_with_content("File", &[("title".to_owned(), "g".to_owned())], &measured, &g, T0)
+        .await
+        .unwrap();
+    assert!(!h.release_content(&digest).await.unwrap());
+    assert_eq!(h.content_references(&digest).await.unwrap(), 2);
+}
