@@ -126,7 +126,13 @@ struct Wired {
     store: Arc<dyn ContentStore>,
     finder: Arc<dyn MediaFinder>,
     ceiling: u64,
+    /// The digests stored and not yet bound to a record: their bytes are pinned, so the purge of another record that holds the same digest
+    /// cannot take them before the record that will hold them exists.
+    pending: Arc<std::sync::Mutex<std::collections::HashMap<[u8; DIGEST_LEN], std::time::Instant>>>,
 }
+
+/// How long stored bytes stay pinned while no record holds them yet.
+const PIN: std::time::Duration = std::time::Duration::from_secs(3600);
 
 impl ObjectHost {
     /// Wires the content seam while the host is built: the `store`, the one `finder` of media types and the size `ceiling` in bytes (from data,
@@ -142,6 +148,7 @@ impl ObjectHost {
             store,
             finder,
             ceiling: ceiling.clamp(CEILING_FLOOR, CEILING_TOP),
+            pending: Arc::default(),
         });
         self
     }
@@ -262,10 +269,16 @@ impl ObjectHost {
     /// The host decides, never a caller. Meant for the purge of a record, which calls it after the record row is gone (test-only until then).
     #[cfg(test)]
     pub(crate) async fn release_content(&self, digest: &Digest) -> Result<bool, Refusal> {
-        if self.content_references(digest).await? > 0 {
+        let wired = self.wired()?;
+        let pinned = wired
+            .pending
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(digest.as_bytes())
+            .is_some_and(|since| since.elapsed() < PIN);
+        if pinned || self.content_references(digest).await? > 0 {
             return Ok(false);
         }
-        let wired = self.wired()?;
         let digest = *digest;
         tokio::task::spawn_blocking(move || wired.store.delete(&digest))
             .await
@@ -305,8 +318,18 @@ impl ObjectHost {
             stamp: caller::stamp_of(grant.call()),
             ..crate::extra::Extra::default()
         };
-        self.create_trusted(kind, &all, &actor, now, &names, extra)
-            .await
+        let made = self
+            .create_trusted(kind, &all, &actor, now, &names, extra)
+            .await?;
+        // the record holds the bytes now: the pin is no longer needed
+        if let Some(wired) = &self.content.wired {
+            wired
+                .pending
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .remove(measured.digest.as_bytes());
+        }
+        Ok(made)
     }
 
     fn wired(&self) -> Result<Wired, Refusal> {
@@ -352,9 +375,20 @@ fn stream_in<R: Read>(wired: &Wired, mut source: R) -> Result<Measured, Refusal>
     }
     let bytes: [u8; DIGEST_LEN] = hasher.finalize().into();
     let digest = Digest::from_bytes(bytes);
-    writer
-        .finish(&digest)
-        .map_err(|_| Refusal::ContentUnavailable)?;
+    // pinned BEFORE the bytes are sealed: a release that counts no record while this store seals must find the pin
+    wired
+        .pending
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(bytes, std::time::Instant::now());
+    if writer.finish(&digest).is_err() {
+        wired
+            .pending
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(&bytes);
+        return Err(Refusal::ContentUnavailable);
+    }
     let media_type = wired
         .finder
         .find(&head)
