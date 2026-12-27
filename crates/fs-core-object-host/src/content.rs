@@ -7,7 +7,9 @@
 //!
 //! Pattern: Port (storage adapters and the sniffer are wired by the composition root); Streaming digest (one pass: hash, count, keep the head).
 
-use std::io::{Read, Write};
+use std::io::Read;
+#[cfg(test)]
+use std::io::Write;
 use std::sync::Arc;
 
 use fs_core_door_client::WriteGrant;
@@ -136,27 +138,29 @@ impl ObjectHost {
             .map_err(|_| Refusal::ContentUnavailable)?
     }
 
-    /// Reads the content held under `digest` into `sink`, hashing as it goes. When the bytes do not hash to `digest` the read is refused
-    /// (`content-digest-mismatch`) and the caller MUST discard what the sink received: a changed blob is never served as the content.
+    /// Reads the content held under `digest` into `sink`. The host hashes the whole content FIRST (one pass, nothing leaves) and streams it
+    /// only when it hashes to `digest`, hashing again while it streams: a store that changed its bytes hands NOTHING onward
+    /// (`content-digest-mismatch`), and a change between the two passes is refused at the end, so the caller discards what the sink got.
     ///
-    /// This word reads by digest only, so it is for the host's own record-bound read (which checks the sight of the record first) and for
-    /// tests; the digest is not a right.
+    /// The word reads by digest alone, so it is `pub(crate)` and exists only for the tests until the record-bound read replaces it: the digest is not a right. The public read is the record-bound word, which
+    /// checks the sight of the record that holds the digest first (a card).
     ///
     /// # Errors
-    /// [`Refusal::ActorNotPerson`] as the data words; [`Refusal::ContentUnavailable`]; [`Refusal::ContentMissing`];
-    /// [`Refusal::ContentDigestMismatch`].
-    pub async fn read_content<W: Write + Send + 'static>(
+    /// [`Refusal::ContentUnavailable`]; [`Refusal::ContentMissing`]; [`Refusal::ContentDigestMismatch`]; [`Refusal::ContentTooLarge`].
+    #[cfg(test)]
+    pub(crate) async fn read_content<W: Write + Send + 'static>(
         &self,
-        call: &fs_core_door_client::Verified,
         digest: &Digest,
         sink: W,
     ) -> Result<u64, Refusal> {
-        caller::person_or_run(call)?;
         let wired = self.wired()?;
         let digest = *digest;
-        tokio::task::spawn_blocking(move || stream_out(&wired, &digest, sink))
-            .await
-            .map_err(|_| Refusal::ContentUnavailable)?
+        tokio::task::spawn_blocking(move || {
+            pass(&wired, &digest, std::io::sink())?;
+            pass(&wired, &digest, sink)
+        })
+        .await
+        .map_err(|_| Refusal::ContentUnavailable)?
     }
 
     fn wired(&self) -> Result<Wired, Refusal> {
@@ -216,7 +220,9 @@ fn stream_in<R: Read>(wired: &Wired, mut source: R) -> Result<Measured, Refusal>
     })
 }
 
-fn stream_out<W: Write>(wired: &Wired, digest: &Digest, mut sink: W) -> Result<u64, Refusal> {
+#[cfg(test)]
+/// One pass over the stored content into `sink`, hashing; the digest is compared at the end.
+fn pass<W: Write>(wired: &Wired, digest: &Digest, mut sink: W) -> Result<u64, Refusal> {
     let mut reader = wired.store.open(digest).map_err(|fault| match fault {
         ContentFault::Missing => Refusal::ContentMissing,
         ContentFault::Failed => Refusal::ContentUnavailable,
