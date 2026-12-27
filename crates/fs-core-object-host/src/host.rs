@@ -69,6 +69,8 @@ pub struct ObjectHost {
     pub(crate) module_creates: std::sync::Mutex<crate::module_create::Counts>,
     /// The live fields: a native source per (kind, field), asked at read time by `get`.
     pub(crate) live: crate::live_fields::LiveFields,
+    /// The content seam (store, media finder, ceiling), wired while the host is built.
+    pub(crate) content: crate::content::Content,
 }
 
 impl ObjectHost {
@@ -100,6 +102,7 @@ impl ObjectHost {
             keys_stale: std::sync::atomic::AtomicBool::new(false),
             module_creates: std::sync::Mutex::default(),
             live: crate::live_fields::LiveFields::default(),
+            content: crate::content::Content::default(),
         })
     }
 
