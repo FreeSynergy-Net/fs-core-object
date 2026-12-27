@@ -24,6 +24,8 @@ pub struct KindData {
     /// The names of `read_only` that the module's OWN word may write (behind its `ModuleKey`, `ObjectHost::module_apply`); a generic word still
     /// refuses them. Always a subset of `read_only` and of the fields of the kind.
     pub word_written: Vec<String>,
+    /// The kind holds the steps of a run: its records take ONE outcome each through `run_outcome_put`.
+    pub run_outcome: Option<crate::run_outcome::RunOutcomeSpec>,
     /// The prefix of the module this kind was registered by (`None` for a kind described in code), checked against a `ModuleKey`.
     pub(crate) module: Option<String>,
     /// Fields (kebab names, top level or `<part>-<n>-<field>`, or `<part>-*-<field>` for every number) that only the module's own words
@@ -62,6 +64,7 @@ impl KindData {
             table,
             title: title.to_owned(),
             word_written: Vec::new(),
+            run_outcome: None,
             module: None,
             read_only: Vec::new(),
             name_columns: Vec::new(),
@@ -168,6 +171,13 @@ impl KindData {
     #[must_use]
     pub fn shared(mut self) -> Self {
         self.sees = Sees::Shared;
+        self
+    }
+
+    /// The records of this kind are the steps of a run (see [`KindData::run_outcome`]).
+    #[must_use]
+    pub fn run_outcome(mut self, spec: crate::run_outcome::RunOutcomeSpec) -> Self {
+        self.run_outcome = Some(spec);
         self
     }
 
