@@ -40,6 +40,8 @@ pub struct KindData {
     /// Top reference fields (kebab) that are LINKS: the target is not checked when the link is written, and a read shows the target only to
     /// an asker who sees it; an absent and an unseen target answer the one word `dangling`. Each is also declared with [`Self::reference`].
     pub links: Vec<String>,
+    /// The three record fields (kebab: size, digest, media type) that only the host fills, from a [`crate::Measured`] (`create_with_content`).
+    pub(crate) content_fields: Option<[String; 3]>,
     /// Who sees a record beyond its owner. `Sees::Shared` (a language, a theme): every person may refer to AND read its records; every
     /// other shape is read and referred to by the owner only until the host evaluates it (`Flag`, `Via` and `Native` fail closed, never wider).
     pub sees: Sees,
@@ -74,6 +76,7 @@ impl KindData {
             parts: Vec::new(),
             refs: Vec::new(),
             links: Vec::new(),
+            content_fields: None,
             sees: Sees::Owner,
             sets: vec![
                 WordSet::Records,
@@ -126,6 +129,19 @@ impl KindData {
     #[must_use]
     pub fn read_only(mut self, names: &[&str]) -> Self {
         self.read_only = names.iter().map(|n| (*n).to_owned()).collect();
+        self
+    }
+
+    /// The record holds the measured facts of its bytes in the fields `size`, `digest` and `media_type` (kebab names). They are read-only for
+    /// every caller: only `create_with_content` fills them, from what the host measured while it stored the bytes.
+    #[must_use]
+    pub fn content_fields(mut self, size: &str, digest: &str, media_type: &str) -> Self {
+        for name in [size, digest, media_type] {
+            if !self.read_only.iter().any(|n| n == name) {
+                self.read_only.push(name.to_owned());
+            }
+        }
+        self.content_fields = Some([size.to_owned(), digest.to_owned(), media_type.to_owned()]);
         self
     }
 

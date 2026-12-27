@@ -174,3 +174,25 @@ async fn l4_a_list_shows_the_same_words_and_a_malformed_id_is_still_refused() {
         .unwrap_err();
     assert_eq!(err.code(), "reference-unseen");
 }
+
+#[tokio::test]
+async fn l5_a_hidden_object_never_changes_what_the_asker_counts() {
+    let h = host().await;
+    for i in 0..3 {
+        h.create_as("Note", &fields(&[("title", &format!("mine {i}"))]), 1, T0)
+            .await
+            .unwrap();
+    }
+    let before = h.list_as("Note", 1, None, 2).await.unwrap();
+    // a page of two never shows a hidden row, and a hidden row added by another person changes nothing the asker sees
+    for i in 0..5 {
+        h.create_as("Note", &fields(&[("title", &format!("theirs {i}"))]), 2, T0)
+            .await
+            .unwrap();
+    }
+    let after = h.list_as("Note", 1, None, 2).await.unwrap();
+    assert_eq!(before.records.len(), after.records.len());
+    let all = h.list_as("Note", 1, None, 100).await.unwrap();
+    assert_eq!(all.records.len(), 3);
+    assert!(all.records.iter().all(|r| r.name.starts_with("mine")));
+}
