@@ -3,6 +3,7 @@
 //! Pattern: Registry of Ports (one source per (kind, field)); the read path asks AFTER the sight check, in field-name order.
 
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use fs_object::{LiveRefusal, LiveSource};
@@ -10,21 +11,28 @@ use fs_object::{LiveRefusal, LiveSource};
 use crate::module_key::ModuleKey;
 use crate::{ObjectHost, Refusal};
 
+/// One registered source with its in-flight flag: a source that is still reading (a hung one) is never asked a second time.
+#[derive(Clone)]
+pub(crate) struct Registered {
+    source: Arc<dyn LiveSource>,
+    in_flight: Arc<AtomicBool>,
+}
+
 /// The registered sources, by (kind, field).
 #[derive(Default)]
 pub(crate) struct LiveFields {
-    sources: Mutex<BTreeMap<(String, String), Arc<dyn LiveSource>>>,
+    sources: Mutex<BTreeMap<(String, String), Registered>>,
 }
 
 impl LiveFields {
     /// The sources of `kind` in field-name order.
-    pub(crate) fn of_kind(&self, kind: &str) -> Vec<(String, Arc<dyn LiveSource>)> {
+    pub(crate) fn of_kind(&self, kind: &str) -> Vec<(String, Registered)> {
         self.sources
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .iter()
             .filter(|((k, _), _)| k == kind)
-            .map(|((_, field), source)| (field.clone(), Arc::clone(source)))
+            .map(|((_, field), entry)| (field.clone(), entry.clone()))
             .collect()
     }
 }
@@ -36,12 +44,25 @@ pub(crate) const LIVE_DEADLINE: std::time::Duration = std::time::Duration::from_
 pub(crate) const LIVE_TEXT_MAX: usize = 1024;
 
 /// Asks one source: off the async threads, within [`LIVE_DEADLINE`], and its text within [`LIVE_TEXT_MAX`]. Too slow, too long or a source that
-/// panicked is `Silent`: nothing is shown as if the source had answered.
-pub(crate) async fn ask(source: Arc<dyn LiveSource>) -> Result<String, LiveRefusal> {
-    let asked = tokio::task::spawn_blocking(move || source.read());
+/// panicked is `Silent`: nothing is shown as if the source had answered. One read per source is in flight at a time: while an earlier read
+/// has not returned (a hung source keeps its blocking thread), a further ask is `Silent` at once and starts no new thread.
+pub(crate) async fn ask(entry: Registered) -> Result<String, LiveRefusal> {
+    if entry
+        .in_flight
+        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+        .is_err()
+    {
+        return Err(LiveRefusal::Silent);
+    }
+    let Registered { source, in_flight } = entry;
+    let asked = tokio::task::spawn_blocking(move || {
+        let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| source.read()));
+        in_flight.store(false, Ordering::Release);
+        answer
+    });
     match tokio::time::timeout(LIVE_DEADLINE, asked).await {
-        Ok(Ok(Ok(text))) if text.chars().count() <= LIVE_TEXT_MAX => Ok(text),
-        Ok(Ok(Err(state))) => Err(state),
+        Ok(Ok(Ok(Ok(text)))) if text.chars().count() <= LIVE_TEXT_MAX => Ok(text),
+        Ok(Ok(Ok(Err(state)))) => Err(state),
         _ => Err(LiveRefusal::Silent),
     }
 }
@@ -111,7 +132,13 @@ impl ObjectHost {
         if sources.contains_key(&key) {
             return Err(Refusal::LiveField(field.to_owned()));
         }
-        sources.insert(key, source);
+        sources.insert(
+            key,
+            Registered {
+                source,
+                in_flight: Arc::new(AtomicBool::new(false)),
+            },
+        );
         Ok(())
     }
 }
