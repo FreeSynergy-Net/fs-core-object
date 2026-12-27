@@ -17,6 +17,7 @@
 mod caller;
 mod change_rows;
 mod column_history;
+mod content;
 mod extra;
 mod feed;
 mod fields;
@@ -119,6 +120,10 @@ mod stamp_tests;
 mod support;
 mod update;
 
+pub use content::{
+    CEILING_FLOOR, CEILING_TOP, ContentFault, ContentStore, ContentWriter, Measured, MediaFinder,
+    UNPROVEN_MEDIA_TYPE,
+};
 pub use feed::{FeedCursor, FeedEntry, FeedPage};
 pub use group_last_owner::{OtherPeople, last_owner_may_depart};
 pub use group_manage::{GroupManage, ManageDecision, ManageRights, ManagersView};
