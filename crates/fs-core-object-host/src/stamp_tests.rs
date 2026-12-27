@@ -173,3 +173,30 @@ fn a_seat_that_is_its_own_principal_is_refused_by_the_host_itself() {
     parts.principal = who(1);
     assert!(crate::caller::seat_of(&Stamp::from_parts(parts)).is_ok());
 }
+
+#[tokio::test]
+async fn a_run_create_of_a_layered_kind_carries_the_run_and_a_persons_own_create_names_none() {
+    let h = crate::layer_tests::host().await;
+    let run = run_call(3, Acting::Person, 1);
+    h.create(
+        "Slot",
+        &crate::layer_tests::title("by-a-run"),
+        &run.write().unwrap(),
+        T0,
+    )
+    .await
+    .unwrap();
+    let mine = me(1);
+    h.create(
+        "Slot",
+        &crate::layer_tests::title("by-hand"),
+        &mine.write().unwrap(),
+        T0 + 1,
+    )
+    .await
+    .unwrap();
+    let logged = contexts(&h).await;
+    assert_eq!(logged.len(), 2);
+    assert!(logged[0].as_deref().is_some_and(|c| c.starts_with("run:")));
+    assert_eq!(logged[1], None);
+}

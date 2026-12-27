@@ -182,6 +182,7 @@ impl crate::ObjectHost {
         given: &[(String, String)],
         actor: &PersonRef,
         now: i64,
+        stamp: fs_objects::Stamp,
     ) -> Result<Created, Refusal> {
         let Some(layers) = &spec.layered else {
             return Err(Refusal::UnknownKind);
@@ -201,7 +202,10 @@ impl crate::ObjectHost {
             actor,
             now,
             &layers.trusted(),
-            crate::extra::Extra::default(),
+            crate::extra::Extra {
+                stamp,
+                ..crate::extra::Extra::default()
+            },
         )
         .await
         .map_err(|e| copy_exists(e, spec))

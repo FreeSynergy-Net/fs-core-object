@@ -166,7 +166,7 @@ impl ObjectHost {
     ) -> Result<Created, Refusal> {
         let spec = self.kind(kind)?;
         if spec.layered.is_some() {
-            return self.create_layered(&spec, given, actor, now).await;
+            return self.create_layered(&spec, given, actor, now, stamp).await;
         }
         let extra = crate::extra::Extra {
             stamp,
