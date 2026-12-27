@@ -7,9 +7,7 @@
 //!
 //! Pattern: Port (storage adapters and the sniffer are wired by the composition root); Streaming digest (one pass: hash, count, keep the head).
 
-use std::io::Read;
-#[cfg(test)]
-use std::io::Write;
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::sync::Arc;
 
 use fs_core_door_client::WriteGrant;
@@ -54,8 +52,18 @@ pub trait ContentStore: Send + Sync {
     ///
     /// # Errors
     /// [`ContentFault::Missing`] when nothing is held; [`ContentFault::Failed`].
-    fn open(&self, digest: &Digest) -> Result<Box<dyn Read + Send>, ContentFault>;
+    fn open(&self, digest: &Digest) -> Result<Box<dyn ContentRead>, ContentFault>;
+    /// Removes the content held under `digest`. Only the host calls it, when no record refers to the digest any more.
+    ///
+    /// # Errors
+    /// [`ContentFault::Failed`]; a digest that is not held is not an error.
+    fn delete(&self, digest: &Digest) -> Result<(), ContentFault>;
 }
+
+/// One open handle of a stored content: the host reads it, seeks back and reads it again from the SAME handle.
+pub trait ContentRead: Read + Seek + Send {}
+
+impl<T: Read + Seek + Send> ContentRead for T {}
 
 /// The one sniffer of media types: answers a media type only when the head of the bytes proves it.
 pub trait MediaFinder: Send + Sync {
@@ -156,29 +164,114 @@ impl ObjectHost {
             .map_err(|_| Refusal::ContentUnavailable)?
     }
 
-    /// Reads the content held under `digest` into `sink`. The host hashes the whole content FIRST (one pass, nothing leaves) and streams it
-    /// only when it hashes to `digest`, hashing again while it streams: a store that changed its bytes hands NOTHING onward
-    /// (`content-digest-mismatch`), and a change between the two passes is refused at the end, so the caller discards what the sink got.
-    ///
-    /// The word reads by digest alone, so it is `pub(crate)` and exists only for the tests until the record-bound read replaces it: the digest is not a right. The public read is the record-bound word, which
-    /// checks the sight of the record that holds the digest first (a card).
+    /// Reads the content of the record `id` of `kind` into `sink`, as the asker of `call`: the record must be seen (the one sight rule of
+    /// `get`: absent, trashed and unseen are `record-unseen`), the kind must declare content fields, and the digest the record holds names
+    /// the bytes. The store is opened ONCE: the host hashes the whole content from that handle first (nothing leaves), seeks back and streams
+    /// it, hashing again; bytes that do not hash to the record's digest are `content-digest-mismatch` and nothing reached the sink in the
+    /// first pass. A change inside the one handle between the passes is refused at the end, so the caller discards what the sink got.
     ///
     /// # Errors
+    /// [`Refusal::RecordUnseen`]; [`Refusal::ContentField`] for a kind without content fields or a record without a digest;
     /// [`Refusal::ContentUnavailable`]; [`Refusal::ContentMissing`]; [`Refusal::ContentDigestMismatch`]; [`Refusal::ContentTooLarge`].
-    #[cfg(test)]
-    pub(crate) async fn read_content<W: Write + Send + 'static>(
+    pub async fn content<W: Write + Send + 'static>(
+        &self,
+        kind: &str,
+        id: fs_core_value::ObjectId,
+        call: &fs_core_door_client::Verified,
+        sink: W,
+    ) -> Result<u64, Refusal> {
+        let spec = self.kind(kind)?;
+        let names = spec
+            .content_fields
+            .clone()
+            .ok_or_else(|| Refusal::ContentField(kind.to_owned()))?;
+        let row = self.get(kind, id, call).await?;
+        let digest = row
+            .values
+            .iter()
+            .find(|(name, _)| *name == names[1])
+            .and_then(|(_, text)| Digest::parse(text).ok())
+            .ok_or_else(|| Refusal::ContentField(names[1].clone()))?;
+        self.read_verified(&digest, sink).await
+    }
+
+    /// The one verified read from one handle (see [`Self::content`]).
+    async fn read_verified<W: Write + Send + 'static>(
         &self,
         digest: &Digest,
         sink: W,
     ) -> Result<u64, Refusal> {
         let wired = self.wired()?;
         let digest = *digest;
-        tokio::task::spawn_blocking(move || {
-            pass(&wired, &digest, std::io::sink())?;
-            pass(&wired, &digest, sink)
-        })
-        .await
-        .map_err(|_| Refusal::ContentUnavailable)?
+        tokio::task::spawn_blocking(move || stream_out(&wired, &digest, sink))
+            .await
+            .map_err(|_| Refusal::ContentUnavailable)?
+    }
+
+    /// Reads by digest alone: only for the tests (a digest is not a right).
+    #[cfg(test)]
+    pub(crate) async fn read_content<W: Write + Send + 'static>(
+        &self,
+        digest: &Digest,
+        sink: W,
+    ) -> Result<u64, Refusal> {
+        self.read_verified(digest, sink).await
+    }
+
+    /// How many records (live or in the trash) of the kinds with content fields hold `digest`. Test-only until the purge of a record calls
+    /// `release_content` (a card).
+    #[cfg(test)]
+    pub(crate) async fn content_references(&self, digest: &Digest) -> Result<usize, Refusal> {
+        let kinds: Vec<_> = self
+            .kinds
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+            .filter(|k| k.content_fields.is_some())
+            .cloned()
+            .collect();
+        let c = self.store.read().await;
+        let mut count = 0;
+        for k in kinds {
+            let Some(names) = &k.content_fields else {
+                continue;
+            };
+            let column = k
+                .table
+                .cols
+                .iter()
+                .find(|col| crate::host::kebab(col.name) == names[1])
+                .ok_or_else(|| Refusal::ContentField(names[1].clone()))?;
+            let sql = format!(
+                "SELECT COUNT(*) FROM {} WHERE {} = ?",
+                k.table.name, column.name
+            );
+            let rows = c
+                .query(&sql, vec![fs_objects::codec::text(&digest.to_string())])
+                .await?;
+            count += rows
+                .first()
+                .map(|row| fs_objects::codec::get_int(row, 0))
+                .transpose()?
+                .map_or(0, |n| usize::try_from(n).unwrap_or(0));
+        }
+        Ok(count)
+    }
+
+    /// Removes the bytes of `digest` from the store when no record refers to it any more (live or in the trash: the trash keeps the bytes).
+    /// The host decides, never a caller. Meant for the purge of a record, which calls it after the record row is gone (test-only until then).
+    #[cfg(test)]
+    pub(crate) async fn release_content(&self, digest: &Digest) -> Result<bool, Refusal> {
+        if self.content_references(digest).await? > 0 {
+            return Ok(false);
+        }
+        let wired = self.wired()?;
+        let digest = *digest;
+        tokio::task::spawn_blocking(move || wired.store.delete(&digest))
+            .await
+            .map_err(|_| Refusal::ContentUnavailable)?
+            .map_err(|_| Refusal::ContentUnavailable)?;
+        Ok(true)
     }
 
     /// Makes a record of `kind` that holds the measured facts of stored bytes: the size, the digest and the media type come from `measured`
@@ -273,13 +366,26 @@ fn stream_in<R: Read>(wired: &Wired, mut source: R) -> Result<Measured, Refusal>
     })
 }
 
-#[cfg(test)]
-/// One pass over the stored content into `sink`, hashing; the digest is compared at the end.
-fn pass<W: Write>(wired: &Wired, digest: &Digest, mut sink: W) -> Result<u64, Refusal> {
-    let mut reader = wired.store.open(digest).map_err(|fault| match fault {
+/// The verified read from ONE open handle: pass one hashes into nothing, the handle is rewound, pass two streams into `sink` and hashes again.
+fn stream_out<W: Write>(wired: &Wired, digest: &Digest, mut sink: W) -> Result<u64, Refusal> {
+    let mut handle = wired.store.open(digest).map_err(|fault| match fault {
         ContentFault::Missing => Refusal::ContentMissing,
         ContentFault::Failed => Refusal::ContentUnavailable,
     })?;
+    hash_pass(wired, &mut handle, digest, &mut std::io::sink())?;
+    handle
+        .seek(SeekFrom::Start(0))
+        .map_err(|_| Refusal::ContentUnavailable)?;
+    hash_pass(wired, &mut handle, digest, &mut sink)
+}
+
+/// One pass over `reader` into `sink`, hashing and counting; the digest is compared at the end.
+fn hash_pass(
+    wired: &Wired,
+    reader: &mut dyn ContentRead,
+    digest: &Digest,
+    sink: &mut dyn Write,
+) -> Result<u64, Refusal> {
     let mut hasher = Sha256::new();
     let mut size: u64 = 0;
     let mut buf = vec![0_u8; CHUNK];
