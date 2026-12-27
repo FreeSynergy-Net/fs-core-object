@@ -15,6 +15,7 @@ mod language_chain;
 mod language_live;
 mod said;
 mod text_id;
+mod translated;
 mod week_start;
 mod words;
 
@@ -26,5 +27,6 @@ pub use language_live::{
 };
 pub use said::Said;
 pub use text_id::TextId;
+pub use translated::{MAX_TAGS, Refused, TEXT_MAX_BYTES, Told, Translated};
 pub use week_start::{WEEK_START_CHOICES, with_week_start};
 pub use words::Words;
