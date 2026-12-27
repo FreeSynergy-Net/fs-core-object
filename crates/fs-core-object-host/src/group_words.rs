@@ -7,29 +7,27 @@
 //!
 //! Pattern: Unit of work (read, decide, write under the revision read, retry a bounded number of times).
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use fs_core_door_client::{Verified, WriteGrant};
-use fs_core_value::{ObjectId, PartyKind, PersonRef, Reference, Revision};
-use fs_objects::codec::{get_id, get_int, get_text, id_value, text};
-use fs_objects::log::{FieldChange, Kind};
-use fs_objects::log_codec::LogValue;
-use fs_objects::{Need, Put, Require, RowRemove, Stamp, Unit, new_id, put_and_log};
+use fs_core_value::{ObjectId, PartyKind, PersonRef, Reference};
+use fs_objects::codec::{get_int, get_text, id_value, text};
 
 use crate::extra::Extra;
 use crate::group_spec::{GroupSpec, ORIGIN_MIRRORED, ORIGIN_OWN};
-use crate::group_tables::{CONSENT, PERSON, person_row};
 use crate::host::{Created, kebab};
 use crate::kind_data::KindData;
 use crate::{ObjectHost, Refusal, caller};
 
 /// What a person word decides: take in, send away, or step out.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Act {
+pub(crate) enum Act {
     Add,
     Remove,
     Leave,
 }
 
-fn ref_person(r: &Reference) -> PersonRef {
+pub(crate) fn ref_person(r: &Reference) -> PersonRef {
     PersonRef {
         id: r.clone(),
         kind: PartyKind::Person,
@@ -119,8 +117,17 @@ impl ObjectHost {
             // Leaving is the one word that needs no right on the group; every other word is the owner's or (one hop) a member of the
             // managers group's, and answers like a missing group to anybody else (no oracle for an edge of a group one may not write).
             let by_owner = owner == actor.id.canonical();
-            if act != Act::Leave && !by_owner && !self.manages(kind, group, &actor.id).await? {
-                return Err(Refusal::RecordUnseen);
+            // The sequence of the group is read BEFORE the edges (and before any other read a unit relies on); a manager's decision
+            // brings the sequence of every group it walked, read in the same order.
+            let mut seen: BTreeMap<ObjectId, Option<i64>> =
+                BTreeMap::from([(group, self.group_seqs(&BTreeSet::from([group])).await?[0])]);
+            if act != Act::Leave && !by_owner {
+                match self.group_may_manage(kind, group, &actor.id).await {
+                    Ok(d) if d.may => seen.extend(d.walked),
+                    Ok(_) => return Err(Refusal::RecordUnseen),
+                    Err(Refusal::Changed) => continue,
+                    Err(e) => return Err(e),
+                }
             }
             // A person who is not in the group learns nothing about it: a leave without an edge answers like an absent group, before
             // anything is said about the origin.
@@ -137,7 +144,7 @@ impl ObjectHost {
                 return Err(Refusal::GroupMirrored);
             }
             match self
-                .person_unit(&spec, group, person, act, &actor, by_owner, rev, now)
+                .person_unit(&spec, group, person, act, &actor, by_owner, &seen, rev, now)
                 .await
             {
                 Err(Refusal::Changed) => {}
@@ -169,121 +176,5 @@ impl ObjectHost {
             get_text(row, 1)?,
             get_text(row, 2)?,
         ))
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    async fn person_unit(
-        &self,
-        spec: &KindData,
-        group: ObjectId,
-        person: &Reference,
-        act: Act,
-        actor: &PersonRef,
-        by_owner: bool,
-        rev: u64,
-        now: i64,
-    ) -> Result<Created, Refusal> {
-        let who = person.canonical();
-        let (edge, consent) = self.edge_and_consent(group, &who).await?;
-        let mut extra = Extra::default();
-        let mut removes = Vec::new();
-        let member = ref_person(person);
-        let change = match act {
-            Act::Add => {
-                if edge.is_some() {
-                    return Err(Refusal::AlreadyMember);
-                }
-                let consent = consent.ok_or(Refusal::ConsentMissing)?;
-                extra
-                    .rows
-                    .push(person_row(new_id(now)?, group, &member, actor, now));
-                removes.push(RowRemove {
-                    table: &CONSENT,
-                    id: consent,
-                });
-                (None, Some(LogValue::Person(member)))
-            }
-            Act::Remove | Act::Leave => {
-                let edge = edge.ok_or(Refusal::NotMember)?;
-                removes.push(RowRemove {
-                    table: &PERSON,
-                    id: edge,
-                });
-                (Some(LogValue::Person(member)), None)
-            }
-        };
-        // The owner is checked again inside the write; a manager's right was read before it (the window written down in group_manage.rs).
-        let owned = (act != Act::Leave && by_owner).then_some(actor);
-        let unit = Unit {
-            object: group,
-            put: Put::Update {
-                expect: Revision::from_number(rev).ok_or(Refusal::Changed)?,
-                name: None,
-            },
-            activity: Kind::Update,
-            actor,
-            now,
-            rows: extra.rows,
-            changes: vec![FieldChange {
-                field: "person".to_owned(),
-                row_key: Some(who),
-                old: change.0,
-                new: change.1,
-            }],
-            stamp: Stamp::default(),
-            requires: vec![Require {
-                field: crate::change_rows::RECORD.to_owned(),
-                object: group,
-                kind: &spec.kind,
-                need: Need::Live,
-                owner: owned,
-            }],
-            readings: Vec::new(),
-            removes,
-        };
-        let revision = put_and_log(&self.store, &unit).await.map_err(|e| match e {
-            fs_objects::Error::Required { .. } | fs_objects::Error::NotFound(_) => {
-                Refusal::RecordUnseen
-            }
-            other => other.into(),
-        })?;
-        Ok(Created {
-            id: group,
-            revision: revision.number(),
-        })
-    }
-
-    /// The id of the edge of `who` in `group` and the id of the consent waiting for `who`, as far as they exist.
-    async fn edge_and_consent(
-        &self,
-        group: ObjectId,
-        who: &str,
-    ) -> Result<(Option<ObjectId>, Option<ObjectId>), Refusal> {
-        let c = self.store.read().await;
-        let one = |table: &str| format!("SELECT id FROM {table} WHERE object = ? AND person = ?");
-        let params = || vec![id_value(group), text(who)];
-        let edge = c.query(&one(PERSON.name), params()).await?;
-        // Only a consent the PERSON made counts (their own request to join, or their acceptance stored with their stamp): a person
-        // never enters by another's act alone.
-        let own = format!("{} AND made_by = ?", one(CONSENT.name));
-        let consent = c
-            .query(&own, vec![id_value(group), text(who), text(who)])
-            .await?;
-        Ok((
-            edge.first().map(|r| get_id(r, 0)).transpose()?,
-            consent.first().map(|r| get_id(r, 0)).transpose()?,
-        ))
-    }
-}
-
-impl ObjectHost {
-    /// Whether `actor` is an effective member of the managers group of `group` (the owner is decided by the caller).
-    async fn manages(
-        &self,
-        kind: &str,
-        group: ObjectId,
-        actor: &Reference,
-    ) -> Result<bool, Refusal> {
-        Ok(self.group_may_manage(kind, group, actor).await?.may)
     }
 }
