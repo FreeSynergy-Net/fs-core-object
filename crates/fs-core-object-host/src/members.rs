@@ -108,7 +108,13 @@ impl ObjectHost {
         self.member_tables(now).await?;
         self.keys_current()?;
         let (parent_text, format) = match (parent, format) {
-            (None, Some(f)) => (None, f),
+            // Only a format the host reads back is accepted for a root (`from_word`): a format it can store but not read would make a
+            // tree that no walk or re-key can ever use.
+            (None, Some(f)) => {
+                crate::member_format::from_word(crate::member_format::word(f))
+                    .ok_or(Refusal::FormatUnknown)?;
+                (None, f)
+            }
             (None, None) => return Err(Refusal::MissingField(kebab(&m.format))),
             (Some(_), Some(_)) => return Err(Refusal::ReadOnly(kebab(&m.format))),
             (Some(p), None) => {

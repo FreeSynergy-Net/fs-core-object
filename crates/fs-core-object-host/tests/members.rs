@@ -6,7 +6,7 @@
 mod members_fixture;
 mod support;
 
-use fs_core_format_path::PathFormat::Portable;
+use fs_core_format_path::PathFormat::{Linux, Portable};
 use fs_core_object_host::{KindData, MemberSpec, ObjectHost, Refusal};
 use fs_objects::Store;
 use members_fixture::{T0, file_kind, folder, folder_kind, host, make, names, root};
@@ -281,5 +281,20 @@ async fn a_name_is_stored_in_nfc_so_two_canonical_spellings_are_one_name() {
         code(make(&h, 1, "Folder", r, "CAF\u{c9}").await),
         "name-taken",
         "and the fold applies after NFC"
+    );
+}
+
+#[tokio::test]
+async fn a_root_in_a_format_the_host_does_not_read_back_is_refused_and_nothing_is_stored() {
+    let h = host().await;
+    let v = me(1);
+    let g = v.write().unwrap();
+    let r = h
+        .member_create("Folder", None, "root", Some(Linux), &[], &g, T0)
+        .await;
+    assert_eq!(code(r), "format-unknown");
+    assert_eq!(
+        h.list("Folder", &v, None, 10).await.unwrap().records.len(),
+        0
     );
 }
