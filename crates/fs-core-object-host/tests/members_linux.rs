@@ -75,3 +75,44 @@ async fn x4_a_move_between_a_linux_and_a_portable_tree_is_refused() {
         "format-differs"
     );
 }
+
+#[tokio::test]
+async fn x5_a_batch_import_reports_every_name_and_never_merges_two_spellings() {
+    use fs_core_object_host::ImportOutcome;
+    let h = host().await;
+    let l = root(&h, 1, "l", Linux).await;
+    let v = me(1);
+    let g = v.write().unwrap();
+    let composed = "Caf\u{e9}".to_owned();
+    let decomposed = "Cafe\u{301}".to_owned();
+    folder(&h, 1, l, "Report").await;
+    let names = vec![
+        "Report".to_owned(),
+        "report".to_owned(),
+        composed.clone(),
+        decomposed.clone(),
+        "dot.".to_owned(),
+    ];
+    let answers = h
+        .member_import("Folder", l, &names, &[], &g, T0)
+        .await
+        .unwrap();
+    let outcome = |name: &str| {
+        answers
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, o)| o.clone())
+            .unwrap()
+    };
+    assert!(matches!(outcome("Report"), ImportOutcome::Unchanged(_)));
+    assert!(matches!(outcome("report"), ImportOutcome::Created(_)));
+    assert!(matches!(outcome(&composed), ImportOutcome::Created(_)));
+    // the decomposed spelling has the key of the composed one, which is held now: a reported collision, nothing made
+    assert!(matches!(outcome(&decomposed), ImportOutcome::Collision(_)));
+    assert!(matches!(outcome("dot."), ImportOutcome::Refused("name-edge")));
+    let mut held = names(&h, 1, "Folder", Some(l)).await;
+    held.sort();
+    let mut want = vec![composed, "Report".to_owned(), "report".to_owned()];
+    want.sort();
+    assert_eq!(held, want);
+}
