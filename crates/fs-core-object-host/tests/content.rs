@@ -4,12 +4,12 @@
 mod support;
 
 use std::collections::HashMap;
-use std::io::{Cursor, Read};
+use std::io::Cursor;
 use std::sync::{Arc, Mutex};
 
 use fs_core_object_host::{
-    CEILING_FLOOR, ContentFault, ContentStore, ContentWriter, KindData, MediaFinder, ObjectHost,
-    UNPROVEN_MEDIA_TYPE,
+    CEILING_FLOOR, ContentFault, ContentRead, ContentStore, ContentWriter, KindData, MediaFinder,
+    ObjectHost, UNPROVEN_MEDIA_TYPE,
 };
 use fs_core_value::{DIGEST_LEN, Digest};
 use fs_objects::spec::Logical::{Int, Ref, Text};
@@ -61,13 +61,17 @@ impl ContentStore for Wrapper {
             bytes: Vec::new(),
         }))
     }
-    fn open(&self, digest: &Digest) -> Result<Box<dyn Read + Send>, ContentFault> {
+    fn open(&self, digest: &Digest) -> Result<Box<dyn ContentRead>, ContentFault> {
         let held = self.0.held.lock().unwrap();
         let bytes = held
             .get(digest.as_bytes())
             .ok_or(ContentFault::Missing)?
             .clone();
         Ok(Box::new(Cursor::new(bytes)))
+    }
+    fn delete(&self, digest: &Digest) -> Result<(), ContentFault> {
+        self.0.held.lock().unwrap().remove(digest.as_bytes());
+        Ok(())
     }
 }
 

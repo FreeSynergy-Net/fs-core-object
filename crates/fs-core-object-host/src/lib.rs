@@ -124,8 +124,8 @@ mod support;
 mod update;
 
 pub use content::{
-    CEILING_FLOOR, CEILING_TOP, ContentFault, ContentStore, ContentWriter, Measured, MediaFinder,
-    UNPROVEN_MEDIA_TYPE,
+    CEILING_FLOOR, CEILING_TOP, ContentFault, ContentRead, ContentStore, ContentWriter, Measured,
+    MediaFinder, UNPROVEN_MEDIA_TYPE,
 };
 pub use feed::{FeedCursor, FeedEntry, FeedPage};
 pub use group_last_owner::{OtherPeople, last_owner_may_depart};
