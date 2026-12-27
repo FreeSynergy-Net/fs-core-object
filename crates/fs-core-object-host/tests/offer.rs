@@ -60,6 +60,17 @@ fn a_component_with_every_need_and_optional_item_met_is_offered() {
 }
 
 #[test]
+fn only_a_missing_need_makes_a_component_not_offered_for_the_renderer_walk() {
+    let offers = offers_of(&document(10));
+    let walk = |needs: &[&str], optional: &[&str]| {
+        resolve(&offers, &aliases(), &list(needs), &list(optional)).is_offered()
+    };
+    assert!(walk(&["word:page"], &[]));
+    assert!(walk(&["word:page"], &["word:no-such-word"]));
+    assert!(!walk(&["word:no-such-word"], &[]));
+}
+
+#[test]
 fn a_missing_need_is_not_offered_and_is_named_with_its_reason() {
     let offers = offers_of(&document(10));
     let r = resolve(
