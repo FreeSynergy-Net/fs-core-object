@@ -12,11 +12,14 @@ use crate::Refusal;
 pub(crate) const fn word(format: PathFormat) -> &'static str {
     match format {
         PathFormat::Portable => "portable",
+        PathFormat::Linux => "linux",
     }
 }
 
 /// The format of a stored word.
 pub(crate) fn from_word(word: &str) -> Option<PathFormat> {
+    // `Linux` is not accepted yet: `member_rekey` keys every member as `portable`, so a Linux root would be re-keyed wrongly; it
+    // is a card (a root of another format needs the re-key step to ask each member's root first). Fail closed: `format-unknown`.
     [PathFormat::Portable]
         .into_iter()
         .find(|f| self::word(*f) == word)
