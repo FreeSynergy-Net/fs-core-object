@@ -28,6 +28,7 @@ mod group_managers_tables;
 mod group_nest;
 mod group_nest_reads;
 mod group_page;
+mod group_person_unit;
 mod group_release;
 mod group_spec;
 mod group_tables;
@@ -79,6 +80,8 @@ mod group_last_owner_tests;
 mod group_managers_fixture;
 #[cfg(test)]
 mod group_managers_rights_tests;
+#[cfg(test)]
+mod group_managers_seq_tests;
 #[cfg(test)]
 mod group_managers_words_tests;
 #[cfg(test)]
