@@ -67,6 +67,7 @@ mod part_append;
 mod part_rules;
 mod parts;
 mod rank;
+mod record_by_name;
 mod record_get;
 mod run_outcome;
 #[cfg(test)]
