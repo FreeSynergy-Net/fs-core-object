@@ -326,3 +326,28 @@ async fn attempt(
     .map(|_| ())
     .map_err(|e: Refusal| e.code().to_owned())
 }
+
+#[tokio::test]
+async fn the_owner_cannot_append_to_the_steps_part_by_the_generic_append_word() {
+    let (h, key) = setup(10).await;
+    let run = begin(&h, &key).await;
+    let mine = me(1);
+    let forged = vec![vec![
+        ("step".to_owned(), "forged".to_owned()),
+        ("outcome".to_owned(), "yes".to_owned()),
+        ("ended".to_owned(), "2026-12-28T10:00:00Z".to_owned()),
+    ]];
+    let r = h
+        .part_append(
+            "WorkflowRun",
+            run,
+            "steps",
+            &forged,
+            &mine.write().unwrap(),
+            T0 + 7,
+        )
+        .await;
+    assert_eq!(r.unwrap_err().code(), "word-not-offered");
+    let shown = h.get("WorkflowRun", run, &mine).await.unwrap();
+    assert!(!shown.values.iter().any(|(n, _)| n.starts_with("steps-")));
+}
