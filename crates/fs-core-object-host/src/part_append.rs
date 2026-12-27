@@ -34,6 +34,10 @@ impl ObjectHost {
             .iter()
             .find(|p| p.name == part)
             .ok_or_else(|| Refusal::PartUnknown(part.to_owned()))?;
+        // The log of a run has ONE writer: `run_step_done` (key, state, ceiling and the once-only rule live there).
+        if spec.run_log.as_ref().is_some_and(|rl| rl.part == part) {
+            return Err(Refusal::WordNotOffered(format!("{kind}.part_append")));
+        }
         if !part_spec.append_only || rows.is_empty() {
             return Err(Refusal::WordNotOffered(format!("{kind}.part_append")));
         }
