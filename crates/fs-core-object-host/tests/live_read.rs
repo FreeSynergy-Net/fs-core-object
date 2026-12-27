@@ -247,3 +247,39 @@ async fn h8_an_overlong_text_is_silent_and_a_text_at_the_bound_is_shown() {
         "live-silent"
     );
 }
+
+#[tokio::test]
+async fn h9_a_hung_source_is_asked_once_a_second_get_is_silent_at_once() {
+    struct Counting(std::sync::atomic::AtomicUsize);
+    impl LiveSource for Counting {
+        fn read(&self) -> Result<String, LiveRefusal> {
+            if self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
+                std::thread::sleep(std::time::Duration::from_millis(900));
+            }
+            Ok("late".into())
+        }
+    }
+    let source = Arc::new(Counting(std::sync::atomic::AtomicUsize::new(0)));
+    let (h, key) = host().await;
+    h.register_live_as("Clock", "now", &key, source.clone())
+        .unwrap();
+    let made = h
+        .create_as("Clock", &given(&[("title", "t")]), 1, T0)
+        .await
+        .unwrap();
+    let v = me(1);
+    assert_eq!(
+        h.get("Clock", made.id, &v).await.unwrap_err().code(),
+        "live-silent"
+    );
+    let started = std::time::Instant::now();
+    assert_eq!(
+        h.get("Clock", made.id, &v).await.unwrap_err().code(),
+        "live-silent"
+    );
+    assert!(started.elapsed() < std::time::Duration::from_millis(100));
+    assert_eq!(source.0.load(std::sync::atomic::Ordering::SeqCst), 1);
+    tokio::time::sleep(std::time::Duration::from_millis(900)).await;
+    assert!(h.get("Clock", made.id, &v).await.is_ok());
+    assert_eq!(source.0.load(std::sync::atomic::Ordering::SeqCst), 2);
+}
