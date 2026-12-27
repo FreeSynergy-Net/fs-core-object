@@ -21,6 +21,7 @@ pub(crate) fn from_word(word: &str) -> Option<PathFormat> {
     // `Linux` is not accepted yet: `member_rekey` keys every member as `portable`, so a Linux root would be re-keyed wrongly; it
     // is a card (a root of another format needs the re-key step to ask each member's root first). Fail closed: `format-unknown`.
     [PathFormat::Portable]
+    [PathFormat::Portable, PathFormat::Linux]
         .into_iter()
         .find(|f| self::word(*f) == word)
 }
@@ -29,9 +30,14 @@ fn refusal(problem: KeyProblem) -> Refusal {
     Refusal::NameInvalid(problem.code())
 }
 
-/// The name as it is stored (NFC, so two canonically equal spellings are one name) and its compare key under `format`.
+/// The name as it is stored and its compare key under `format`. A portable tree stores the name in NFC (two canonically equal spellings are
+/// one name). A LINUX tree keeps the name AS WRITTEN (a disk of that format holds the bytes it was given); only the compare key is made by
+/// the format, so a clash of two spellings is found by the key, never by changing the stored name.
 pub(crate) fn stored(format: PathFormat, name: &str) -> Result<(String, String), Refusal> {
-    let nfc = key(KeyWord::Exact, name).map_err(refusal)?;
-    let compare = format.compare_key(&nfc).map_err(refusal)?;
-    Ok((nfc, compare))
+    let kept = match format {
+        PathFormat::Portable => key(KeyWord::Exact, name).map_err(refusal)?,
+        PathFormat::Linux => name.to_owned(),
+    };
+    let compare = format.compare_key(&kept).map_err(refusal)?;
+    Ok((kept, compare))
 }
