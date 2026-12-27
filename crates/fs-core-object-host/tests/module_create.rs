@@ -79,6 +79,9 @@ async fn the_key_is_checked_first_and_only_a_machine_or_a_person_origin_run_may_
         let r = h.module_create("Document", &other, &row, g, T0).await;
         assert_eq!(r.unwrap_err().code(), "module-key-wrong");
     }
+    // A kind that does not exist answers like a wrong key: the key is judged before the kind is told.
+    let r = h.module_create("NoSuchKind", &other, &row, &g, T0).await;
+    assert_eq!(r.unwrap_err().code(), "module-key-wrong");
     // The right key: an AI seat, a person's own hand and a delegation are refused, a run of person origin is accepted.
     for refused in [
         (&ai, "actor-not-a-person"),
