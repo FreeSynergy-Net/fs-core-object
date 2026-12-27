@@ -60,7 +60,7 @@ impl ObjectHost {
                 (Some(LogValue::Person(member)), None)
             }
         };
-        // The owner is checked again inside the write; a manager's right was read before it (the window written down in group_manage.rs).
+        // The owner is checked again inside the write; a manager's right is bound by the sequence readings above (group_manage.rs), so a change of it in between is `changed`.
         // Every person word bumps the sequence of its group and relies on the sequence of every group a manager's decision walked: a
         // change of any of them in between is `tree-moved` and the word decides again.
         let mut rows = extra.rows;
