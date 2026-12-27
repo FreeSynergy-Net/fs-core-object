@@ -54,11 +54,19 @@ fn m3_a_head_that_two_packages_prove_is_ambiguous_and_gives_no_answer() {
 
 #[test]
 fn m4_a_catalog_copy_never_gives_an_answer() {
-    let mut copy = png();
-    copy.presence = Presence::CatalogCopy;
-    let finder = FindingMedia::new(vec![copy]);
-    assert_eq!(finder.find(b"\x89PNG\r\n"), None);
-    let mut unverified = png();
-    unverified.trust = Trust::Unverified;
+    let rule = || spec("image/png", vec![MagicRule::exact(0, b"\x89PNG")]);
+    let copy = Declared::with(
+        pkg("pictures"),
+        rule(),
+        Trust::Verified,
+        Presence::CatalogCopy,
+    );
+    assert_eq!(FindingMedia::new(vec![copy]).find(b"\x89PNG\r\n"), None);
+    let unverified = Declared::with(
+        pkg("pictures"),
+        rule(),
+        Trust::Unverified,
+        Presence::Installed,
+    );
     assert_eq!(FindingMedia::new(vec![unverified]).find(b"\x89PNG"), None);
 }
