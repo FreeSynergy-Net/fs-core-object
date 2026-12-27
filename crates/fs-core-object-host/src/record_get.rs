@@ -39,8 +39,15 @@ impl ObjectHost {
         }
         // The live fields: asked AFTER the sight check above (an unseen record never reaches a source), in field-name order. A refusal state
         // is the read's error: the stored part is never answered alone as if complete, and no stale value is shown.
+        // The store guard is dropped first, and every source is asked off the async threads within a deadline, with its text bounded.
+        drop(c);
         for (field, source) in self.live.of_kind(&spec.kind) {
-            values.push((field, source.read().map_err(Refusal::Live)?));
+            values.push((
+                field,
+                crate::live_fields::ask(source)
+                    .await
+                    .map_err(Refusal::Live)?,
+            ));
         }
         Ok(RecordRow {
             id,
