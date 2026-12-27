@@ -6,7 +6,7 @@
 #![allow(clippy::many_single_char_names)]
 
 use crate::support::{me, person};
-use crate::{GroupAt, GroupSpec, KindData, ObjectHost};
+use crate::{GroupAt, GroupSpec, KindData, ObjectHost, Refusal};
 use fs_core_value::{ObjectId, PartyKind, PersonRef, Reference, Revision};
 use fs_objects::log::Kind;
 use fs_objects::spec::Logical::{Enum, Ref, Text};
@@ -82,6 +82,17 @@ pub(crate) async fn make(h: &ObjectHost, kind: &str, n: u8) -> ObjectId {
 
 /// Person `p` asks to join `group` and its owner `owner` takes them in.
 pub(crate) async fn join(h: &ObjectHost, kind: &str, group: ObjectId, owner: u8, p: u8) {
+    join_by(h, kind, group, owner, p).await.unwrap();
+}
+
+/// Person `p` consents to join `group` and person `adder` tries to take them in; the answer is the result of the word.
+pub(crate) async fn join_by(
+    h: &ObjectHost,
+    kind: &str,
+    group: ObjectId,
+    adder: u8,
+    p: u8,
+) -> Result<crate::host::Created, Refusal> {
     let (spec, g) = h.group_of_kind(kind).unwrap();
     h.group_tables(T0).await.unwrap();
     let rev = h.group_state(&spec, &g, group).await.unwrap().0;
@@ -115,11 +126,10 @@ pub(crate) async fn join(h: &ObjectHost, kind: &str, group: ObjectId, owner: u8,
         removes: Vec::new(),
     };
     put_and_log(&h.store, &unit).await.unwrap();
-    let v = me(owner);
+    let v = me(adder);
     let w = v.write().unwrap();
     h.group_member_add(kind, group, &person(p), &w, T0 + 1)
         .await
-        .unwrap();
 }
 
 /// Person `n` sets `managers` (of `mkind`) as the managers group of `group` of `kind`; the answer is the revision or the refusal code.
