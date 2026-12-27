@@ -11,7 +11,7 @@ use crate::{chain, english};
 /// The most languages one value carries.
 pub const MAX_TAGS: usize = 256;
 
-/// The most bytes of one text value (`Translated<String>::insert_text`).
+/// The most bytes of one value, checked on every insert.
 pub const TEXT_MAX_BYTES: usize = 65_536;
 
 /// Why a value was not taken.
@@ -71,6 +71,18 @@ impl<'a, V> Told<'a, V> {
     }
 }
 
+/// How many bytes a value takes: the bound [`TEXT_MAX_BYTES`] is checked on every insert, so no caller can skip it.
+pub trait Bounded {
+    /// The size of the value in bytes.
+    fn bytes(&self) -> usize;
+}
+
+impl Bounded for String {
+    fn bytes(&self) -> usize {
+        self.len()
+    }
+}
+
 /// One value per language, plus at most one value that names no language.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Translated<V> {
@@ -111,8 +123,14 @@ impl<V> Translated<V> {
     /// Put the value of a language in.
     ///
     /// # Errors
-    /// [`Refused::Duplicate`] when the language has a value; [`Refused::TooManyTags`] at [`MAX_TAGS`] languages.
-    pub fn insert(&mut self, language: Language, value: V) -> Result<(), Refused> {
+    /// [`Refused::TextTooLong`] above [`TEXT_MAX_BYTES`]; [`Refused::Duplicate`] when the language has a value; [`Refused::TooManyTags`] at [`MAX_TAGS`] languages.
+    pub fn insert(&mut self, language: Language, value: V) -> Result<(), Refused>
+    where
+        V: Bounded,
+    {
+        if value.bytes() > TEXT_MAX_BYTES {
+            return Err(Refused::TextTooLong);
+        }
         if self.tagged.iter().any(|(have, _)| *have == language) {
             return Err(Refused::Duplicate);
         }
@@ -126,8 +144,14 @@ impl<V> Translated<V> {
     /// Put the value that names no language in.
     ///
     /// # Errors
-    /// [`Refused::Duplicate`] when there is one already.
-    pub fn insert_untagged(&mut self, value: V) -> Result<(), Refused> {
+    /// [`Refused::TextTooLong`] above [`TEXT_MAX_BYTES`]; [`Refused::Duplicate`] when there is one already.
+    pub fn insert_untagged(&mut self, value: V) -> Result<(), Refused>
+    where
+        V: Bounded,
+    {
+        if value.bytes() > TEXT_MAX_BYTES {
+            return Err(Refused::TextTooLong);
+        }
         if self.untagged.is_some() {
             return Err(Refused::Duplicate);
         }
@@ -160,35 +184,5 @@ impl<V> Translated<V> {
             Some(value) => Told::Untagged(value),
             None => Told::Missing,
         }
-    }
-}
-
-impl Translated<String> {
-    /// [`Translated::insert`] for a text, bounded to [`TEXT_MAX_BYTES`].
-    ///
-    /// # Errors
-    /// [`Refused::TextTooLong`] first, then the refusals of `insert`.
-    pub fn insert_text(
-        &mut self,
-        language: Language,
-        text: impl Into<String>,
-    ) -> Result<(), Refused> {
-        let text = text.into();
-        if text.len() > TEXT_MAX_BYTES {
-            return Err(Refused::TextTooLong);
-        }
-        self.insert(language, text)
-    }
-
-    /// [`Translated::insert_untagged`] for a text, bounded to [`TEXT_MAX_BYTES`].
-    ///
-    /// # Errors
-    /// [`Refused::TextTooLong`] first, then the refusals of `insert_untagged`.
-    pub fn insert_untagged_text(&mut self, text: impl Into<String>) -> Result<(), Refused> {
-        let text = text.into();
-        if text.len() > TEXT_MAX_BYTES {
-            return Err(Refused::TextTooLong);
-        }
-        self.insert_untagged(text)
     }
 }
