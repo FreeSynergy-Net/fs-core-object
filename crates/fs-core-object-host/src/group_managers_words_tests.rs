@@ -5,7 +5,7 @@
 
 #![allow(clippy::many_single_char_names)]
 
-use crate::group_managers_fixture::{T0, host, join, make, may, set, trash};
+use crate::group_managers_fixture::{T0, host, join, join_by, make, may, set, trash};
 use crate::support::{call, me};
 use crate::{GroupAt, ObjectHost};
 use fs_core_contract::Acting;
@@ -193,4 +193,31 @@ async fn two_owners_words_at_once_keep_one_row_and_the_log_matches() {
         .await
         .unwrap();
     assert_eq!(rows.len(), 1);
+}
+
+#[tokio::test]
+async fn a_member_of_the_managers_group_takes_a_consenting_person_in_and_a_stranger_does_not() {
+    let h = host().await;
+    let (g, m) = (make(&h, "Circle", 1).await, make(&h, "Club", 1).await);
+    join(&h, "Club", m, 1, 2).await;
+    set(&h, 1, ("Circle", g), ("Club", m), false).await.unwrap();
+    // The manager (2) takes person 4 in, who consented; the owner's own word still works.
+    join_by(&h, "Circle", g, 2, 4).await.unwrap();
+    join_by(&h, "Circle", g, 1, 5).await.unwrap();
+    // A stranger (6) gets the answer of an absent group, as before.
+    let refused = join_by(&h, "Circle", g, 6, 7).await;
+    assert_eq!(refused.unwrap_err().code(), "record-unseen");
+    // Out of the managers group, the person is a stranger again.
+    let v = me(1);
+    h.group_member_remove(
+        "Club",
+        m,
+        &crate::support::person(2),
+        &v.write().unwrap(),
+        T0 + 5,
+    )
+    .await
+    .unwrap();
+    let refused = join_by(&h, "Circle", g, 2, 8).await;
+    assert_eq!(refused.unwrap_err().code(), "record-unseen");
 }

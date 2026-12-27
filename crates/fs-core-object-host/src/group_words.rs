@@ -116,10 +116,10 @@ impl ObjectHost {
         self.group_tables(now).await?;
         for _ in 0..=self.limits.max_retries {
             let (rev, owner, origin) = self.group_state(&spec, &g, group).await?;
+            // Leaving is the one word that needs no right on the group; every other word is the owner's or (one hop) a member of the
+            // managers group's, and answers like a missing group to anybody else (no oracle for an edge of a group one may not write).
             let by_owner = owner == actor.id.canonical();
-            // Leaving is the one word that needs no right on the group; every other word is the owner's, and answers like a missing
-            // group to anybody else (no oracle for an edge of a group one may not write).
-            if act != Act::Leave && !by_owner {
+            if act != Act::Leave && !by_owner && !self.manages(kind, group, &actor.id).await? {
                 return Err(Refusal::RecordUnseen);
             }
             // A person who is not in the group learns nothing about it: a leave without an edge answers like an absent group, before
@@ -137,7 +137,7 @@ impl ObjectHost {
                 return Err(Refusal::GroupMirrored);
             }
             match self
-                .person_unit(&spec, group, person, act, &actor, rev, now)
+                .person_unit(&spec, group, person, act, &actor, by_owner, rev, now)
                 .await
             {
                 Err(Refusal::Changed) => {}
@@ -179,6 +179,7 @@ impl ObjectHost {
         person: &Reference,
         act: Act,
         actor: &PersonRef,
+        by_owner: bool,
         rev: u64,
         now: i64,
     ) -> Result<Created, Refusal> {
@@ -211,7 +212,8 @@ impl ObjectHost {
                 (Some(LogValue::Person(member)), None)
             }
         };
-        let owned = (act != Act::Leave).then_some(actor);
+        // The owner is checked again inside the write; a manager's right was read before it (the window written down in group_manage.rs).
+        let owned = (act != Act::Leave && by_owner).then_some(actor);
         let unit = Unit {
             object: group,
             put: Put::Update {
@@ -271,5 +273,17 @@ impl ObjectHost {
             edge.first().map(|r| get_id(r, 0)).transpose()?,
             consent.first().map(|r| get_id(r, 0)).transpose()?,
         ))
+    }
+}
+
+impl ObjectHost {
+    /// Whether `actor` is an effective member of the managers group of `group` (the owner is decided by the caller).
+    async fn manages(
+        &self,
+        kind: &str,
+        group: ObjectId,
+        actor: &Reference,
+    ) -> Result<bool, Refusal> {
+        Ok(self.group_may_manage(kind, group, actor).await?.may)
     }
 }
