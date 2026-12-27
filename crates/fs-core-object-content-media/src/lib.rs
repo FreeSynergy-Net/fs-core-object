@@ -12,25 +12,32 @@ use fs_core_object_host::MediaFinder;
 /// One declaration the finder may use, owned.
 #[derive(Clone, Debug)]
 pub struct Declared {
-    /// The package that declares the format.
-    pub package: PackageId,
-    /// The declaration.
-    pub spec: FormatSpec,
-    /// Whether its package is verified.
-    pub trust: Trust,
-    /// Whether its package is installed or a catalog copy.
-    pub presence: Presence,
+    package: PackageId,
+    spec: FormatSpec,
+    trust: Trust,
+    presence: Presence,
 }
 
 impl Declared {
-    /// A declaration of an installed, verified package.
+    /// A declaration of an installed, verified package: the one kind that can give an answer.
     #[must_use]
     pub const fn installed(package: PackageId, spec: FormatSpec) -> Self {
+        Self::with(package, spec, Trust::Verified, Presence::Installed)
+    }
+
+    /// A declaration with the trust and the presence its package has (a catalog copy or an unverified package never gives an answer).
+    #[must_use]
+    pub const fn with(
+        package: PackageId,
+        spec: FormatSpec,
+        trust: Trust,
+        presence: Presence,
+    ) -> Self {
         Self {
             package,
             spec,
-            trust: Trust::Verified,
-            presence: Presence::Installed,
+            trust,
+            presence,
         }
     }
 }
@@ -65,9 +72,13 @@ impl MediaFinder for FindingMedia {
         if finding.needs_person() {
             return None;
         }
-        finding
-            .counting()
-            .find(|one| one.evidence == Evidence::Content && one.is_installed_match())
-            .map(|one| one.media_type.as_str().to_owned())
+        // exactly ONE counting candidate, and it is proven by the bytes of an installed, verified package
+        let mut counting = finding.counting();
+        let one = counting.next()?;
+        if counting.next().is_some() {
+            return None;
+        }
+        (one.evidence == Evidence::Content && one.is_installed_match())
+            .then(|| one.media_type.as_str().to_owned())
     }
 }
