@@ -37,6 +37,9 @@ pub struct KindData {
     pub parts: Vec<PartSpec>,
     /// The kind each reference field points at; a reference field with no entry is refused (fail closed).
     pub refs: Vec<RefSpec>,
+    /// Top reference fields (kebab) that are LINKS: the target is not checked when the link is written, and a read shows the target only to
+    /// an asker who sees it; an absent and an unseen target answer the one word `dangling`. Each is also declared with [`Self::reference`].
+    pub links: Vec<String>,
     /// Who sees a record beyond its owner. `Sees::Shared` (a language, a theme): every person may refer to AND read its records; every
     /// other shape is read and referred to by the owner only until the host evaluates it (`Flag`, `Via` and `Native` fail closed, never wider).
     pub sees: Sees,
@@ -70,6 +73,7 @@ impl KindData {
             name_columns: Vec::new(),
             parts: Vec::new(),
             refs: Vec::new(),
+            links: Vec::new(),
             sees: Sees::Owner,
             sets: vec![
                 WordSet::Records,
@@ -137,6 +141,15 @@ impl KindData {
     pub fn reference(mut self, field: &str, target: &str) -> Self {
         self.refs.push(RefSpec::new(field, target));
         self
+    }
+
+    /// The reference field `field` is a LINK to records of kind `target`: it may point at nothing (the target is not checked at write time).
+    /// A read shows the id only when the asker sees a live target, else the one word `dangling` (an absent and an unseen target are the same
+    /// answer, and nothing of the target is shown).
+    #[must_use]
+    pub fn link(mut self, field: &str, target: &str) -> Self {
+        self.links.push(field.to_owned());
+        self.reference(field, target)
     }
 
     /// The generic word `word` is offered when a word set of the kind holds it: the table is the format crate's `SET_WORDS` (`create` and

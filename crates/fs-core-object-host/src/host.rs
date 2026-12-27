@@ -286,6 +286,7 @@ impl ObjectHost {
                 let rows = parts::shown_parts(&c, part, &item.id).await?;
                 values.extend(rows);
             }
+            self.resolve_links(&c, &spec, &person, &mut values).await?;
             records.push(RecordRow {
                 id: item.id,
                 name: item.name,
