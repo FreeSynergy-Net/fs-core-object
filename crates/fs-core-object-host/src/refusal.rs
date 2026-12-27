@@ -184,6 +184,8 @@ pub enum Refusal {
     Live(fs_object::LiveRefusal),
     /// A live source is registered twice for one field, or for a field the kind already holds as a column.
     LiveField(String),
+    /// A content field of the kind is not a distinct read-only column.
+    ContentField(String),
     /// No content seam is wired, or the content store failed.
     ContentUnavailable,
     /// The bytes passed the size ceiling of the content seam; nothing was stored.
@@ -205,6 +207,7 @@ impl Refusal {
             Self::UnknownField(_) => "field-unknown",
             Self::Live(state) => state.word(),
             Self::LiveField(_) => "live-field-invalid",
+            Self::ContentField(_) => "content-field-invalid",
             Self::ContentUnavailable => "content-unavailable",
             Self::ContentTooLarge => "content-too-large",
             Self::ContentMissing => "content-missing",

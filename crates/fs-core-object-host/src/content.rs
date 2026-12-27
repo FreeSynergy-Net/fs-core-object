@@ -63,15 +63,33 @@ pub trait MediaFinder: Send + Sync {
     fn find(&self, head: &[u8]) -> Option<String>;
 }
 
-/// What the host measured about a stored content.
+/// What the host measured about a stored content. Only the host makes one (`store_content`), so a record that takes its facts from a
+/// `Measured` (`create_with_content`) never takes them from a caller.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Measured {
+    digest: Digest,
+    size: u64,
+    media_type: String,
+}
+
+impl Measured {
     /// The key of the bytes in the store.
-    pub digest: Digest,
+    #[must_use]
+    pub const fn digest(&self) -> &Digest {
+        &self.digest
+    }
+
     /// The number of bytes.
-    pub size: u64,
+    #[must_use]
+    pub const fn size(&self) -> u64 {
+        self.size
+    }
+
     /// The proven media type, or `application/octet-stream`.
-    pub media_type: String,
+    #[must_use]
+    pub fn media_type(&self) -> &str {
+        &self.media_type
+    }
 }
 
 /// The media type when nothing is proven. The caller's claim is never stored as the type.
@@ -161,6 +179,41 @@ impl ObjectHost {
         })
         .await
         .map_err(|_| Refusal::ContentUnavailable)?
+    }
+
+    /// Makes a record of `kind` that holds the measured facts of stored bytes: the size, the digest and the media type come from `measured`
+    /// (made by `store_content`, so by this host) and are written into the kind's content fields (`KindData::content_fields`). A caller that
+    /// names one of the three fields in `given` is refused (`field-read-only`), as by `create`.
+    ///
+    /// # Errors
+    /// [`Refusal::ContentField`] when the kind declares no content fields; the refusals of `create`.
+    pub async fn create_with_content(
+        &self,
+        kind: &str,
+        given: &[(String, String)],
+        measured: &Measured,
+        grant: &WriteGrant<'_>,
+        now: i64,
+    ) -> Result<crate::Created, Refusal> {
+        let actor = caller::person_or_run(grant.call())?;
+        let spec = self.kind(kind)?;
+        let names = spec
+            .content_fields
+            .clone()
+            .ok_or_else(|| Refusal::ContentField(kind.to_owned()))?;
+        if let Some((name, _)) = given.iter().find(|(name, _)| names.contains(name)) {
+            return Err(Refusal::ReadOnly(name.clone()));
+        }
+        let mut all = given.to_vec();
+        all.push((names[0].clone(), measured.size.to_string()));
+        all.push((names[1].clone(), measured.digest.to_string()));
+        all.push((names[2].clone(), measured.media_type.clone()));
+        let extra = crate::extra::Extra {
+            stamp: caller::stamp_of(grant.call()),
+            ..crate::extra::Extra::default()
+        };
+        self.create_trusted(kind, &all, &actor, now, &names, extra)
+            .await
     }
 
     fn wired(&self) -> Result<Wired, Refusal> {

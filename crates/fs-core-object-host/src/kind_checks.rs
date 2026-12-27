@@ -35,6 +35,7 @@ pub fn check_kinds(kinds: &[KindData]) -> Result<(), Refusal> {
     for k in kinds {
         word_written_ok(k)?;
         run_log_ok(k)?;
+        content_fields_ok(k)?;
     }
     crate::members::check(kinds)?;
     crate::group_spec::check(kinds)?;
@@ -95,6 +96,24 @@ fn is_snake(name: &str) -> bool {
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
             && w.starts_with(|c: char| c.is_ascii_lowercase())
     })
+}
+
+/// The three content fields are columns of the kind (top level), distinct, and read-only.
+fn content_fields_ok(kind: &KindData) -> Result<(), Refusal> {
+    let Some(names) = &kind.content_fields else {
+        return Ok(());
+    };
+    for (i, name) in names.iter().enumerate() {
+        let is_column = kind
+            .table
+            .cols
+            .iter()
+            .any(|c| crate::host::kebab(c.name) == *name);
+        if !is_column || !kind.read_only.contains(name) || names[..i].contains(name) {
+            return Err(Refusal::ContentField(name.clone()));
+        }
+    }
+    Ok(())
 }
 
 /// Every name of `word_written` is a name of `read_only` AND a field of the kind (a record column, or `<part>-*-<column>` of a part): the
