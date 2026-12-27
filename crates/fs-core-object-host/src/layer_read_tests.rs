@@ -9,7 +9,7 @@ use crate::ObjectHost;
 use crate::extra::Extra;
 use crate::layer::{INSTALLATION_HOLDER, SHIPPED_HOLDER};
 use crate::layer_tests::{ENTRY, host, shelf, title};
-use crate::support::{me, person};
+use crate::support::{As, me, person};
 use fs_core_value::{BasicValue, ObjectId, PartyKind, PersonRef};
 
 const T0: i64 = 1_794_823_200_000;
@@ -154,4 +154,27 @@ async fn an_own_copy_whose_original_is_gone_still_wins_and_says_so() {
     let r = h.layer_get("Slot", "step", &v).await.unwrap();
     assert_eq!(r.entry.layer, "own");
     assert!(r.base_gone);
+}
+
+#[tokio::test]
+async fn record_by_name_of_a_layered_kind_is_the_winning_entry_of_the_slot() {
+    let h = crate::layer_tests::host().await;
+    let made = h
+        .create_as(
+            "Slot",
+            &crate::layer_tests::title("by-name"),
+            1,
+            1_794_823_200_000,
+        )
+        .await
+        .unwrap();
+    let row = h
+        .record_by_name("Slot", "by-name", &crate::support::me(1))
+        .await
+        .unwrap();
+    assert_eq!(row.id, made.id);
+    let other = h
+        .record_by_name("Slot", "by-name", &crate::support::me(2))
+        .await;
+    assert_eq!(other.unwrap_err().code(), "record-unseen");
 }
