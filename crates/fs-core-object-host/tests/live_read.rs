@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use fs_core_object_host::{KindData, ModuleKey, ObjectHost};
-use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, Sees, WordSet};
+use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, PartSource, Sees, WordSet};
 use fs_object::{LiveRefusal, LiveSource};
 use fs_objects::Store;
 use support::{As, me};
@@ -282,4 +282,52 @@ async fn h9_a_hung_source_is_asked_once_a_second_get_is_silent_at_once() {
     tokio::time::sleep(std::time::Duration::from_millis(900)).await;
     assert!(h.get("Clock", made.id, &v).await.is_ok());
     assert_eq!(source.0.load(std::sync::atomic::Ordering::SeqCst), 2);
+}
+
+#[tokio::test]
+async fn h10_a_live_field_name_is_a_checked_name_and_never_spelled_like_a_part_value() {
+    let mut kind = clock_kind();
+    kind.parts = vec![PartSource {
+        unique: vec![],
+        names: vec![],
+        refs: vec![],
+        read_only: vec![],
+        one_of: None,
+        native_only: false,
+        name: "line".into(),
+        max: 5,
+        fields: vec![FieldData::required("text", FieldType::Text)],
+    }];
+    let h = ObjectHost::new(
+        Store::open(":memory:", 0).await.unwrap(),
+        Vec::<KindData>::new(),
+    )
+    .unwrap();
+    let key = h.register_module("clocks", &[kind], 0).await.unwrap();
+    let s = || -> Arc<dyn LiveSource> { Scripted::new(Ok("t".into())) };
+    let too_long = "a".repeat(65);
+    for bad in [
+        "Now",
+        "a_b",
+        "a--b",
+        "-a",
+        "a-",
+        "a b",
+        "jetzt\u{e4}",
+        too_long.as_str(),
+        "line-1-text",
+        "line-12-anything",
+    ] {
+        assert_eq!(
+            h.register_live_as("Clock", bad, &key, s())
+                .unwrap_err()
+                .code(),
+            "live-field-invalid",
+            "{bad}"
+        );
+    }
+    // near misses are fine: no number, or not the name of a part
+    for good in ["line-text", "line-x-text", "lines-1-text", "now-2", "line"] {
+        h.register_live_as("Clock", good, &key, s()).unwrap();
+    }
 }

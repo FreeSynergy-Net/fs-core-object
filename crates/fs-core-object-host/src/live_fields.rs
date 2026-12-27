@@ -37,6 +37,34 @@ impl LiveFields {
     }
 }
 
+/// The longest field name (characters).
+const FIELD_NAME_MAX: usize = 64;
+
+/// A checked field name: lower-case ASCII words (letters, digits) joined by single `-`, no `-` at either end, at most [`FIELD_NAME_MAX`] long.
+fn is_field_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= FIELD_NAME_MAX
+        && name.split('-').all(|word| {
+            !word.is_empty()
+                && word
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+        })
+}
+
+/// Whether `name` is spelled like a value of a part of the kind (`<part>-<number>-<field>`): `get` answers those, so a live field of that
+/// spelling would make `get` answer two values of one name.
+fn in_part_space(spec: &crate::KindData, name: &str) -> bool {
+    spec.parts.iter().any(|part| {
+        name.strip_prefix(part.name.as_str())
+            .and_then(|rest| rest.strip_prefix('-'))
+            .is_some_and(|rest| {
+                let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+                digits > 0 && rest[digits..].starts_with('-')
+            })
+    })
+}
+
 /// How long a source may take to answer (it runs off the async threads, so a slow source never holds the store or the runtime).
 pub(crate) const LIVE_DEADLINE: std::time::Duration = std::time::Duration::from_millis(250);
 
@@ -114,7 +142,8 @@ impl ObjectHost {
         field: &str,
         source: Arc<dyn LiveSource>,
     ) -> Result<(), Refusal> {
-        if field.is_empty()
+        if !is_field_name(field)
+            || in_part_space(spec, field)
             || spec
                 .table
                 .cols
