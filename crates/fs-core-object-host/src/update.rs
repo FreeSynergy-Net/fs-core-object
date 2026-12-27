@@ -17,6 +17,7 @@ use crate::change_rows::{
     RECORD, all_columns, lifecycle, merged, part_row, position_of, record, split_removes,
 };
 use crate::host::Created;
+use crate::kind_data::KindData;
 use crate::parts;
 use crate::{ObjectHost, Refusal, caller};
 
@@ -192,7 +193,7 @@ impl ObjectHost {
             Kind::Delete,
             Need::Live,
         );
-        self.run(&unit).await
+        self.run_group_seq(&spec, unit, now).await
     }
 
     /// Takes the record `id` of `kind` out of the trash.
@@ -216,6 +217,26 @@ impl ObjectHost {
             Kind::Undo,
             Need::Trashed,
         );
+        self.run_group_seq(&spec, unit, now).await
+    }
+
+    /// Runs a trash or a restore; of a GROUP kind it also bumps the sequence of the group, so a manager's decision that walked it is
+    /// decided again (a trashed group is no longer a way to the managers).
+    async fn run_group_seq(
+        &self,
+        spec: &KindData,
+        mut unit: Unit<'_>,
+        now: i64,
+    ) -> Result<Created, Refusal> {
+        if spec.group.is_some() {
+            self.group_tables(now).await?;
+            let seen = self
+                .group_seqs(&std::collections::BTreeSet::from([unit.object]))
+                .await?[0];
+            let (row, reading) = crate::group_tables::seq_bump(unit.object, seen);
+            unit.rows.push(row);
+            unit.readings.push(reading);
+        }
         self.run(&unit).await
     }
 

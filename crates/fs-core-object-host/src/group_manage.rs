@@ -71,6 +71,9 @@ pub struct ManageDecision {
     pub may: bool,
     /// The rights read for it.
     pub rights: ManageRights,
+    /// The groups the decision rested on (the managers group and every live group below it) with their sequence as it was read BEFORE
+    /// the edges: a write that relies on the decision carries these as readings, so a change of any of them re-decides it.
+    pub walked: Vec<(ObjectId, Option<i64>)>,
 }
 
 impl ObjectHost {
@@ -117,13 +120,13 @@ impl ObjectHost {
         })
     }
 
-    /// Whether `actor` may manage `group` of `kind`, with the rights the answer rests on (read once: the decision is the rule applied to
-    /// exactly these rights).
+    /// Whether `actor` may manage `group` of `kind`, with the rights and the groups the answer rests on.
     ///
-    /// WINDOW: the rights (one query) and the membership of the managers group (a walk, separate reads) are not one moment, and the
-    /// writing word compares only the revision of `group`. A manager taken out of the managers group, or the managers group changed,
-    /// at the very moment of the decision can pass ONCE: the write that follows is still under the old reading. The managers group's own
-    /// revision is not bound into the unit because a person edge of a NESTED group does not change it. A group that does not exist or is trashed is `record-unseen`.
+    /// The order is fixed: the rights, the walk below the managers group, the sequence of every group of the walk, the walk again (it must
+    /// be the same set, else `changed`), and only then the person edges. A walk over `Limits::max_nest_nodes` or the depth ceiling is no
+    /// manager (never a decision on a partial walk). The writing word carries `walked` as readings inside its unit (a change of a sequence
+    /// is `tree-moved`, the word decides again, bounded by `max_retries`): a person edge anywhere in the walk, a nest or release, a
+    /// trash or restore of a group of it all bump a sequence, so a manager taken out at the moment of the decision does not pass.
     pub(crate) async fn group_may_manage(
         &self,
         kind: &str,
@@ -131,14 +134,32 @@ impl ObjectHost {
         actor: &Reference,
     ) -> Result<ManageDecision, Refusal> {
         let rights = self.rights_of(kind, group).await?;
-        let view = match rights.managers {
-            None => ManagersView::NoManagers,
-            Some(m) if self.effective_member(m, actor).await? => ManagersView::Manager,
-            Some(_) => ManagersView::NotManager,
+        let (view, walked) = match rights.managers {
+            None => (ManagersView::NoManagers, Vec::new()),
+            Some(m) => {
+                let Some(first) = self.live_below(m).await? else {
+                    return Ok(ManageDecision {
+                        may: actor == &rights.owner,
+                        rights,
+                        walked: Vec::new(),
+                    });
+                };
+                let seqs = self.group_seqs(&first).await?;
+                if self.live_below(m).await?.as_ref() != Some(&first) {
+                    return Err(Refusal::Changed);
+                }
+                let view = if self.member_in(&first, actor).await? {
+                    ManagersView::Manager
+                } else {
+                    ManagersView::NotManager
+                };
+                (view, first.into_iter().zip(seqs).collect())
+            }
         };
         Ok(ManageDecision {
             may: GroupManage::may_manage(actor, &rights.owner, view),
             rights,
+            walked,
         })
     }
 
@@ -187,8 +208,17 @@ impl ObjectHost {
         let Some(groups) = self.live_below(start).await? else {
             return Ok(false);
         };
+        self.member_in(&groups, person).await
+    }
+
+    /// Whether `person` has a person edge in one of `groups`.
+    pub(crate) async fn member_in(
+        &self,
+        groups: &BTreeSet<ObjectId>,
+        person: &Reference,
+    ) -> Result<bool, Refusal> {
         let who = text(&person.canonical());
-        let groups: Vec<ObjectId> = groups.into_iter().collect();
+        let groups: Vec<ObjectId> = groups.iter().copied().collect();
         let c = self.store.read().await;
         for chunk in groups.chunks(CHUNK) {
             let marks = vec!["?"; chunk.len()].join(", ");
