@@ -37,7 +37,8 @@ impl ObjectHost {
         grant: &WriteGrant<'_>,
         now: i64,
     ) -> Result<Created, Refusal> {
-        let spec = self.kind(kind)?;
+        // Key first: a wrong key learns nothing about the kinds, so an unknown kind answers like a wrong key.
+        let spec = self.kind(kind).map_err(|_| Refusal::ModuleKeyWrong)?;
         if spec.module.as_deref() != Some(key.prefix()) {
             return Err(Refusal::ModuleKeyWrong);
         }
