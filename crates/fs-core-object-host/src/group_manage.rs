@@ -121,13 +121,6 @@ impl ObjectHost {
     /// writing word compares only the revision of `group`. A manager taken out of the managers group, or the managers group changed,
     /// at the very moment of the decision can pass ONCE: the write that follows is still under the old reading. The managers group's own
     /// revision is not bound into the unit because a person edge of a NESTED group does not change it. A group that does not exist or is trashed is `record-unseen`.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the person words of the group kind call it in place of the owner comparison, a later head"
-        )
-    )]
     pub(crate) async fn group_may_manage(
         &self,
         kind: &str,
