@@ -89,6 +89,8 @@ pub enum Refusal {
     WordNotOffered(String),
     /// A kind's `run_outcome` names a column that is not one, a column a generic word could write, or a part that is not native-only and append-only with `value`, `actor` and `acting`.
     RunOutcomeSpecWrong(String),
+    /// Two live records of the kind share the name the asker looks for.
+    NameAmbiguous,
     /// The outcome text is over the host's bound or is not the canonical text of an outcome (the codec of `Outcome` is the judge).
     OutcomeInvalid,
     /// The step already holds its outcome: an outcome is written once, never changed.
@@ -225,6 +227,7 @@ impl Refusal {
             Self::ReferenceTargetUnknown(_) => "reference-target-unknown",
             Self::WordNotOffered(_) => "word-not-offered",
             Self::RunOutcomeSpecWrong(_) => "run-outcome-spec-wrong",
+            Self::NameAmbiguous => "name-ambiguous",
             Self::OutcomeInvalid => "outcome-invalid",
             Self::OutcomeExists => "outcome-exists",
             Self::RunEnded => "run-ended",
