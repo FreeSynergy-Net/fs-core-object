@@ -69,11 +69,7 @@ mod parts;
 mod rank;
 mod record_by_name;
 mod record_get;
-mod run_outcome;
-#[cfg(test)]
-mod run_outcome_spec_tests;
-#[cfg(test)]
-mod run_outcome_tests;
+mod run_log;
 #[cfg(test)]
 extern crate self as fs_core_object_host;
 #[cfg(test)]
@@ -144,7 +140,7 @@ pub use part_rules::{NamesRule, OneOfRule, PartRules};
 pub use parts::PartSpec;
 pub use ref_spec::RefSpec;
 pub use refusal::Refusal;
-pub use run_outcome::{MAX_OUTCOME_BYTES, RunOutcomeSpec};
+pub use run_log::{MAX_OUTCOME_BYTES, RunLogSpec, StepDone, StepRow};
 #[cfg(feature = "samples")]
 pub use samples::{SAMPLE_PERSON, SampleProblem, SampleSet};
 

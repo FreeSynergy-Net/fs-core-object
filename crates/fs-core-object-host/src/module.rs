@@ -110,6 +110,21 @@ impl ObjectHost {
         kinds: &[KindSource],
         now: i64,
     ) -> Result<crate::module_key::ModuleKey, Refusal> {
+        self.register_module_with(module, kinds, &[], now).await
+    }
+
+    /// [`ObjectHost::register_module`] where some kinds are the headers of runs: `run_logs` names, per kind, the spec of its steps part
+    /// (`run_step_done`); the spec is checked like any other description and nothing is registered when it is refused.
+    ///
+    /// # Errors
+    /// Those of `register_module` and `run-log-spec-wrong`.
+    pub async fn register_module_with(
+        &self,
+        module: &str,
+        kinds: &[KindSource],
+        run_logs: &[(&str, crate::run_log::RunLogSpec)],
+        now: i64,
+    ) -> Result<crate::module_key::ModuleKey, Refusal> {
         let limits = self.limits;
         let prefix = snake(module, limits.max_name)?;
         if fs_objects::registry::RESERVED.contains(&prefix.as_str())
@@ -132,6 +147,14 @@ impl ObjectHost {
         let (groups, kind_steps, mut data) = build_module(&plans, &limits);
         for d in &mut data {
             d.module = Some(prefix.clone());
+            if let Some((_, spec)) = run_logs.iter().find(|(k, _)| *k == d.kind) {
+                d.run_log = Some(spec.clone());
+                // The log of a run is append-only by the host's rule: the sheet needs no key for it (it says `native_only`).
+                if let Some(part) = d.parts.iter_mut().find(|p| p.name == spec.part) {
+                    part.append_only = true;
+                }
+            }
+            crate::kind_checks::run_log_ok(d)?;
         }
         let tables: Vec<Table> = groups.iter().flatten().copied().collect();
         let steps: Vec<Step> = kind_steps.into_iter().flatten().collect();

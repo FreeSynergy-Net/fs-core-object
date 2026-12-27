@@ -34,7 +34,7 @@ pub fn check_kinds(kinds: &[KindData]) -> Result<(), Refusal> {
     }
     for k in kinds {
         word_written_ok(k)?;
-        run_outcome_ok(k)?;
+        run_log_ok(k)?;
     }
     crate::members::check(kinds)?;
     crate::group_spec::check(kinds)?;
@@ -99,19 +99,28 @@ fn is_snake(name: &str) -> bool {
 
 /// Every name of `word_written` is a name of `read_only` AND a field of the kind (a record column, or `<part>-*-<column>` of a part): the
 /// names are matched exactly, `*` stands only for the part number.
-/// A kind that takes outcomes (`run_outcome`) names a part that is native-only and append-only with the columns `value`, `actor` and
-/// `acting`, and two columns of its own table (the declared seat, the end state) that NO generic word writes: both are `read_only`, so a
-/// person or a run of the person cannot name itself the seat or un-end the run. Anything else is refused, no host starts with it.
-fn run_outcome_ok(kind: &KindData) -> Result<(), Refusal> {
-    let Some(spec) = &kind.run_outcome else {
+/// A kind that logs runs (`run_log`) names a state column of its table that NO generic word writes (it is `read_only` and the module's
+/// word may write it), states that are not empty with the first ended state among them, an ended `ceiling_state`, and a part that is
+/// native-only and append-only with the columns of a step (`step`, `answer`, `outcome`, `actor`, `acting`, `ended`) and room for a step.
+/// Anything else is refused, no host starts with it.
+pub(crate) fn run_log_ok(kind: &KindData) -> Result<(), Refusal> {
+    let Some(spec) = &kind.run_log else {
         return Ok(());
     };
-    let wrong = || Refusal::RunOutcomeSpecWrong(kind.kind.clone());
-    for column in [&spec.seat_column, &spec.ended_column] {
-        let is_column = kind.table.cols.iter().any(|c| c.name == column);
-        if !is_column || !kind.read_only.contains(&crate::host::kebab(column)) {
-            return Err(wrong());
-        }
+    let wrong = || Refusal::RunLogSpecWrong(kind.kind.clone());
+    let is_column = kind.table.cols.iter().any(|c| c.name == spec.state_column);
+    let kebab_state = crate::host::kebab(&spec.state_column);
+    if !is_column
+        || !kind.read_only.contains(&kebab_state)
+        || !kind.word_written.contains(&kebab_state)
+    {
+        return Err(wrong());
+    }
+    let ended_ok = spec.first_ended > 0
+        && spec.first_ended < spec.states.len()
+        && spec.states[spec.first_ended..].contains(&spec.ceiling_state);
+    if !ended_ok {
+        return Err(wrong());
     }
     let part = kind
         .parts
@@ -119,7 +128,8 @@ fn run_outcome_ok(kind: &KindData) -> Result<(), Refusal> {
         .find(|p| p.name == spec.part)
         .ok_or_else(wrong)?;
     let has = |name: &str| part.table.cols.iter().any(|c| c.name == name);
-    if !(part.native_only && part.append_only && has("value") && has("actor") && has("acting")) {
+    let columns = ["step", "answer", "outcome", "actor", "acting", "ended"];
+    if !(part.native_only && part.append_only && part.max >= 1 && columns.iter().all(|c| has(c))) {
         return Err(wrong());
     }
     Ok(())
