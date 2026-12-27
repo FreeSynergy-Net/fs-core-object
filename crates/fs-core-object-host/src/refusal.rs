@@ -184,6 +184,8 @@ pub enum Refusal {
     Live(fs_object::LiveRefusal),
     /// A live source is registered twice for one field, or for a field the kind already holds as a column.
     LiveField(String),
+    /// The re-key step does not serve a tree whose format is not portable yet (it would make wrong keys).
+    RekeyFormat,
     /// A content field of the kind is not a distinct read-only column.
     ContentField(String),
     /// No content seam is wired, or the content store failed.
@@ -207,6 +209,7 @@ impl Refusal {
             Self::UnknownField(_) => "field-unknown",
             Self::Live(state) => state.word(),
             Self::LiveField(_) => "live-field-invalid",
+            Self::RekeyFormat => "member-rekey-format-not-served",
             Self::ContentField(_) => "content-field-invalid",
             Self::ContentUnavailable => "content-unavailable",
             Self::ContentTooLarge => "content-too-large",

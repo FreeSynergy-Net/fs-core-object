@@ -128,7 +128,12 @@ impl ObjectHost {
                 };
                 let Some(parent) = parent else {
                     let word = get_text(&row, 3).map_err(|_| Refusal::FormatUnknown)?;
-                    crate::member_format::from_word(&word).ok_or(Refusal::FormatUnknown)?;
+                    let root =
+                        crate::member_format::from_word(&word).ok_or(Refusal::FormatUnknown)?;
+                    // The re-key makes every key as a portable tree's; a tree of another format would get wrong keys.
+                    if root != fs_core_format_path::PathFormat::Portable {
+                        return Err(Refusal::RekeyFormat);
+                    }
                     if rename.is_some() {
                         return Err(Refusal::RecordUnseen);
                     }
