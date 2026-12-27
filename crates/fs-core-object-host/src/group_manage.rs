@@ -7,6 +7,9 @@
 //! goes through a trashed group, so a rights decision never rests on a group that is in the trash. A mirrored group follows the same rule;
 //! the writing words refuse it as before.
 //!
+//! A group may be its own managers group only when its owner says so explicitly (`group-managers-self` otherwise): then its members manage it,
+//! by the owner's choice.
+//!
 //! Pattern: Specification (the pure rule) over a Value object (the rights read in one unit).
 
 use std::collections::BTreeSet;
