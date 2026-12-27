@@ -5,8 +5,9 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use fs_object::LiveSource;
+use fs_object::{LiveRefusal, LiveSource};
 
+use crate::module_key::ModuleKey;
 use crate::{ObjectHost, Refusal};
 
 /// The registered sources, by (kind, field).
@@ -28,20 +29,70 @@ impl LiveFields {
     }
 }
 
+/// How long a source may take to answer (it runs off the async threads, so a slow source never holds the store or the runtime).
+pub(crate) const LIVE_DEADLINE: std::time::Duration = std::time::Duration::from_millis(250);
+
+/// The longest text a source may answer (characters); a longer answer is no answer.
+pub(crate) const LIVE_TEXT_MAX: usize = 1024;
+
+/// Asks one source: off the async threads, within [`LIVE_DEADLINE`], and its text within [`LIVE_TEXT_MAX`]. Too slow, too long or a source that
+/// panicked is `Silent`: nothing is shown as if the source had answered.
+pub(crate) async fn ask(source: Arc<dyn LiveSource>) -> Result<String, LiveRefusal> {
+    let asked = tokio::task::spawn_blocking(move || source.read());
+    match tokio::time::timeout(LIVE_DEADLINE, asked).await {
+        Ok(Ok(Ok(text))) if text.chars().count() <= LIVE_TEXT_MAX => Ok(text),
+        Ok(Ok(Err(state))) => Err(state),
+        _ => Err(LiveRefusal::Silent),
+    }
+}
+
 impl ObjectHost {
-    /// Registers the native `source` of the live field `field` of `kind`. A live field is shown by `get` after the stored fields and is never
-    /// listed, sorted or filtered; a write cannot name it (it is no column).
+    /// Registers the native `source` of the live field `field` of the kind `kind` of the module that holds `key`: the key of ANOTHER module is
+    /// refused (`module-key-wrong`), so no code that holds the host can make another module's records show text that module never wrote.
+    /// A live field is shown by `get` after the stored fields and is never listed, sorted or filtered; a write cannot name it (it is no column).
     ///
     /// # Errors
-    /// [`Refusal::UnknownKind`] when the host serves no such kind; [`Refusal::LiveField`] when the kind already has a column or a live
-    /// source of that name, or the name is empty.
-    pub fn register_live(
+    /// [`Refusal::UnknownKind`]; [`Refusal::ModuleKeyWrong`] when the kind is not of the module of `key`; [`Refusal::LiveField`] when the kind
+    /// already has a column or a live source of that name, or the name is empty.
+    pub fn register_live_as(
         &self,
         kind: &str,
         field: &str,
+        key: &ModuleKey,
         source: Arc<dyn LiveSource>,
     ) -> Result<(), Refusal> {
         let spec = self.kind(kind)?;
+        if spec.module.as_deref() != Some(key.prefix()) {
+            return Err(Refusal::ModuleKeyWrong);
+        }
+        self.add_live(&spec, field, source)
+    }
+
+    /// The same for a kind described in CODE (no module): wired by the composition root while it builds the host (it takes the host by value, so
+    /// nothing can call it on a host that is already shared). A kind of a module is refused (`module-key-wrong`): it needs its module's key.
+    ///
+    /// # Errors
+    /// [`Refusal::UnknownKind`]; [`Refusal::ModuleKeyWrong`] for a module kind; [`Refusal::LiveField`] as for `register_live_as`.
+    pub fn with_live(
+        self,
+        kind: &str,
+        field: &str,
+        source: Arc<dyn LiveSource>,
+    ) -> Result<Self, Refusal> {
+        let spec = self.kind(kind)?;
+        if spec.module.is_some() {
+            return Err(Refusal::ModuleKeyWrong);
+        }
+        self.add_live(&spec, field, source)?;
+        Ok(self)
+    }
+
+    fn add_live(
+        &self,
+        spec: &crate::KindData,
+        field: &str,
+        source: Arc<dyn LiveSource>,
+    ) -> Result<(), Refusal> {
         if field.is_empty()
             || spec
                 .table

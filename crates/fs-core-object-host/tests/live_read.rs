@@ -6,7 +6,7 @@ mod support;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use fs_core_object_host::{KindData, ObjectHost};
+use fs_core_object_host::{KindData, ModuleKey, ObjectHost};
 use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, Sees, WordSet};
 use fs_object::{LiveRefusal, LiveSource};
 use fs_objects::Store;
@@ -64,16 +64,17 @@ impl LiveSource for Scripted {
     }
 }
 
-async fn host() -> ObjectHost {
+async fn host() -> (ObjectHost, ModuleKey) {
     let h = ObjectHost::new(
         Store::open(":memory:", 0).await.unwrap(),
         Vec::<KindData>::new(),
     )
     .unwrap();
-    h.register_module("clocks", &[clock_kind()], 0)
+    let key = h
+        .register_module("clocks", &[clock_kind()], 0)
         .await
         .unwrap();
-    h
+    (h, key)
 }
 
 fn given(list: &[(&str, &str)]) -> Vec<(String, String)> {
@@ -84,9 +85,10 @@ fn given(list: &[(&str, &str)]) -> Vec<(String, String)> {
 
 #[tokio::test]
 async fn h1_get_shows_the_live_field_after_the_stored_fields() {
-    let h = host().await;
+    let (h, key) = host().await;
     let source = Scripted::new(Ok("2026-12-27T01:00:00Z".into()));
-    h.register_live("Clock", "now", source.clone()).unwrap();
+    h.register_live_as("Clock", "now", &key, source.clone())
+        .unwrap();
     let made = h
         .create_as("Clock", &given(&[("title", "this host")]), 1, T0)
         .await
@@ -103,9 +105,10 @@ async fn h1_get_shows_the_live_field_after_the_stored_fields() {
 
 #[tokio::test]
 async fn h2_each_refusal_state_is_the_reads_error_and_never_a_stale_value() {
-    let h = host().await;
+    let (h, key) = host().await;
     let source = Scripted::new(Ok("2026-12-27T01:00:00Z".into()));
-    h.register_live("Clock", "now", source.clone()).unwrap();
+    h.register_live_as("Clock", "now", &key, source.clone())
+        .unwrap();
     let made = h
         .create_as("Clock", &given(&[("title", "this host")]), 1, T0)
         .await
@@ -124,10 +127,11 @@ async fn h2_each_refusal_state_is_the_reads_error_and_never_a_stale_value() {
 
 #[tokio::test]
 async fn h3_an_unseen_record_never_reaches_the_source() {
-    let h = host().await;
+    let (h, key) = host().await;
     let source = Scripted::new(Ok("x".into()));
     source.panic_when_asked.store(true, Ordering::SeqCst);
-    h.register_live("Clock", "now", source.clone()).unwrap();
+    h.register_live_as("Clock", "now", &key, source.clone())
+        .unwrap();
     let made = h
         .create_as("Clock", &given(&[("title", "mine")]), 1, T0)
         .await
@@ -140,8 +144,8 @@ async fn h3_an_unseen_record_never_reaches_the_source() {
 
 #[tokio::test]
 async fn h4_a_live_field_is_not_listed_and_not_writable() {
-    let h = host().await;
-    h.register_live("Clock", "now", Scripted::new(Ok("t".into())))
+    let (h, key) = host().await;
+    h.register_live_as("Clock", "now", &key, Scripted::new(Ok("t".into())))
         .unwrap();
     h.create_as("Clock", &given(&[("title", "a")]), 1, T0)
         .await
@@ -157,19 +161,89 @@ async fn h4_a_live_field_is_not_listed_and_not_writable() {
 
 #[tokio::test]
 async fn h5_a_second_source_a_column_name_and_an_unknown_kind_are_refused() {
-    let h = host().await;
+    let (h, key) = host().await;
     let s = || -> Arc<dyn LiveSource> { Scripted::new(Ok("t".into())) };
-    h.register_live("Clock", "now", s()).unwrap();
+    h.register_live_as("Clock", "now", &key, s()).unwrap();
     assert_eq!(
-        h.register_live("Clock", "now", s()).unwrap_err().code(),
+        h.register_live_as("Clock", "now", &key, s())
+            .unwrap_err()
+            .code(),
         "live-field-invalid"
     );
     assert_eq!(
-        h.register_live("Clock", "title", s()).unwrap_err().code(),
+        h.register_live_as("Clock", "title", &key, s())
+            .unwrap_err()
+            .code(),
         "live-field-invalid"
     );
     assert_eq!(
-        h.register_live("Nope", "now", s()).unwrap_err().code(),
+        h.register_live_as("Nope", "now", &key, s())
+            .unwrap_err()
+            .code(),
         "kind-unknown"
+    );
+}
+
+#[tokio::test]
+async fn h6_the_key_of_another_module_and_a_module_kind_by_code_are_refused() {
+    let (h, _clock_key) = host().await;
+    let mut other = clock_kind();
+    other.kind = "Other".into();
+    let other_key = h.register_module("others", &[other], 0).await.unwrap();
+    let s = || -> Arc<dyn LiveSource> { Scripted::new(Ok("t".into())) };
+    // the key of module `others` cannot wire a source into the kind of module `clocks`
+    assert_eq!(
+        h.register_live_as("Clock", "now", &other_key, s())
+            .unwrap_err()
+            .code(),
+        "module-key-wrong"
+    );
+    // a module kind is never wired by the code path (it needs its module's key)
+    assert_eq!(
+        h.with_live("Clock", "now", s()).err().map(|e| e.code()),
+        Some("module-key-wrong")
+    );
+}
+
+#[tokio::test]
+async fn h7_a_slow_source_and_an_overlong_text_are_silent_never_shown() {
+    struct Slow;
+    impl LiveSource for Slow {
+        fn read(&self) -> Result<String, LiveRefusal> {
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            Ok("late".into())
+        }
+    }
+    let (h, key) = host().await;
+    h.register_live_as("Clock", "now", &key, Arc::new(Slow))
+        .unwrap();
+    let made = h
+        .create_as("Clock", &given(&[("title", "t")]), 1, T0)
+        .await
+        .unwrap();
+    let v = me(1);
+    let started = std::time::Instant::now();
+    let err = h.get("Clock", made.id, &v).await.unwrap_err();
+    assert_eq!(err.code(), "live-silent");
+    assert!(started.elapsed() < std::time::Duration::from_secs(1));
+}
+
+#[tokio::test]
+async fn h8_an_overlong_text_is_silent_and_a_text_at_the_bound_is_shown() {
+    let (h, key) = host().await;
+    let source = Scripted::new(Ok("x".repeat(1024)));
+    h.register_live_as("Clock", "now", &key, source.clone())
+        .unwrap();
+    let made = h
+        .create_as("Clock", &given(&[("title", "t")]), 1, T0)
+        .await
+        .unwrap();
+    let v = me(1);
+    let row = h.get("Clock", made.id, &v).await.unwrap();
+    assert_eq!(row.values.last().map(|(_, t)| t.len()), Some(1024));
+    *source.answer.lock().unwrap() = Ok("x".repeat(1025));
+    assert_eq!(
+        h.get("Clock", made.id, &v).await.unwrap_err().code(),
+        "live-silent"
     );
 }
