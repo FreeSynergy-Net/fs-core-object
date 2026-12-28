@@ -1,4 +1,6 @@
 //! The doors of the rig: a REAL door client, a signed stamp and the `Verified` it makes (a person, a bot, a run). Test and rig use only: the key is fixed.
+//!
+//! Pattern: Fixture (a fixed signing key and a real door client for the rows; nothing here belongs in a running host).
 
 use std::sync::Arc;
 use std::time::Duration;
