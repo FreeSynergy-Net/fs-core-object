@@ -5,7 +5,7 @@ mod support;
 
 use extends_fixture::{given, kind};
 use fs_core_object_host::{KindData, ObjectHost};
-use fs_core_object_kit::{HeadFinder, Memory, MemoryStore};
+use fs_object_kit::{HeadFinder, Memory, MemoryStore};
 use fs_objects::Store;
 use std::io::Cursor;
 use std::sync::Arc;

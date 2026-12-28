@@ -1,12 +1,12 @@
 [package]
-name = "fs-core-object-kit"
+name = "fs-object-kit"
 description = "The rig of the rows of a module sheet: load a commands.toml from a folder, register its kinds on an object host, call it as a person, a bot or a run, with an in-memory content store"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-publish = false
+publish = ["freesynergy"]
 
 [dependencies]
 fs-core-value = { version = "0.4.0", registry = "freesynergy" }

@@ -6,6 +6,9 @@ pub mod door;
 pub mod memory;
 pub mod sheet;
 
-pub use door::{bot, call, me, person, run_call, run_call_as};
+pub use door::{
+    bot, call, me, person, run_call, run_call_as, stamp_signed_with_the_test_key,
+    test_verifying_key,
+};
 pub use memory::{HeadFinder, Memory, MemoryStore};
 pub use sheet::{Rig, RigFault, load_sheet};

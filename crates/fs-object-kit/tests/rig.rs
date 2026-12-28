@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use fs_core_object_kit::{Rig, RigFault, load_sheet, me};
+use fs_object_kit::{Rig, RigFault, load_sheet, me};
 
 const T0: i64 = 1_794_823_200_000;
 
