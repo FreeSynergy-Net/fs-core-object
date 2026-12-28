@@ -109,7 +109,10 @@ async fn x5_a_batch_import_reports_every_name_and_never_merges_two_spellings() {
     assert!(matches!(outcome(&composed), ImportOutcome::Created(_)));
     // the decomposed spelling has the key of the composed one, which is held now: a reported collision, nothing made
     assert!(matches!(outcome(&decomposed), ImportOutcome::Collision(_)));
-    assert!(matches!(outcome("dot."), ImportOutcome::Refused("name-edge")));
+    assert!(matches!(
+        outcome("dot."),
+        ImportOutcome::Refused("name-edge")
+    ));
     let mut held = names(&h, 1, "Folder", Some(l)).await;
     held.sort();
     let mut want = vec![composed, "Report".to_owned(), "report".to_owned()];

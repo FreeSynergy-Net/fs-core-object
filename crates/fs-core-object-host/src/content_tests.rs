@@ -307,9 +307,15 @@ async fn b5_stored_bytes_are_pinned_until_a_record_holds_them() {
     assert!(!h.release_content(&digest).await.unwrap());
     assert_eq!(memory.0.lock().unwrap().len(), 1);
     // the record that takes the new store binds it and clears the pin; the bytes are then counted by that record
-    h.create_with_content("File", &[("title".to_owned(), "g".to_owned())], &measured, &g, T0)
-        .await
-        .unwrap();
+    h.create_with_content(
+        "File",
+        &[("title".to_owned(), "g".to_owned())],
+        &measured,
+        &g,
+        T0,
+    )
+    .await
+    .unwrap();
     assert!(!h.release_content(&digest).await.unwrap());
     assert_eq!(h.content_references(&digest).await.unwrap(), 2);
 }
