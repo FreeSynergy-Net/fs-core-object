@@ -10,7 +10,7 @@
 //!
 //! Pattern: Capability (`ModuleKey`) over the one create path and the one update path (`create_trusted`, `update_trusted`).
 
-use fs_core_door_client::WriteGrant;
+use fs_core_door_client::{Verified, WriteGrant};
 use fs_core_value::{ObjectId, PersonRef};
 
 use crate::kind_data::KindData;
@@ -32,12 +32,12 @@ impl ObjectHost {
         grant: &WriteGrant<'_>,
         now: i64,
     ) -> Result<Created, Refusal> {
-        let (spec, hand) = self.person_hand(kind, key, grant)?;
+        let (spec, hand) = self.person_hand(kind, key, grant.call())?;
         if let Some(name) = spec.computed_actor.iter().find(|n| names(given, n)) {
             return Err(Refusal::ComputedColumnGiven(name.clone()));
         }
         let extra = crate::extra::Extra {
-            stamp: stamp_of(key, &spec, grant),
+            stamp: stamp_of(key, &spec, grant.call()),
             computed_by: Some(hand.id.canonical()),
             ..crate::extra::Extra::default()
         };
@@ -60,12 +60,12 @@ impl ObjectHost {
         grant: &WriteGrant<'_>,
         now: i64,
     ) -> Result<Created, Refusal> {
-        let (spec, hand) = self.person_hand(kind, key, grant)?;
+        let (spec, hand) = self.person_hand(kind, key, grant.call())?;
         if let Some(name) = spec.computed_actor.iter().find(|n| names(given, n)) {
             return Err(Refusal::ComputedColumnSet(name.clone()));
         }
         let extra = crate::extra::Extra {
-            stamp: stamp_of(key, &spec, grant),
+            stamp: stamp_of(key, &spec, grant.call()),
             ..crate::extra::Extra::default()
         };
         self.update_trusted(
@@ -86,15 +86,15 @@ impl ObjectHost {
         &self,
         kind: &str,
         key: &ModuleKey,
-        grant: &WriteGrant<'_>,
+        call: &Verified,
     ) -> Result<(std::sync::Arc<KindData>, PersonRef), Refusal> {
         let spec = self.kind(kind).map_err(|_| Refusal::ModuleKeyWrong)?;
         if spec.module.as_deref() != Some(key.prefix()) {
             return Err(Refusal::ModuleKeyWrong);
         }
-        let hand = caller::person(grant.call())?;
+        let hand = caller::person(call)?;
         // The actor the host writes into a computed column is the caller AND the accountable principal; anything else is no own hand.
-        if grant.call().stamp().principal() != grant.call().stamp().caller() {
+        if call.stamp().principal() != call.stamp().caller() {
             return Err(Refusal::ActorNotPerson);
         }
         Ok((spec, hand))
@@ -107,8 +107,8 @@ fn names(given: &[(String, String)], name: &str) -> bool {
 }
 
 /// The stamp of the write: the module word and the columns the host took from the stamp, so the log tells them from a given value.
-fn stamp_of(key: &ModuleKey, spec: &KindData, grant: &WriteGrant<'_>) -> fs_objects::Stamp {
-    let mut stamp = caller::stamp_of(grant.call());
+fn stamp_of(key: &ModuleKey, spec: &KindData, call: &Verified) -> fs_objects::Stamp {
+    let mut stamp = caller::stamp_of(call);
     let computed = spec.computed_actor.join(",");
     stamp.context = Some(format!(
         "module:{} person-hand computed-from-stamp:[{computed}]",

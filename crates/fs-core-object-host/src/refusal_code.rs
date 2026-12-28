@@ -7,6 +7,7 @@ use crate::Refusal;
 impl Refusal {
     /// The stable code.
     #[must_use]
+    #[allow(clippy::too_many_lines)] // one flat table: a code per refusal, no logic
     pub const fn code(&self) -> &'static str {
         match self {
             Self::UnknownKind => "kind-unknown",
