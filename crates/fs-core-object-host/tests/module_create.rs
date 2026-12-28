@@ -1,4 +1,4 @@
-//! `module_create`: a module creates records of its own kind from a machine seat; the principal person owns them (A3 musts M1-M7).
+//! `module_create`: a module creates records of its own kind from a machine seat; the principal person owns them.
 
 #![allow(clippy::many_single_char_names)]
 
