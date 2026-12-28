@@ -1,7 +1,8 @@
 //! The word policy `absent` of a module sheet: a function the kind does not have. It works by FUNCTION, not by word name: an absent `delete`
 //! also removes the move to the trash and the permanent removal (a second door to the same effect), and the part words that write follow
 //! `update`. `restore` is its own function and may stay. An unknown function or kind is refused when the module is registered, never
-//! ignored. A module's own native word is the declared exception: it does not ask the generic offers.
+//! ignored. Fail closed: the module's own words that reach the generic create (`module_create`, the member and group words) also ask the
+//! offers, so an absent `create` blocks them too; a native word that must stay is a word of its own, not a sheet that makes `create` absent.
 //!
 //! Pattern: Specification - a closed list of functions and the mapping of a word to its function, applied to the kinds before they are served.
 

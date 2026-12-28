@@ -40,11 +40,15 @@ fn absent_of(sheet: &ModuleSheet) -> Vec<(&str, &str)> {
         .policies
         .iter()
         .filter_map(|p| match &p.rule {
-            PolicyRule::Absent { word, .. } => sheet
-                .kinds
-                .iter()
-                .find(|k| k.key == p.kind)
-                .map(|k| (k.kind.as_str(), word.as_str())),
+            // A key that names no kind is passed on as it is: the host answers `absent-unknown`, nothing is ignored.
+            PolicyRule::Absent { word, .. } => Some((
+                sheet
+                    .kinds
+                    .iter()
+                    .find(|k| k.key == p.kind)
+                    .map_or(p.kind.as_str(), |k| k.kind.as_str()),
+                word.as_str(),
+            )),
             PolicyRule::Word { .. } => None,
         })
         .collect()
