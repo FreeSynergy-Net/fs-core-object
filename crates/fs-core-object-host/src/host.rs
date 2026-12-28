@@ -164,7 +164,18 @@ impl ObjectHost {
     ) -> Result<Created, Refusal> {
         let spec = self.kind(kind)?;
         spec.offers("create")?;
-        let sorted = parts::sort_trusted(&spec, given, trusted)?;
+        let filled = crate::one_per_owner::fill(&spec, given, actor)?;
+        let given = filled.as_slice();
+        let mut allowed = trusted.to_vec();
+        allowed.extend(spec.one_per_owner.iter().map(|c| kebab(c)));
+        let mut sorted = parts::sort_trusted(&spec, given, &allowed)?;
+        if let Some(actor_id) = &extra.computed_by {
+            for name in &spec.computed_actor {
+                if let Some(col) = parts::column(spec.table, name) {
+                    sorted.top.push((col.name, actor_id.clone()));
+                }
+            }
+        }
         let requires = self.requirements(&spec, &sorted, actor)?;
         let object = match extra.object {
             Some(preset) => preset,
@@ -227,7 +238,7 @@ impl ObjectHost {
         let revision = put_and_log(&self.store, &unit).await.map_err(|e| match e {
             // Create only (an update would need its own mapping): a reference is checked inside the write: absent, trashed, another kind and not seen answer the same.
             fs_objects::Error::Required { field } => Refusal::ReferenceUnseen(field),
-            other => other.into(),
+            other => crate::one_per_owner::taken(other.into(), &spec),
         })?;
         Ok(Created {
             id: object,

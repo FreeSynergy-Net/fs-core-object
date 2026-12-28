@@ -63,6 +63,9 @@ pub struct KindData {
     /// Columns (kebab) that the host fills with the actor id of the stamp when a person's own hand creates the record through
     /// `module_write_create`; nobody gives them, and no later write changes them. Always a subset of `word_written`.
     pub computed_actor: Vec<String>,
+    /// The column (a required text or IRI column of the table, with a UNIQUE index over it) the host fills with the creating actor's id: the
+    /// kind holds at most one record per owner, live or in the trash (see `one_per_owner.rs`).
+    pub one_per_owner: Option<String>,
 }
 
 impl KindData {
@@ -97,6 +100,7 @@ impl KindData {
             secure: false,
             absent: Vec::new(),
             computed_actor: Vec::new(),
+            one_per_owner: None,
         }
     }
 
@@ -232,6 +236,15 @@ impl KindData {
     #[must_use]
     pub fn computed_actor(mut self, names: &[&str]) -> Self {
         self.computed_actor = names.iter().map(|n| (*n).to_owned()).collect();
+        self
+    }
+
+    /// The kind holds at most one record per owner: the host fills `column` with the creating actor's id (the column is read-only for every
+    /// caller) and the table's unique index over it refuses a second record, also while the first is in the trash.
+    #[must_use]
+    pub fn one_per_owner(mut self, column: &str) -> Self {
+        self.read_only.push(kebab(column));
+        self.one_per_owner = Some(column.to_owned());
         self
     }
 

@@ -72,6 +72,7 @@ mod module_add;
 mod module_build;
 mod module_create;
 mod module_write;
+mod one_per_owner;
 mod module_hist;
 mod module_key;
 mod module_plan;
@@ -88,6 +89,8 @@ mod run_log;
 extern crate self as fs_core_object_host;
 #[cfg(test)]
 mod module_write_tests;
+#[cfg(test)]
+mod one_per_owner_tests;
 #[cfg(test)]
 mod feed_tests;
 #[cfg(test)]

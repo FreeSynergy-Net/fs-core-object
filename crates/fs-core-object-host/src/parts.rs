@@ -109,6 +109,10 @@ pub(crate) fn sort_trusted(
         // Unknown first (a name that is no field, or a part number out of range, is `field-unknown`), then read-only.
         let read_only = || Refusal::ReadOnly(name.clone());
         if let Some(col) = column(spec.table, name) {
+            // No caller and no module word gives a column the host fills from the stamp (the host adds it itself, after this check).
+            if spec.computed_actor.contains(name) {
+                return Err(Refusal::ComputedColumnGiven(name.clone()));
+            }
             if is_read_only(spec, name) && !trusted.contains(name) {
                 return Err(read_only());
             }

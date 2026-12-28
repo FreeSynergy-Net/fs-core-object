@@ -17,6 +17,8 @@ pub(crate) struct Extra<'a> {
     pub(crate) readings: Vec<Reading<'a>>,
     /// The stamp of the unit (who, in which run): the way a write came, for the log.
     pub(crate) stamp: fs_objects::Stamp,
+    /// The actor id (text) that fills the kind's `computed_actor` columns: set only by `module_write_create`, from the stamp.
+    pub(crate) computed_by: Option<String>,
     /// More log lines of the unit (the way a write came).
     pub(crate) changes: Vec<fs_objects::log::FieldChange>,
 }

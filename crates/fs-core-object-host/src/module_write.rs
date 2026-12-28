@@ -36,17 +36,12 @@ impl ObjectHost {
         if let Some(name) = spec.computed_actor.iter().find(|n| names(given, n)) {
             return Err(Refusal::ComputedColumnGiven(name.clone()));
         }
-        let mut row = given.to_vec();
-        row.extend(
-            spec.computed_actor
-                .iter()
-                .map(|n| (n.clone(), hand.id.canonical())),
-        );
         let extra = crate::extra::Extra {
             stamp: stamp_of(key, &spec, grant),
+            computed_by: Some(hand.id.canonical()),
             ..crate::extra::Extra::default()
         };
-        self.create_trusted(kind, &row, &hand, now, &spec.word_written, extra)
+        self.create_trusted(kind, given, &hand, now, &spec.word_written, extra)
             .await
     }
 
