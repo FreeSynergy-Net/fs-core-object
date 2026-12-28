@@ -8,7 +8,7 @@ mod door;
 use fs_core_object_host::{Created, ObjectHost, RecordsPage, Refusal};
 use fs_objects::read::Cursor;
 
-pub use door::{call, call_as, me, person, run_call};
+pub use door::{call, call_as, me, person, run_call, run_call_as};
 
 pub trait As {
     async fn create_as(

@@ -34,6 +34,15 @@ fn peer() -> PeerFacts {
     }
 }
 
+/// As [`run_call`], with the caller given: the run's own reference (a run is the caller of its own stamp).
+pub fn run_call_as(caller: Reference, origin: Acting, principal: u8) -> Verified {
+    let mut p = parts(caller);
+    p.acting = Acting::Run;
+    p.origin_acting = origin;
+    p.principal = person(principal);
+    verified_with(p, true)
+}
+
 fn key() -> SigningKey {
     SigningKey::from_bytes(&[7; 32])
 }

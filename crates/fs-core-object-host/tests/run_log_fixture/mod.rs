@@ -9,10 +9,11 @@
 )]
 
 use crate::items_fixture::{T0, given};
-use crate::support::{person, run_call};
+use crate::support::{person, run_call, run_call_as};
 use fs_core_contract::Acting;
 use fs_core_object_host::{KindData, ModuleKey, ObjectHost, Refusal, RunLogSpec, StepRow};
 use fs_core_value::ObjectId;
+use fs_core_value::Reference;
 use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, PartSource, Sees, WordSet};
 use fs_objects::Store;
 
@@ -126,7 +127,7 @@ pub async fn done(
     row: &StepRow,
     state: Option<&str>,
 ) -> Result<(u64, bool), String> {
-    let seat = run_call(4, Acting::Person, 1);
+    let seat = run_call_as(run_reference(run), Acting::Person, 1);
     h.run_step_done(
         "WorkflowRun",
         key,
@@ -160,4 +161,9 @@ pub async fn attempt(
     .await
     .map(|_| ())
     .map_err(|e: Refusal| e.code().to_owned())
+}
+
+/// The reference of a run as its own stamp carries it (the caller): `urn:uuid:` and the record id.
+pub fn run_reference(run: ObjectId) -> Reference {
+    Reference::parse(&format!("urn:uuid:{run}")).unwrap()
 }
