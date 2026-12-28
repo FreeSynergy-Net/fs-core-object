@@ -1,4 +1,5 @@
 //! The disk store: bytes under their digest, atomic publish, one file for equal bytes, nothing left staged, nothing outside the private root.
+#![cfg(unix)]
 
 use std::io::{Read, Seek, SeekFrom, Write};
 
