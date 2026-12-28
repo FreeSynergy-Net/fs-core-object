@@ -156,3 +156,16 @@ async fn an_absent_create_or_update_is_refused_and_an_unknown_function_or_kind_i
         );
     }
 }
+
+#[tokio::test]
+async fn an_absent_create_also_blocks_the_module_create_of_a_machine_seat() {
+    let h = host().await;
+    let key = h
+        .register_module("notes", &[note("Note")], &[], &[("Note", "create")], 0)
+        .await
+        .unwrap();
+    let seat = support::call(3, Acting::Machine, None, true);
+    let g = seat.write().unwrap();
+    let r = h.module_create("Note", &key, &row(), &g, T0).await;
+    assert_eq!(r.unwrap_err().code(), "word-not-offered");
+}

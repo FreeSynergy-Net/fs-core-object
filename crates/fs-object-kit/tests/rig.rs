@@ -37,3 +37,25 @@ fn a_folder_without_a_sheet_is_unreadable() {
     let fault = load_sheet(Path::new(env!("CARGO_MANIFEST_DIR"))).unwrap_err();
     assert!(matches!(fault, RigFault::Unreadable(_)));
 }
+
+#[tokio::test]
+async fn the_absent_policy_of_the_sheet_reaches_the_host() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/notes_absent");
+    let rig = Rig::open(&dir, 1_000_000, T0)
+        .await
+        .expect("the sheet loads and registers");
+    let owner = me(1);
+    let grant = owner.write().unwrap();
+    let made = rig
+        .host
+        .create(
+            "Note",
+            &[("title".to_owned(), "keep".to_owned())],
+            &grant,
+            T0 + 1,
+        )
+        .await
+        .unwrap();
+    let refused = rig.host.delete("Note", made.id, 1, &grant, T0 + 2).await;
+    assert_eq!(refused.unwrap_err().code(), "word-not-offered");
+}
