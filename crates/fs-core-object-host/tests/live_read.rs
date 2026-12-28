@@ -9,7 +9,7 @@ use std::sync::atomic::Ordering;
 
 use fs_object::{LiveRefusal, LiveSource};
 use live_fixture::{Scripted, T0, given, host};
-use support::me;
+use support::{As, me};
 
 #[tokio::test]
 async fn h1_get_shows_the_live_field_after_the_stored_fields() {
