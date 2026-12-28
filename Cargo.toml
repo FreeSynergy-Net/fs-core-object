@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/fs-core-object-kit", "crates/fs-object", "crates/fs-objects", "crates/fs-object-text", "crates/fs-format-mf2", "crates/fs-core-object-host", "crates/fs-connection-local-serve", "crates/fs-core-object-content-disk", "crates/fs-core-object-content-media"]
+members = ["crates/fs-core-object-kit", "crates/fs-object", "crates/fs-objects", "crates/fs-core-object-text", "crates/fs-format-mf2", "crates/fs-core-object-host", "crates/fs-connection-local-serve", "crates/fs-core-object-content-disk", "crates/fs-core-object-content-media"]
 
 [workspace.package]
 version = "0.9.0"

@@ -5,7 +5,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use fs_object_text::{Follower, LanguageChoice, LanguageOwner, LanguageWindow, english};
+use fs_core_object_text::{Follower, LanguageChoice, LanguageOwner, LanguageWindow, english};
 use fs_core_registry::live::{Applied, Owner, Refusal, Revision, Update, ViewEventKind};
 use fs_object_language_tag::Language;
 
@@ -214,7 +214,7 @@ fn ll8_the_revision_is_the_one_of_the_me_object() {
     assert_eq!(window.shown(2).revision, Some(Revision(40)));
     assert_eq!(
         owner.change(choice("fr", "auto"), Revision(40)),
-        Err(fs_object_text::RevisionNotHigher)
+        Err(fs_core_object_text::RevisionNotHigher)
     );
     assert_eq!(window.shown(3).locale.as_str(), "de");
 }

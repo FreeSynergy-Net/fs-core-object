@@ -7,7 +7,7 @@
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 
-use fs_object_text::{Follower, LanguageChoice, LanguageOwner, LanguageWindow};
+use fs_core_object_text::{Follower, LanguageChoice, LanguageOwner, LanguageWindow};
 use fs_core_registry::live::{Applied, Owner, Revision, Update};
 use fs_object_language_tag::Language;
 
