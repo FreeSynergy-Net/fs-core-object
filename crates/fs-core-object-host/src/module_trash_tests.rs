@@ -65,6 +65,10 @@ async fn the_module_trash_works_where_the_generic_delete_is_absent_and_restore_s
         )
         .await;
     assert_eq!(r.unwrap_err().code(), "module-key-wrong");
+    let r = h
+        .module_write_trash("Profile", made.id, &key, made.revision + 5, &g, T0 + 2)
+        .await;
+    assert_eq!(r.unwrap_err().code(), "changed");
     h.module_write_trash("Profile", made.id, &key, made.revision, &g, T0 + 2)
         .await
         .unwrap();
@@ -86,4 +90,31 @@ async fn the_module_trash_works_where_the_generic_delete_is_absent_and_restore_s
             .len(),
         1
     );
+}
+
+#[tokio::test]
+async fn a_kind_without_the_trash_set_has_no_module_trash() {
+    let store = Store::open(":memory:", 0).await.unwrap();
+    store.register_domain(&DOMAIN, 0).await.unwrap();
+    let mut kind = KindData::new("Profile", &PROFILE, "title");
+    kind.module = Some("people".to_owned());
+    kind.sets = vec![fs_format_fsp::WordSet::Records];
+    let h = ObjectHost::new(store, vec![kind]).unwrap();
+    let mine = me(1);
+    let g = mine.write().unwrap();
+    let made = h
+        .create("Profile", &given(&[("title", "x")]), &g, T0)
+        .await
+        .unwrap();
+    let r = h
+        .module_write_trash(
+            "Profile",
+            made.id,
+            &ModuleKey::new("people"),
+            made.revision,
+            &g,
+            T0 + 1,
+        )
+        .await;
+    assert_eq!(r.unwrap_err().code(), "word-not-offered");
 }
