@@ -152,7 +152,7 @@ async fn an_absent_create_or_update_is_refused_and_an_unknown_function_or_kind_i
         // Nothing was registered: the kind is unknown and the module name is free again.
         assert_eq!(
             h.create_as("Note", &row(), 1, T0).await.unwrap_err().code(),
-            "unknown-kind"
+            "kind-unknown"
         );
     }
 }
