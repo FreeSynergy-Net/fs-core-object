@@ -100,6 +100,7 @@ impl ObjectHost {
                     kind: &spec.kind,
                     need: Need::Live,
                     owner: Some(&actor),
+                    any_of: Vec::new(),
                 }],
                 readings: Vec::new(),
                 removes: Vec::new(),

@@ -129,6 +129,7 @@ pub(crate) async fn approve_as(
             kind: "Circle",
             need: Need::Live,
             owner: None,
+            any_of: Vec::new(),
         }],
         readings: Vec::new(),
         removes: Vec::new(),

@@ -76,7 +76,10 @@ impl ObjectHost {
                 .chain(kind.parts.iter().flat_map(|p| p.refs.iter()))
             {
                 let in_sheet = plans.iter().any(|(k, _, _)| k.kind == *target);
-                if !in_sheet && !have.iter().any(|h| h.kind == *target) {
+                if !in_sheet
+                    && !crate::extends::is_poly_base(target)
+                    && !have.iter().any(|h| h.kind == *target)
+                {
                     return Err(Refusal::ReferenceTargetUnknown(format!(
                         "{field}->{target}"
                     )));
@@ -138,6 +141,7 @@ impl ObjectHost {
         *builds += 1;
         let (groups, kind_steps, mut data) = build_module(&plans, &limits);
         crate::extends::mark_media(&mut data, kinds)?;
+        crate::extends::mark_ancestry(&mut data, kinds)?;
         for d in &mut data {
             d.module = Some(prefix.clone());
             if let Some((_, spec)) = run_logs.iter().find(|(k, _)| *k == d.kind) {

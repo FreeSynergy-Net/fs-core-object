@@ -96,6 +96,7 @@ pub(crate) fn record<'a>(
         object: id,
         kind: &spec.kind,
         owner: Some(actor),
+        any_of: Vec::new(),
     }
 }
 

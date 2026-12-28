@@ -62,7 +62,32 @@ impl ObjectHost {
         id: fs_core_value::ObjectId,
         asker: &PersonRef,
     ) -> Result<bool, Refusal> {
-        let Ok(target) = self.kind(target) else {
+        // A reference to an abstract host base (`Actor`) is judged by the REAL kind of the object: its registered kind (the type of its
+        // row) must hold the base in its ancestry, and the sight clause is that kind's own.
+        let real;
+        let target_name = if crate::extends::is_poly_base(target) {
+            let rows = c
+                .query(
+                    "SELECT o.type FROM objects o WHERE o.id = ? AND o.deleted IS NULL",
+                    vec![id_value(id)],
+                )
+                .await?;
+            let Some(row) = rows.first() else {
+                return Ok(false);
+            };
+            let kind = fs_objects::codec::get_text(row, 0)?;
+            let Ok(k) = self.kind(&kind) else {
+                return Ok(false);
+            };
+            if !k.ancestry.iter().any(|a| a == target) {
+                return Ok(false);
+            }
+            real = kind;
+            real.as_str()
+        } else {
+            target
+        };
+        let Ok(target) = self.kind(target_name) else {
             return Ok(false);
         };
         let (clause, params) = crate::sight::Seen::of_kind(&target, asker).clause();

@@ -12,8 +12,8 @@ fn folder(name: &str) -> PathBuf {
 
 #[tokio::test]
 async fn a_reference_to_a_base_kind_registers_with_the_base_and_is_refused_without_it() {
-    let sheet = folder("notes_by_actor");
-    let base = folder("base_actors");
+    let sheet = folder("notes_by_place");
+    let base = folder("base_places");
     let alone = Rig::open(&sheet, 1_000_000, T0).await.err();
     assert!(matches!(alone, Some(RigFault::Host(code)) if code == "reference-target-unknown"));
     let with = Rig::open_with(&sheet, &[base.as_path()], 1_000_000, T0).await;
