@@ -12,6 +12,7 @@ use crate::Refusal;
 pub(crate) const fn word(format: PathFormat) -> &'static str {
     match format {
         PathFormat::Portable => "portable",
+        PathFormat::Linux => "linux",
     }
 }
 
