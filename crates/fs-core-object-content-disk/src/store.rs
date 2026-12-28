@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use fs_core_object_host::{ContentFault, ContentRead, ContentStore, ContentWriter};
-use fs_core_os::{OsNode, PrivateFolder, Refusal};
+use fs_core_os::{OsNode, PathFloor, PathTarget, PrivateFolder, Refusal};
 use fs_core_value::Digest;
 
 /// Why a root could not be opened.
@@ -55,6 +55,11 @@ impl DiskContent {
             .private_folder()
             .open_private(&root)
             .map_err(|refusal: Refusal| OpenRefusal::Root(refusal.code()))?;
+        // the root itself is private; the WAY to it is judged too (no link, nobody else can write a folder on the way), so no ancestor can
+        // be used to swap the root after the check: every later operation names the root by its path
+        node.trusted_path()
+            .judge(&root, &PathFloor::Person, PathTarget::Folder)
+            .map_err(|refusal: Refusal| OpenRefusal::Root(refusal.code()))?;
         let io = |error: io::Error| OpenRefusal::Io(error.kind());
         fs::create_dir_all(root.join("blobs")).map_err(io)?;
         let stage = root.join("stage");
@@ -62,7 +67,7 @@ impl DiskContent {
             fs::remove_dir_all(&stage).map_err(io)?;
         }
         fs::create_dir_all(&stage).map_err(io)?;
-        sync_folder(&root);
+        sync_folder(&root).map_err(io)?;
         Ok(Self {
             root,
             counter: AtomicU64::new(0),
@@ -84,11 +89,16 @@ impl DiskContent {
     }
 }
 
-/// Makes the entries of `folder` durable. A family that cannot open a folder for this has nothing to sync: it is skipped, never an error.
-fn sync_folder(folder: &Path) {
-    if let Ok(handle) = File::open(folder) {
-        let _ = handle.sync_all();
-    }
+/// Makes the entries of `folder` durable. On unix a folder that cannot be opened or synced is an error (the entry is not durable then);
+/// a family without folder handles has nothing to sync.
+#[cfg(unix)]
+fn sync_folder(folder: &Path) -> io::Result<()> {
+    File::open(folder)?.sync_all()
+}
+
+#[cfg(not(unix))]
+fn sync_folder(_folder: &Path) -> io::Result<()> {
+    Ok(())
 }
 
 struct Staged {
@@ -116,13 +126,13 @@ impl ContentWriter for Staged {
         if fs::rename(&self.path, &target).is_err() && !target.is_file() {
             return Err(ContentFault::Failed);
         }
-        sync_folder(parent);
+        sync_folder(parent).map_err(|_| ContentFault::Failed)?;
         if made {
             // a new `hh` folder: its own parent must hold the entry too
             if let Some(up) = parent.parent() {
-                sync_folder(up);
+                sync_folder(up).map_err(|_| ContentFault::Failed)?;
                 if let Some(top) = up.parent() {
-                    sync_folder(top);
+                    sync_folder(top).map_err(|_| ContentFault::Failed)?;
                 }
             }
         }
