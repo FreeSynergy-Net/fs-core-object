@@ -163,3 +163,26 @@ fn d7_a_damaged_blob_is_repaired_by_the_next_store_and_only_a_regular_file_is_op
     std::fs::create_dir_all(&planted).unwrap();
     assert!(matches!(store.open(&other), Err(ContentFault::Failed)));
 }
+
+#[test]
+fn d8_a_private_root_below_a_folder_others_can_write_is_refused() {
+    // the way to the root is judged too: a folder on the way that others can write could be used to swap the root after the check
+    let outer = tempfile::Builder::new()
+        .prefix("disk-way-")
+        .tempdir_in(env!("CARGO_TARGET_TMPDIR"))
+        .unwrap();
+    let root = outer.path().join("root");
+    std::fs::create_dir(&root).unwrap();
+    for (mode, path) in [("0700", &root), ("0777", &outer.path().to_path_buf())] {
+        let status = std::process::Command::new("chmod")
+            .arg(mode)
+            .arg(path)
+            .status()
+            .unwrap();
+        assert!(status.success());
+    }
+    assert!(matches!(
+        DiskContent::open(&root, fs_core_os::this_node()),
+        Err(OpenRefusal::Root(_))
+    ));
+}
