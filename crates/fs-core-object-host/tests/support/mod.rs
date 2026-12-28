@@ -2,7 +2,7 @@
 
 #![allow(dead_code, unused_imports)]
 
-#[path = "../../../fs-core-object-serve/tests/support/mod.rs"]
+#[path = "../../../fs-connection-local-serve/tests/support/mod.rs"]
 mod door;
 
 use fs_core_object_host::{Created, ObjectHost, RecordsPage, Refusal};

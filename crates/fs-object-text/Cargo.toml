@@ -1,0 +1,15 @@
+[package]
+name = "fs-object-text"
+description = "The words of FreeSynergy: the language chain, TextId, Args, the Words trait, Said, the date-names trait and the week start"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = ["freesynergy"]
+
+[dependencies]
+# The language tag: the ONE BCP 47 parse (a value kind of the object contract).
+fs-object-language-tag = { version = "0.1.0", registry = "freesynergy" }
+# The live view (Observer over positioned updates); a leaf, std only, so this crate stays std only in effect. From the freesynergy index (fs-core-registry 0.1.0).
+fs-core-registry = { version = "0.4.0", registry = "freesynergy" }
