@@ -1,4 +1,4 @@
-//! Pattern: none (test). The level row: the words crates never depend on the text objects crates (`fs-core-object-text`, `fs-core-object-text-icu`):
+//! Pattern: none (test). The level row: the words crates never depend on the text objects crates (`fs-object-text`, `fs-object-text-icu`):
 //! the text objects sit ABOVE the words, never below them.
 
 use std::fs;
@@ -12,7 +12,7 @@ fn the_words_crates_do_not_depend_on_the_text_objects_crates() {
         for line in manifest.lines() {
             let key = line.split('=').next().unwrap_or_default().trim();
             assert!(
-                key != "fs-core-object-text" && key != "fs-core-object-text-icu",
+                key != "fs-object-text" && key != "fs-object-text-icu",
                 "{name} must not depend on {key}"
             );
         }
