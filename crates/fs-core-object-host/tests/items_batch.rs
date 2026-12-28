@@ -1,7 +1,6 @@
 //! `items_apply`: several item operations of one container in ONE unit, the part rules checked on the end state of the whole batch.
 #![allow(clippy::many_single_char_names, dead_code)]
 mod support;
-
 use fs_core_object_host::{ItemOp, KindData, ObjectHost};
 use fs_core_value::ObjectId;
 use fs_format_fsp::{
@@ -97,6 +96,7 @@ fn workflow() -> KindSource {
         word_written: vec![],
         computed: vec![],
         one_per_owner: false,
+        on_gone: vec![],
     }
 }
 

@@ -37,6 +37,7 @@ fn note(name: &str) -> KindSource {
         word_written: vec![],
         computed: vec![],
         one_per_owner: false,
+        on_gone: vec![],
     }
 }
 

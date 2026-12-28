@@ -66,6 +66,9 @@ pub struct KindData {
     /// The column (a required text or IRI column of the table, with a UNIQUE index over it) the host fills with the creating actor's id: the
     /// kind holds at most one record per owner, live or in the trash (see `one_per_owner.rs`).
     pub one_per_owner: Option<String>,
+    /// Reference fields (kebab) that read as EMPTY when their target is not live or not seen by the asker (`on_gone = "clear"`). The value
+    /// is still checked when it is written; the stored id stays (a restored target shows again) and the record itself stays live.
+    pub on_gone_clear: Vec<String>,
 }
 
 impl KindData {
@@ -101,6 +104,7 @@ impl KindData {
             absent: Vec::new(),
             computed_actor: Vec::new(),
             one_per_owner: None,
+            on_gone_clear: Vec::new(),
         }
     }
 

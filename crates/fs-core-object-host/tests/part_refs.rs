@@ -39,6 +39,7 @@ fn kind(name: &str, parts: Vec<PartSource>) -> KindSource {
         word_written: vec![],
         computed: vec![],
         one_per_owner: false,
+        on_gone: vec![],
     }
 }
 
