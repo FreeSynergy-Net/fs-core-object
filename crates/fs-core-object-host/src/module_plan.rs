@@ -244,7 +244,7 @@ fn check_entries(kind: &KindSource, limits: &Limits) -> Result<(), Refusal> {
             return Err(Refusal::SheetEntryUnknown(field.clone()));
         }
     }
-    // The title is a text field of the kind (the name the lists sort by).
+    // The title is spelled as a column word here; that it is a text field of the resolved kind is checked in `module.rs` (`MissingField`).
     snake(&kind.title, limits.max_name)?;
     Ok(())
 }

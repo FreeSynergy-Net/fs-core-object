@@ -17,9 +17,14 @@ async fn host() -> ObjectHost {
     .unwrap()
 }
 
-/// A kind with a title, offering the generic records words, owner-only, extending `parents`.
+/// A kind offering the generic records words, owner-only, extending `parents`. A kind without a parent declares the title field itself;
+/// a kind with a parent takes it from there.
 fn kind(name: &str, parents: &[&str], own: &[&str]) -> KindSource {
-    let mut fields = vec![FieldData::required("title", FieldType::Text)];
+    let mut fields = if parents.is_empty() {
+        vec![FieldData::required("title", FieldType::Text)]
+    } else {
+        vec![]
+    };
     fields.extend(own.iter().map(|n| FieldData::optional(n, FieldType::Text)));
     KindSource {
         kind: name.into(),
@@ -119,4 +124,27 @@ async fn a_kind_that_extends_the_media_base_takes_its_fields_and_the_base_reads(
     h.register_module("pictures", &pictures, T0)
         .await
         .expect("the base sheet reads and Picture extends ImageObject");
+}
+
+#[tokio::test]
+async fn the_title_may_come_only_from_the_parent_and_a_title_no_ancestor_has_is_refused() {
+    let h = host().await;
+    // (a) the child declares no title of its own: it registers, and a record takes the title of the parent.
+    let from_parent = [
+        kind("Question", &[], &[]),
+        kind("Variant", &["Question"], &[]),
+    ];
+    assert!(from_parent[1].fields.is_empty());
+    h.register_module("poll", &from_parent, T0).await.unwrap();
+    assert!(
+        h.create_as("Variant", &given(&[("title", "t")]), 1, T0 + 1)
+            .await
+            .is_ok()
+    );
+    // (b) no ancestor has the title field either: refused, naming the field.
+    let mut bare = kind("Bare", &[], &["note"]);
+    bare.fields.retain(|f| f.name != "title");
+    let none = [bare, kind("Child", &["Bare"], &[])];
+    let refused = h.register_module("m-bare", &none, T0).await.unwrap_err();
+    assert_eq!(refused.code(), "field-missing");
 }
