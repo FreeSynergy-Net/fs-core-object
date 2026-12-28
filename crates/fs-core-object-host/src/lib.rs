@@ -69,6 +69,7 @@ mod parts;
 mod rank;
 mod record_by_name;
 mod record_get;
+mod record_parts;
 mod run_log;
 #[cfg(test)]
 extern crate self as fs_core_object_host;
@@ -125,6 +126,7 @@ pub use group_managers::GroupAt;
 pub use group_page::{GroupPerson, GroupPersonsPage};
 pub use group_spec::{GroupSpec, MAX_DEPTH_CEILING};
 pub use host::{Created, ObjectHost, RecordRow, RecordsPage};
+pub use record_parts::part_rows_of;
 pub use item_batch_ops::{ItemOp, MAX_BATCH};
 pub use items::Item;
 pub use kind_checks::{check_kinds, check_tables};
