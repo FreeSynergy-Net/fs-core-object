@@ -116,6 +116,8 @@ mod layer_tests;
 #[cfg(test)]
 mod layer_write_tests;
 #[cfg(test)]
+mod module_trash_tests;
+#[cfg(test)]
 mod module_write_tests;
 #[cfg(test)]
 mod one_per_owner_tests;

@@ -11,8 +11,11 @@
 //! Pattern: Capability (`ModuleKey`) over the one create path and the one update path (`create_trusted`, `update_trusted`).
 
 use fs_core_door_client::{Verified, WriteGrant};
-use fs_core_value::{ObjectId, PersonRef};
+use fs_core_value::{ObjectId, PersonRef, Revision};
+use fs_objects::log::Kind;
+use fs_objects::{Need, Put};
 
+use crate::change_rows::lifecycle;
 use crate::kind_data::KindData;
 use crate::module_key::ModuleKey;
 use crate::{Created, ObjectHost, Refusal, caller};
@@ -79,6 +82,40 @@ impl ObjectHost {
             extra,
         )
         .await
+    }
+
+    /// Moves the record `id` of `kind` (owned by the person of `grant`) to the trash under the revision `expect` the caller saw: the module's
+    /// own word for a kind that makes the generic `delete` absent (the declared exception of the policy `absent`). The kind must hold the
+    /// word set `records.trash`; `restore` stays the generic word.
+    ///
+    /// # Errors
+    /// Those of `module_write_create`, `word-not-offered` (the kind has no trash), `record-unseen` and `changed`.
+    pub async fn module_write_trash(
+        &self,
+        kind: &str,
+        id: ObjectId,
+        key: &ModuleKey,
+        expect: u64,
+        grant: &WriteGrant<'_>,
+        now: i64,
+    ) -> Result<Created, Refusal> {
+        let (spec, hand) = self.person_hand(kind, key, grant.call())?;
+        if !spec.sets.contains(&fs_format_fsp::WordSet::Trash) {
+            return Err(Refusal::WordNotOffered(format!("{}.trash", spec.kind)));
+        }
+        self.layer_guard(&spec, id, &hand).await?;
+        let expect = Revision::from_number(expect).ok_or(Refusal::Changed)?;
+        let mut unit = lifecycle(
+            &spec,
+            id,
+            &hand,
+            now,
+            Put::Trash { expect },
+            Kind::Delete,
+            Need::Live,
+        );
+        unit.stamp = stamp_of(key, &spec, grant.call());
+        self.run_group_seq(&spec, unit, now).await
     }
 
     /// The kind of the module that holds `key` and the person whose own hand the call is (key first, then the hand).

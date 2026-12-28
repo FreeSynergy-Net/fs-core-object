@@ -11,8 +11,8 @@ use crate::module_key::ModuleKey;
 use crate::support::{call, me, run_call};
 use crate::{KindData, ObjectHost};
 
-const T0: i64 = 1_794_823_200_000;
-const PROFILE: Table = Table {
+pub(crate) const T0: i64 = 1_794_823_200_000;
+pub(crate) const PROFILE: Table = Table {
     name: "mw_profile",
     cols: &[
         Col::req("id", Ref),
@@ -28,9 +28,9 @@ const PROFILE: Table = Table {
     ],
     indexes: &[],
 };
-const DOMAIN: Domain = Domain::new("mw", "mw", &[PROFILE], &[Step::Create(&[PROFILE])]);
+pub(crate) const DOMAIN: Domain = Domain::new("mw", "mw", &[PROFILE], &[Step::Create(&[PROFILE])]);
 
-fn given(list: &[(&str, &str)]) -> Vec<(String, String)> {
+pub(crate) fn given(list: &[(&str, &str)]) -> Vec<(String, String)> {
     list.iter()
         .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
         .collect()

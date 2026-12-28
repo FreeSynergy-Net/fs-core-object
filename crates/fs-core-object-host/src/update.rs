@@ -222,7 +222,7 @@ impl ObjectHost {
 
     /// Runs a trash or a restore; of a GROUP kind it also bumps the sequence of the group, so a manager's decision that walked it is
     /// decided again (a trashed group is no longer a way to the managers).
-    async fn run_group_seq(
+    pub(crate) async fn run_group_seq(
         &self,
         spec: &KindData,
         mut unit: Unit<'_>,
