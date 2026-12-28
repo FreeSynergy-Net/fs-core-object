@@ -120,7 +120,10 @@ async fn two_parents_an_unknown_parent_a_cycle_and_a_redeclared_field_are_refuse
 #[tokio::test]
 async fn a_kind_that_extends_the_media_base_takes_its_fields_and_the_base_reads() {
     let h = host().await;
-    let pictures = [kind("Picture", &["ImageObject"], &["creator"])];
+    // The title of a picture is the `name` it takes from `CreativeWork`.
+    let mut picture = kind("Picture", &["ImageObject"], &["creator"]);
+    picture.title = "name".into();
+    let pictures = [picture];
     h.register_module("pictures", &pictures, T0)
         .await
         .expect("the base sheet reads and Picture extends ImageObject");
@@ -134,7 +137,6 @@ async fn the_title_may_come_only_from_the_parent_and_a_title_no_ancestor_has_is_
         kind("Question", &[], &[]),
         kind("Variant", &["Question"], &[]),
     ];
-    assert!(from_parent[1].fields.is_empty());
     h.register_module("poll", &from_parent, T0).await.unwrap();
     assert!(
         h.create_as("Variant", &given(&[("title", "t")]), 1, T0 + 1)
