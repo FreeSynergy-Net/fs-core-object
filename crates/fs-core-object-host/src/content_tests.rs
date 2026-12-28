@@ -1,5 +1,7 @@
 //! The read of the content seam (crate-private: a digest is not a right): the host hashes first, then streams, so a store that changed its
-//! bytes hands nothing onward. The store here is a fake.
+//! bytes hands nothing onward. The store here is a fake. The record-bound read, the references and the pin are in `content_bound_tests`.
+//!
+//! Pattern: Fake store (an in-memory ContentStore behind the port).
 
 use std::collections::HashMap;
 use std::io::Cursor;
@@ -16,7 +18,7 @@ use crate::support::me;
 use crate::{KindData, ObjectHost};
 
 #[derive(Default)]
-struct Memory(Mutex<HashMap<[u8; DIGEST_LEN], Vec<u8>>>);
+pub(crate) struct Memory(pub(crate) Mutex<HashMap<[u8; DIGEST_LEN], Vec<u8>>>);
 
 struct Open(Arc<Memory>, Vec<u8>);
 
@@ -61,7 +63,7 @@ impl MediaFinder for Nothing {
 }
 
 #[derive(Clone, Default)]
-struct Shared(Arc<Mutex<Vec<u8>>>);
+pub(crate) struct Shared(pub(crate) Arc<Mutex<Vec<u8>>>);
 
 impl std::io::Write for Shared {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
@@ -78,7 +80,7 @@ fn sha(bytes: &[u8]) -> Digest {
     Digest::from_bytes(found)
 }
 
-async fn host() -> (ObjectHost, Arc<Memory>) {
+pub(crate) async fn host() -> (ObjectHost, Arc<Memory>) {
     let memory = Arc::new(Memory::default());
     let h = ObjectHost::new(
         Store::open(":memory:", 0).await.unwrap(),
@@ -166,7 +168,7 @@ const DOMAIN: Domain = Domain::new(
 );
 const T0: i64 = 1_794_823_200_000;
 
-async fn file_host() -> (ObjectHost, Arc<Memory>) {
+pub(crate) async fn file_host() -> (ObjectHost, Arc<Memory>) {
     let memory = Arc::new(Memory::default());
     let store = Store::open(":memory:", 0).await.unwrap();
     store.register_domain(&DOMAIN, 0).await.unwrap();
@@ -183,7 +185,7 @@ async fn file_host() -> (ObjectHost, Arc<Memory>) {
     (h, memory)
 }
 
-async fn make_file(h: &ObjectHost, who: u8, bytes: &[u8]) -> (crate::Created, Digest) {
+pub(crate) async fn make_file(h: &ObjectHost, who: u8, bytes: &[u8]) -> (crate::Created, Digest) {
     let v = me(who);
     let g = v.write().unwrap();
     let measured = h
@@ -201,124 +203,4 @@ async fn make_file(h: &ObjectHost, who: u8, bytes: &[u8]) -> (crate::Created, Di
         .await
         .unwrap();
     (made, *measured.digest())
-}
-
-#[tokio::test]
-async fn b1_the_record_bound_read_streams_the_bytes_of_a_record_the_asker_sees() {
-    let (h, _) = file_host().await;
-    let (made, _) = make_file(&h, 1, b"my picture bytes").await;
-    let sink = Shared::default();
-    let size = h
-        .content("File", made.id, &me(1), sink.clone())
-        .await
-        .unwrap();
-    assert_eq!(size, 16);
-    assert_eq!(*sink.0.lock().unwrap(), b"my picture bytes");
-    // another person sees nothing of the record, so nothing of its bytes
-    let other = Shared::default();
-    let err = h
-        .content("File", made.id, &me(2), other.clone())
-        .await
-        .unwrap_err();
-    assert_eq!(err.code(), "record-unseen");
-    assert!(other.0.lock().unwrap().is_empty());
-}
-
-#[tokio::test]
-async fn b2_a_tampered_store_hands_nothing_onward_through_the_record_bound_read() {
-    let (h, memory) = file_host().await;
-    let (made, digest) = make_file(&h, 1, b"the right bytes").await;
-    memory
-        .0
-        .lock()
-        .unwrap()
-        .insert(*digest.as_bytes(), b"other bytes!!!".to_vec());
-    let sink = Shared::default();
-    let err = h
-        .content("File", made.id, &me(1), sink.clone())
-        .await
-        .unwrap_err();
-    assert_eq!(err.code(), "content-digest-mismatch");
-    assert!(sink.0.lock().unwrap().is_empty());
-}
-
-#[tokio::test]
-async fn b3_bytes_stay_while_any_record_refers_to_the_digest_and_go_when_none_does() {
-    let (host, memory) = file_host().await;
-    let h = &host;
-    let (first, digest) = make_file(h, 1, b"shared bytes").await;
-    let (_second, same) = make_file(h, 2, b"shared bytes").await;
-    assert_eq!(digest, same);
-    assert_eq!(h.content_references(&digest).await.unwrap(), 2);
-    // two records refer to it: nothing is removed
-    assert!(!h.release_content(&digest).await.unwrap());
-    assert_eq!(memory.0.lock().unwrap().len(), 1);
-    // a record in the TRASH still refers to the bytes
-    let v = me(1);
-    let g = v.write().unwrap();
-    h.delete("File", first.id, first.revision, &g, T0)
-        .await
-        .unwrap();
-    assert_eq!(h.content_references(&digest).await.unwrap(), 2);
-}
-
-#[tokio::test]
-async fn b4_a_digest_no_record_holds_is_released_and_a_kind_without_content_fields_is_refused() {
-    let (h, memory) = file_host().await;
-    let v = me(1);
-    let g = v.write().unwrap();
-    let measured = h
-        .store_content(&g, Cursor::new(b"orphan bytes".to_vec()))
-        .await
-        .unwrap();
-    assert_eq!(h.content_references(measured.digest()).await.unwrap(), 0);
-    // stored bytes are pinned until a record holds them (b5): the pin has to run out first
-    assert!(!h.release_content(measured.digest()).await.unwrap());
-    h.expire_pin(measured.digest());
-    assert!(h.release_content(measured.digest()).await.unwrap());
-    assert!(memory.0.lock().unwrap().is_empty());
-    let err = h
-        .content(
-            "Nope",
-            fs_objects::new_id(T0).unwrap(),
-            &me(1),
-            Shared::default(),
-        )
-        .await
-        .unwrap_err();
-    assert_eq!(err.code(), "kind-unknown");
-}
-
-#[tokio::test]
-async fn b5_stored_bytes_are_pinned_until_a_record_holds_them() {
-    let (host, memory) = file_host().await;
-    let h = &host;
-    let v = me(1);
-    let g = v.write().unwrap();
-    // another record already holds the same bytes, then is purged; a new store of the same bytes is on its way to its own record
-    let (first, digest) = make_file(h, 1, b"in flight").await;
-    assert_eq!(h.content_references(&digest).await.unwrap(), 1);
-    let measured = h
-        .store_content(&g, Cursor::new(b"in flight".to_vec()))
-        .await
-        .unwrap();
-    assert_eq!(measured.digest(), &digest);
-    h.delete("File", first.id, first.revision, &g, T0)
-        .await
-        .unwrap();
-    // the trash still refers to it, and the new store pins it: nothing is released
-    assert!(!h.release_content(&digest).await.unwrap());
-    assert_eq!(memory.0.lock().unwrap().len(), 1);
-    // the record that takes the new store binds it and clears the pin; the bytes are then counted by that record
-    h.create_with_content(
-        "File",
-        &[("title".to_owned(), "g".to_owned())],
-        &measured,
-        &g,
-        T0,
-    )
-    .await
-    .unwrap();
-    assert!(!h.release_content(&digest).await.unwrap());
-    assert_eq!(h.content_references(&digest).await.unwrap(), 2);
 }

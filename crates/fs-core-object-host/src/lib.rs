@@ -18,6 +18,10 @@ mod caller;
 mod change_rows;
 mod column_history;
 mod content;
+mod content_measure;
+mod content_port;
+#[cfg(test)]
+mod content_bound_tests;
 #[cfg(test)]
 mod content_tests;
 mod extra;
@@ -38,6 +42,7 @@ mod group_tables;
 mod group_walk;
 mod group_words;
 mod host;
+mod host_rows;
 mod item_batch;
 mod item_batch_ops;
 mod item_batch_rows;
@@ -110,6 +115,7 @@ mod layer_write_tests;
 mod race_tests;
 mod ref_spec;
 mod refusal;
+mod refusal_code;
 mod requirements;
 #[cfg(feature = "samples")]
 mod samples;
