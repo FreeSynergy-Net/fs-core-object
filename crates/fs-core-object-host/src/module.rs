@@ -146,12 +146,9 @@ impl ObjectHost {
         }
         *builds += 1;
         let (groups, kind_steps, mut data) = build_module(&plans, &limits);
-        let media = crate::extends::media_kinds(kinds);
+        crate::extends::mark_media(&mut data, kinds)?;
         for d in &mut data {
             d.module = Some(prefix.clone());
-            if media.contains(&d.kind) {
-                crate::extends::set_content_fields(d);
-            }
             if let Some((_, spec)) = run_logs.iter().find(|(k, _)| *k == d.kind) {
                 d.run_log = Some(spec.clone());
                 // The log of a run is append-only by the host's rule: the sheet needs no key for it (it says `native_only`).

@@ -155,9 +155,13 @@ fn resolve_one(
 
 /// The names of the kinds of `kinds` that extend `MediaObject` (directly or through a parent of the sheet): the host serves their bytes
 /// through `create_with_content` and keeps `size`, `digest` and `media-type` read-only for every caller.
-pub(crate) fn media_kinds(kinds: &[KindSource]) -> Vec<String> {
-    let base = base_kinds().unwrap_or(&[]);
-    kinds
+pub(crate) fn media_kinds(kinds: &[KindSource]) -> Result<Vec<String>, Refusal> {
+    // A sheet without `extends` never reads the base sheet.
+    if kinds.iter().all(|k| k.extends.is_empty()) {
+        return Ok(Vec::new());
+    }
+    let base = base_kinds()?;
+    Ok(kinds
         .iter()
         .filter(|kind| {
             let mut next = kind.extends.first().cloned();
@@ -175,7 +179,7 @@ pub(crate) fn media_kinds(kinds: &[KindSource]) -> Vec<String> {
             false
         })
         .map(|kind| kind.kind.clone())
-        .collect()
+        .collect())
 }
 
 /// Marks a kind of the media family as holding the measured facts of its bytes (the three base fields, read-only for every caller).
@@ -185,5 +189,24 @@ pub(crate) fn set_content_fields(data: &mut crate::KindData) {
             data.read_only.push(name.to_owned());
         }
     }
-    data.content_fields = Some(["size".to_owned(), "digest".to_owned(), "media-type".to_owned()]);
+    data.content_fields = Some([
+        "size".to_owned(),
+        "digest".to_owned(),
+        "media-type".to_owned(),
+    ]);
+}
+
+/// The one place that marks the media family on the built data of a registration: both `register_module` and `add_kinds` call it.
+///
+/// # Errors
+/// The refusal of an unreadable base sheet.
+pub(crate) fn mark_media(
+    data: &mut [crate::KindData],
+    kinds: &[KindSource],
+) -> Result<(), Refusal> {
+    let media = media_kinds(kinds)?;
+    for d in data.iter_mut().filter(|d| media.contains(&d.kind)) {
+        set_content_fields(d);
+    }
+    Ok(())
 }
