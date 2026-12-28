@@ -33,6 +33,8 @@ fn kind(name: &str, fields: Vec<FieldData>, refs: Vec<(String, String)>) -> Kind
         member: None,
         ordered_in: None,
         word_written: vec![],
+        computed: vec![],
+        one_per_owner: false,
     }
 }
 

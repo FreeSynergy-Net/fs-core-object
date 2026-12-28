@@ -47,6 +47,11 @@ impl ObjectHost {
         let (groups, kind_steps, mut data) = build_module(&plans, &limits);
         crate::extends::mark_media(&mut data, kinds)?;
         crate::absent::apply(&mut data, absent)?;
+        for d in &data {
+            crate::kind_checks::run_log_ok(d)?;
+            crate::kind_checks::computed_ok(d)?;
+            crate::one_per_owner::check(std::slice::from_ref(d))?;
+        }
         let (mut tables, mut steps) = {
             let modules = self
                 .modules
