@@ -97,13 +97,8 @@ async fn the_same_sheet_without_absent_still_deletes() {
     let owner = me(1);
     let g = owner.write().unwrap();
     h.delete("Note", made.id, 1, &g, T0).await.unwrap();
-    assert!(
-        h.list_as("Note", 1, None, 10)
-            .await
-            .unwrap()
-            .records
-            .is_empty()
-    );
+    let left = h.list_as("Note", 1, None, 10).await.unwrap().records.len();
+    assert_eq!(left, 0);
 }
 
 #[tokio::test]

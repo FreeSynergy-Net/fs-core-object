@@ -62,6 +62,12 @@ fn the_check_sees_the_three_forms() {
         offences("[build-dependencies]\nfs-object-kit = \"1\"\n").len(),
         1
     );
-    assert!(offences("[dev-dependencies]\nfs-object-kit = \"1\"\n").is_empty());
-    assert!(offences("[dev-dependencies.fs-object-kit]\nversion = \"1\"\n").is_empty());
+    assert_eq!(
+        offences("[dev-dependencies]\nfs-object-kit = \"1\"\n").len(),
+        0
+    );
+    assert_eq!(
+        offences("[dev-dependencies.fs-object-kit]\nversion = \"1\"\n").len(),
+        0
+    );
 }

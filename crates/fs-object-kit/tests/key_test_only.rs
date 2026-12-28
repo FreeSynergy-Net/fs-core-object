@@ -14,7 +14,7 @@ impl TicksSource for Clock {
     fn read(&self) -> Option<(BootId, Ticks)> {
         Some((
             BootId::parse("boot-1").ok()?,
-            Ticks::since_boot(Duration::from_millis(200_000)),
+            Ticks::since_boot(Duration::from_secs(200)),
         ))
     }
 }
