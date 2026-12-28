@@ -44,6 +44,8 @@ pub fn run_call_as(caller: Reference, origin: Acting, principal: u8) -> Verified
     verified_with(p, true)
 }
 
+/// THE TEST KEY: a fixed, published signing key `[7; 32]`. It exists for the rows of this kit ONLY. No door outside a test may ever accept it: a
+/// door built from the production key set refuses a stamp that this key signed (row `tests/key_test_only.rs`).
 fn key() -> SigningKey {
     SigningKey::from_bytes(&[7; 32])
 }
@@ -155,4 +157,24 @@ pub fn run_call(n: u8, origin: Acting, principal: u8) -> Verified {
 #[must_use]
 pub fn bot(n: u8, for_person: u8) -> Verified {
     call(n, Acting::Ai, Some(for_person), true)
+}
+
+/// The connection facts and the stamp of person `n` signed with the TEST KEY, for a row that checks a door REFUSES it: the door of that
+/// row holds another verifying key.
+///
+/// # Panics
+/// For a person number above 9 (the reference text would not be valid).
+#[must_use]
+pub fn stamp_signed_with_the_test_key(n: u8) -> (ConnectionFacts, Signed) {
+    let facts = ConnectionFacts {
+        connection: ConnectionId::from_bytes([9; 16]),
+        peer: peer(),
+    };
+    (facts, signed(parts(person(n))))
+}
+
+/// The verifying key of the TEST KEY (the key a door of the rows trusts, never a production door).
+#[must_use]
+pub fn test_verifying_key() -> ed25519_dalek::VerifyingKey {
+    key().verifying_key()
 }

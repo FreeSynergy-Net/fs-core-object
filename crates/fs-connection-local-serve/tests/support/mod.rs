@@ -2,4 +2,4 @@
 
 #![allow(dead_code, unused_imports)]
 
-pub use fs_core_object_kit::door::*;
+pub use fs_object_kit::door::*;
