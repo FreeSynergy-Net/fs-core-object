@@ -27,6 +27,7 @@ toml = { version = "1", features = ["preserve_order"], optional = true }
 tokio = { version = "1", default-features = false, features = ["sync", "rt", "time"] }
 
 [dev-dependencies]
+fs-core-object-kit = { path = "../fs-core-object-kit" }
 fs-core-connector = { version = "0.1.0", registry = "freesynergy" }
 ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
 tokio = { version = "1", features = ["full"] }
