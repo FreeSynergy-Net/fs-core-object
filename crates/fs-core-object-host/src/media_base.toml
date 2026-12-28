@@ -1,0 +1,65 @@
+format = "fsp/1"
+role = "module"
+# The base sheet of the media parents (host data): abstract kinds, no table and no record words of their own. A module kind extends ONE of them
+# and takes their fields (parent first). The fields the host measures (size, digest, media-type) are read-only for every caller.
+module = "media-base"
+contract = "media-base"
+contract_version = "0.1.0"
+scope = "own-contract"
+form_source_level = 2
+provides = ["creative-works", "media-objects", "image-objects", "audio-objects", "video-objects"]
+commands = []
+requires = []
+
+[[kinds]]
+kind = "creative-works"
+object = "CreativeWork"
+names = "name"
+label = "media.creative-work"
+sets = []
+field = [
+  { name = "name", basic = "text", required = true, label = "media.name" },
+  { name = "description", basic = "freetext", label = "media.description" },
+  { name = "licence", basic = "text", label = "media.licence" },
+  { name = "language", basic = "text", label = "media.language" },
+]
+
+[[kinds]]
+kind = "media-objects"
+object = "MediaObject"
+names = "name"
+label = "media.media-object"
+extends = ["CreativeWork"]
+sets = []
+field = [
+  { name = "size", basic = "int", read_only = true, label = "media.size" },
+  { name = "digest", basic = "text", read_only = true, label = "media.digest" },
+  { name = "media-type", basic = "text", read_only = true, label = "media.media-type" },
+]
+
+[[kinds]]
+kind = "image-objects"
+object = "ImageObject"
+names = "name"
+label = "media.image-object"
+extends = ["MediaObject"]
+sets = []
+field = []
+
+[[kinds]]
+kind = "audio-objects"
+object = "AudioObject"
+names = "name"
+label = "media.audio-object"
+extends = ["MediaObject"]
+sets = []
+field = []
+
+[[kinds]]
+kind = "video-objects"
+object = "VideoObject"
+names = "name"
+label = "media.video-object"
+extends = ["MediaObject"]
+sets = []
+field = []

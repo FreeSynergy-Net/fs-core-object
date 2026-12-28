@@ -137,7 +137,8 @@ impl ObjectHost {
         // One registration at a time over the whole call; the guard counts the builds.
         let mut builds = self.builds.lock().await;
         // 1. check everything, build nothing
-        let plans = plan_module(&prefix, module, kinds, &limits)?;
+        let resolved = crate::extends::resolve(kinds)?;
+        let plans = plan_module(&prefix, module, &resolved, &limits)?;
         self.check_new(&prefix, true, &plans, &limits)?;
         // 2. take a build slot (also used up when the store refuses below), then build (leak)
         if *builds >= limits.max_modules {

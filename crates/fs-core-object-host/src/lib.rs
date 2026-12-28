@@ -24,6 +24,7 @@ mod content_measure;
 mod content_port;
 #[cfg(test)]
 mod content_tests;
+mod extends;
 mod extra;
 mod feed;
 mod fields;
