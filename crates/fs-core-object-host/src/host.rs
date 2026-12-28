@@ -164,11 +164,13 @@ impl ObjectHost {
     ) -> Result<Created, Refusal> {
         let spec = self.kind(kind)?;
         spec.offers("create")?;
-        let filled = crate::one_per_owner::fill(&spec, given, actor)?;
-        let given = filled.as_slice();
-        let mut allowed = trusted.to_vec();
-        allowed.extend(spec.one_per_owner.iter().map(|c| kebab(c)));
-        let mut sorted = parts::sort_trusted(&spec, given, &allowed)?;
+        let mut sorted = parts::sort_trusted(&spec, given, trusted)?;
+        if let Some(column) = &spec.one_per_owner {
+            sorted.top.extend(
+                parts::column(spec.table, &kebab(column))
+                    .map(|col| (col.name, actor.id.canonical())),
+            );
+        }
         if let Some(actor_id) = &extra.computed_by {
             for name in &spec.computed_actor {
                 if let Some(col) = parts::column(spec.table, name) {

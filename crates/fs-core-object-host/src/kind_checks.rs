@@ -161,7 +161,7 @@ pub(crate) fn computed_ok(kind: &KindData) -> Result<(), Refusal> {
     match kind
         .computed_actor
         .iter()
-        .find(|n| !kind.word_written.contains(n))
+        .find(|n| !kind.word_written.contains(n) || crate::parts::column(kind.table, n).is_none())
     {
         Some(name) => Err(Refusal::ComputedInvalid(name.clone())),
         None => Ok(()),

@@ -3,11 +3,10 @@
 //! The kind names one column of its own table (`owner`, text or IRI, required) and a UNIQUE index over exactly that column. The host fills
 //! the column with the creating actor's id inside the create, so the store's unique index refuses a second record in the same transaction
 //! (never read-then-write): `one-per-owner-taken`. A trashed record keeps its slot until it is purged (a restore cannot collide); the purge
-//! removes the row and so frees the slot. Nobody gives the column: it is read-only for every caller.
+//! removes the row and so frees the slot. Nobody gives the column: it is read-only for every caller, never `word_written`, and the host
+//! adds it itself after the check of what was given (`sort_trusted` refuses it on every path).
 //!
 //! Pattern: Specification (the kind's table must carry the column and the unique index) over the store's unique constraint.
-
-use fs_core_value::PersonRef;
 
 use crate::Refusal;
 use crate::host::kebab;
@@ -34,7 +33,12 @@ pub(crate) fn check(kinds: &[KindData]) -> Result<(), Refusal> {
             .indexes
             .iter()
             .any(|i| is_owner_index(i, k.table.name, column));
-        if !typed || !unique || !k.read_only.contains(&kebab(column)) || k.layered.is_some() {
+        if !typed
+            || !unique
+            || !k.read_only.contains(&kebab(column))
+            || k.layered.is_some()
+            || k.word_written.contains(&kebab(column))
+        {
             return Err(Refusal::OnePerOwnerWrong(k.kind.clone()));
         }
     }
@@ -56,27 +60,6 @@ fn is_owner_index(sql: &str, table: &str, column: &str) -> bool {
         .get(5)
         .is_some_and(|w| w.trim_end_matches('(') == table);
     head_ok && on_table && sql[open + 1..close].trim() == column
-}
-
-/// The fields of a create with the owner column filled from `actor`; a caller that names the column is refused.
-///
-/// # Errors
-/// [`Refusal::ComputedColumnGiven`].
-pub(crate) fn fill(
-    spec: &KindData,
-    given: &[(String, String)],
-    actor: &PersonRef,
-) -> Result<Vec<(String, String)>, Refusal> {
-    let Some(column) = &spec.one_per_owner else {
-        return Ok(given.to_vec());
-    };
-    let name = kebab(column);
-    if given.iter().any(|(n, _)| *n == name) {
-        return Err(Refusal::ComputedColumnGiven(name));
-    }
-    let mut row = given.to_vec();
-    row.push((name, actor.id.canonical()));
-    Ok(row)
 }
 
 /// A refusal of the store's unique index over the owner column of `spec`'s table is `one-per-owner-taken`; any other refusal stays.
