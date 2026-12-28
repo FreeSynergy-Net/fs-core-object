@@ -5,12 +5,12 @@ mod support;
 
 use capnp::message::ReaderOptions;
 use capnp::serialize;
+use fs_connection_local_serve::{Decide, Served, Serving};
 use fs_core_command::{Command, Mode, Param, ParamName, Target, encode as encode_command};
 use fs_core_connector::{Answer, Handler};
 use fs_core_contract::Acting;
 use fs_core_contract::records_capnp::page;
 use fs_core_object_host::{KindData, ObjectHost};
-use fs_connection_local_serve::{Decide, Served, Serving};
 use fs_core_value::{CheckedName, CommandWord, ModuleName, Reference};
 use fs_objects::spec::Logical::{Ref, Text};
 use fs_objects::{Col, Domain, Step, Store, Table};

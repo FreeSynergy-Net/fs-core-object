@@ -6,8 +6,8 @@
 mod members_fixture;
 mod support;
 
-use fs_object_path::PathFormat::Portable;
 use fs_core_object_host::{KindData, MemberSpec, ObjectHost, Refusal};
+use fs_object_path::PathFormat::Portable;
 use fs_objects::Store;
 use members_fixture::{T0, file_kind, folder, folder_kind, host, make, names, root};
 use support::me;

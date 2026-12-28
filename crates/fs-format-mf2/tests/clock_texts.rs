@@ -9,8 +9,8 @@ use std::sync::Arc;
 use fs_core_object_text::{
     Args, Follower, LanguageChoice, LanguageOwner, LanguageWindow, TextId, Words,
 };
-use fs_format_mf2::{Mf2Texts, Source};
 use fs_core_registry::live::{Applied, Owner, Revision};
+use fs_format_mf2::{Mf2Texts, Source};
 use fs_object_language_tag::Language;
 
 /// The texts of the clock window: the label and the line that shows the instant (the instant is an argument, never part of the text).

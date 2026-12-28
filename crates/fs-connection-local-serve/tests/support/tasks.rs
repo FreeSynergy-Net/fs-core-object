@@ -2,10 +2,10 @@
 
 #![allow(dead_code)]
 
+use fs_connection_local_serve::{Decide, Served, Serving};
 use fs_core_command::{Command, Mode, Param, ParamName, Target, encode};
 use fs_core_connector::Answer;
 use fs_core_object_host::{KindData, ObjectHost};
-use fs_connection_local_serve::{Decide, Served, Serving};
 use fs_core_value::{CheckedName, CommandWord, ModuleName, Reference};
 use fs_objects::spec::Logical::{Bool, Ref, Text};
 use fs_objects::{Col, Domain, Step, Store, Table};
