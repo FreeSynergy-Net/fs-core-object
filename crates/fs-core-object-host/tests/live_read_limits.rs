@@ -5,14 +5,13 @@ mod live_fixture;
 mod support;
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use fs_core_object_host::{KindData, ObjectHost};
 use fs_format_fsp::{FieldData, FieldType, PartSource};
 use fs_object::{LiveRefusal, LiveSource};
 use fs_objects::Store;
 use live_fixture::{Scripted, T0, clock_kind, given, host};
-use support::me;
+use support::{As, me};
 
 #[tokio::test]
 async fn h6_the_key_of_another_module_and_a_module_kind_by_code_are_refused() {

@@ -18,10 +18,10 @@ mod caller;
 mod change_rows;
 mod column_history;
 mod content;
-mod content_measure;
-mod content_port;
 #[cfg(test)]
 mod content_bound_tests;
+mod content_measure;
+mod content_port;
 #[cfg(test)]
 mod content_tests;
 mod extra;

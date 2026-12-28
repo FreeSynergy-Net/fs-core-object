@@ -108,7 +108,11 @@ pub(crate) fn stream_in<R: Read>(wired: &Wired, mut source: R) -> Result<Measure
 }
 
 /// The verified read from ONE open handle: pass one hashes into nothing, the handle is rewound, pass two streams into `sink` and hashes again.
-pub(crate) fn stream_out<W: Write>(wired: &Wired, digest: &Digest, mut sink: W) -> Result<u64, Refusal> {
+pub(crate) fn stream_out<W: Write>(
+    wired: &Wired,
+    digest: &Digest,
+    mut sink: W,
+) -> Result<u64, Refusal> {
     let mut handle = wired.store.open(digest).map_err(|fault| match fault {
         ContentFault::Missing => Refusal::ContentMissing,
         ContentFault::Failed => Refusal::ContentUnavailable,
