@@ -266,6 +266,18 @@ impl ObjectHost {
         Ok(count)
     }
 
+    /// Test help: the pin of stored bytes has run out (the hour is not waited for).
+    #[cfg(test)]
+    pub(crate) fn expire_pin(&self, digest: &Digest) {
+        if let Some(wired) = &self.content.wired {
+            wired
+                .pending
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .remove(digest.as_bytes());
+        }
+    }
+
     /// Removes the bytes of `digest` from the store when no record refers to it any more (live or in the trash: the trash keeps the bytes).
     /// The host decides, never a caller. Meant for the purge of a record, which calls it after the record row is gone (test-only until then).
     #[cfg(test)]
