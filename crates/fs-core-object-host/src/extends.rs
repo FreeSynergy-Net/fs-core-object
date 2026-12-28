@@ -10,6 +10,35 @@ use fs_format_fsp::KindSource;
 
 use crate::Refusal;
 
+/// Why the `extends` of a kind cannot be resolved; the code is the wire word of the refusal.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ExtendsFault {
+    /// A kind names two parents (one parent per kind).
+    ParentMany(String),
+    /// The parent is no kind of the sheet and no base kind of the host.
+    ParentUnknown(String),
+    /// The kinds of a sheet extend each other in a circle.
+    ParentCycle(String),
+    /// A field has the name of a field of an ancestor (compared without case).
+    FieldRedeclared(String),
+    /// The base sheet shipped with the host does not read (the text of the reader's fault).
+    BaseSheetUnreadable(String),
+}
+
+impl ExtendsFault {
+    /// The wire word of the refusal.
+    #[must_use]
+    pub const fn code(&self) -> &'static str {
+        match self {
+            Self::ParentMany(_) => "parent-many",
+            Self::ParentUnknown(_) => "parent-unknown",
+            Self::ParentCycle(_) => "parent-cycle",
+            Self::FieldRedeclared(_) => "field-redeclared",
+            Self::BaseSheetUnreadable(_) => "base-sheet-unreadable",
+        }
+    }
+}
+
 /// The base sheet of the media parents, as shipped in this crate.
 const MEDIA_BASE: &str = include_str!("media_base.toml");
 
@@ -26,7 +55,9 @@ pub(crate) fn base_kinds() -> Result<&'static [KindSource], Refusal> {
             .map_err(|e| e.to_string())
     }) {
         Ok(kinds) => Ok(kinds),
-        Err(text) => Err(Refusal::BaseSheetUnreadable(text.clone())),
+        Err(text) => Err(Refusal::Extends(ExtendsFault::BaseSheetUnreadable(
+            text.clone(),
+        ))),
     }
 }
 
@@ -67,21 +98,27 @@ fn resolve_one(
         return Ok(kind.clone());
     }
     if kind.extends.len() > 1 {
-        return Err(Refusal::ParentMany(kind.kind.clone()));
+        return Err(Refusal::Extends(ExtendsFault::ParentMany(
+            kind.kind.clone(),
+        )));
     }
     // The chain from the nearest parent to the root.
     let mut chain: Vec<&KindSource> = Vec::new();
     let mut seen = vec![kind.kind.as_str()];
     let mut next = kind.extends.first().cloned();
     while let Some(name) = next {
-        let parent =
-            find(&name, sheet, base).ok_or_else(|| Refusal::ParentUnknown(name.clone()))?;
+        let parent = find(&name, sheet, base)
+            .ok_or_else(|| Refusal::Extends(ExtendsFault::ParentUnknown(name.clone())))?;
         if seen.contains(&parent.kind.as_str()) {
-            return Err(Refusal::ParentCycle(kind.kind.clone()));
+            return Err(Refusal::Extends(ExtendsFault::ParentCycle(
+                kind.kind.clone(),
+            )));
         }
         seen.push(parent.kind.as_str());
         if parent.extends.len() > 1 {
-            return Err(Refusal::ParentMany(parent.kind.clone()));
+            return Err(Refusal::Extends(ExtendsFault::ParentMany(
+                parent.kind.clone(),
+            )));
         }
         next = parent.extends.first().cloned();
         chain.push(parent);
@@ -105,7 +142,9 @@ fn resolve_one(
             .iter()
             .any(|f| f.name.to_ascii_lowercase() == name)
         {
-            return Err(Refusal::FieldRedeclared(field.name.clone()));
+            return Err(Refusal::Extends(ExtendsFault::FieldRedeclared(
+                field.name.clone(),
+            )));
         }
     }
     out.fields = fields;

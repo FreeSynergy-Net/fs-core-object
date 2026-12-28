@@ -158,6 +158,7 @@ pub use module_types::Limits;
 pub use part_rules::{NamesRule, OneOfRule, PartRules};
 pub use parts::PartSpec;
 pub use ref_spec::RefSpec;
+pub use extends::ExtendsFault;
 pub use refusal::Refusal;
 pub use run_log::{MAX_OUTCOME_BYTES, RunLogSpec, StepDone, StepRow};
 #[cfg(feature = "samples")]
