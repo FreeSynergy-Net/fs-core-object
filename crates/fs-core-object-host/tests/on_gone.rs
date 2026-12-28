@@ -90,7 +90,7 @@ async fn a_required_on_gone_reference_stays_required_and_reads_empty_after_the_t
     let r = h
         .update("Primary", made.id, made.revision, &row("a", ""), &g, T0 + 2)
         .await;
-    assert!(r.is_err());
+    assert_eq!(r.unwrap_err().code(), "field-missing");
     // After the target is trashed: the primary reads empty, and a new write that points at the trashed target is refused.
     h.delete("Person", person.id, person.revision, &g, T0 + 3)
         .await
@@ -116,4 +116,34 @@ async fn on_gone_on_a_field_that_is_no_reference_is_refused_when_the_module_is_r
     k.on_gone = vec![("note".into(), GoneWord::Clear)];
     let r = host(k).await;
     assert_eq!(r.err().as_deref(), Some("sheet-entry-unknown"));
+}
+
+#[tokio::test]
+async fn the_change_feed_shows_an_on_gone_reference_empty_while_its_target_is_gone() {
+    use fs_objects::log_codec::LogValue;
+    let h = host(pointing(false)).await.unwrap();
+    let mine = me(1);
+    let g = mine.write().unwrap();
+    let title = vec![("title".to_owned(), "p".to_owned())];
+    let person = h.create("Person", &title, &g, T0).await.unwrap();
+    let made = h
+        .create("Primary", &row("a", &person.id.to_string()), &g, T0 + 1)
+        .await
+        .unwrap();
+    let shown = |page: fs_core_object_host::FeedPage| {
+        page.entries
+            .iter()
+            .flat_map(|e| e.changes.iter())
+            .filter(|c| c.field == "person")
+            .filter_map(|c| c.new.clone())
+            .collect::<Vec<LogValue>>()
+    };
+    let before = shown(h.feed(made.id, &mine, None, 10).await.unwrap());
+    assert_eq!(before.len(), 1);
+    assert_ne!(before[0], LogValue::Text(String::new()));
+    h.delete("Person", person.id, person.revision, &g, T0 + 2)
+        .await
+        .unwrap();
+    let after = shown(h.feed(made.id, &mine, None, 10).await.unwrap());
+    assert_eq!(after, vec![LogValue::Text(String::new())]);
 }

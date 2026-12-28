@@ -117,7 +117,7 @@ impl ObjectHost {
         let scope = scope_of(&c, container, &owner, &under).await?;
         let n = limit.clamp(1, PAGE_MAX);
         let from = after.map_or(String::new(), |k| k.0.clone());
-        let mut found: Vec<(String, ObjectId, String, String, i64, bool)> = Vec::new();
+        let mut found: Vec<(String, ObjectId, String, String, i64, bool, String)> = Vec::new();
         for ids in scope.chunks(CHUNK) {
             let marks = vec!["?"; ids.len()].join(",");
             let mut params: Vec<Value> = ids.iter().map(|i| id_value(*i)).collect();
@@ -126,7 +126,7 @@ impl ObjectHost {
             params.push(owner.clone());
             params.push(Value::Integer(i64::try_from(n + 1).unwrap_or(i64::MAX)));
             let sql = format!(
-                "SELECT a.id, a.object, a.kind, a.actor_id, a.at, a.redacted FROM activity a JOIN objects o ON o.id = a.object \
+                "SELECT a.id, a.object, a.kind, a.actor_id, a.at, a.redacted, o.type FROM activity a JOIN objects o ON o.id = a.object \
                  WHERE a.object IN ({marks}) AND a.id > ?{clause} AND (o.deleted IS NULL OR o.attributed_to_id = ?) ORDER BY a.id LIMIT ?"
             );
             for r in c.query(&sql, params).await? {
@@ -137,6 +137,7 @@ impl ObjectHost {
                     get_text(&r, 3)?,
                     get_int(&r, 4)?,
                     get_int(&r, 5)? != 0,
+                    get_text(&r, 6)?,
                 ));
             }
         }
@@ -149,12 +150,16 @@ impl ObjectHost {
             None
         };
         let mut entries = Vec::with_capacity(found.len());
-        for (activity, object, kind, by, at, redacted) in found {
-            let changes = if redacted {
+        for (activity, object, kind, by, at, redacted, object_type) in found {
+            let mut changes = if redacted {
                 Vec::new()
             } else {
                 changes_of(&c, &activity).await?
             };
+            if let Some(spec) = specs.iter().find(|k| k.kind == object_type) {
+                self.clear_gone_changes(&c, spec, &actor, &mut changes)
+                    .await?;
+            }
             entries.push(FeedEntry {
                 activity,
                 object,

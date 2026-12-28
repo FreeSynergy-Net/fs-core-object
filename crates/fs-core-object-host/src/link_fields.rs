@@ -43,20 +43,67 @@ impl ObjectHost {
                 gone.clone_into(value);
                 continue;
             };
-            let seen = match (parse_id(value), self.kind(&declared.target)) {
-                (Some(id), Ok(target)) => {
-                    let (clause, params) = crate::sight::Seen::of_kind(&target, asker).clause();
-                    let sql = format!(
-                        "SELECT 1 FROM objects o WHERE o.id = ? AND o.type = ? AND o.deleted IS NULL{clause}"
-                    );
-                    let mut all = vec![id_value(id), text(&target.kind)];
-                    all.extend(params);
-                    !c.query(&sql, all).await?.is_empty()
-                }
-                _ => false,
+            let seen = match parse_id(value) {
+                Some(id) => self.target_seen(c, &declared.target, id, asker).await?,
+                None => false,
             };
             if !seen {
                 gone.clone_into(value);
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether the asker sees the LIVE record `id` of the kind `target` (the same sight clause as every read).
+    pub(crate) async fn target_seen(
+        &self,
+        c: &Conn<'_>,
+        target: &str,
+        id: fs_core_value::ObjectId,
+        asker: &PersonRef,
+    ) -> Result<bool, Refusal> {
+        let Ok(target) = self.kind(target) else {
+            return Ok(false);
+        };
+        let (clause, params) = crate::sight::Seen::of_kind(&target, asker).clause();
+        let sql = format!(
+            "SELECT 1 FROM objects o WHERE o.id = ? AND o.type = ? AND o.deleted IS NULL{clause}"
+        );
+        let mut all = vec![id_value(id), text(&target.kind)];
+        all.extend(params);
+        Ok(!c.query(&sql, all).await?.is_empty())
+    }
+
+    /// The change log of a record of `spec`, as the asker may read it: a reference with `on_gone` shows empty, before and after, while its
+    /// target is gone or unseen (the log holds the raw id; nothing else may hand it out).
+    pub(crate) async fn clear_gone_changes(
+        &self,
+        c: &Conn<'_>,
+        spec: &KindData,
+        asker: &PersonRef,
+        changes: &mut [fs_objects::log::FieldChange],
+    ) -> Result<(), Refusal> {
+        use fs_objects::log_codec::LogValue;
+        for change in changes.iter_mut() {
+            if !spec.on_gone_clear.contains(&change.field) {
+                continue;
+            }
+            let Some(declared) = spec.refs.iter().find(|r| r.field == change.field) else {
+                continue;
+            };
+            for side in [&mut change.old, &mut change.new] {
+                let id = match side {
+                    Some(LogValue::Object(id)) => Some(*id),
+                    Some(LogValue::Text(t)) => parse_id(t),
+                    _ => None,
+                };
+                let seen = match id {
+                    Some(id) => self.target_seen(c, &declared.target, id, asker).await?,
+                    None => false,
+                };
+                if !seen && side.is_some() {
+                    *side = Some(LogValue::Text(String::new()));
+                }
             }
         }
         Ok(())
