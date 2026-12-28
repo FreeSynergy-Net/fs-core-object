@@ -82,6 +82,7 @@ fn sync_folder(folder: &Path) -> io::Result<()> {
 }
 
 #[cfg(not(unix))]
+#[allow(clippy::unnecessary_wraps)] // the same signature as the unix function, which can fail
 fn sync_folder(_folder: &Path) -> io::Result<()> {
     Ok(())
 }

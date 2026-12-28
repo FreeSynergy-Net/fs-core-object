@@ -1,7 +1,7 @@
 //! The record-bound read of the content seam, the reference count, the release and the pin of stored bytes (crate-private rows; the fakes are
 //! those of `content_tests`).
 //!
-//! Pattern: Fake store (an in-memory ContentStore behind the port).
+//! Pattern: Fake store (an in-memory `ContentStore` behind the port).
 
 use std::io::Cursor;
 
