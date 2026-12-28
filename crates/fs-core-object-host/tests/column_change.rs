@@ -36,6 +36,8 @@ fn kind(version: u32, fields: Vec<FieldData>) -> KindSource {
         member: None,
         ordered_in: None,
         word_written: vec![],
+        computed: vec![],
+        one_per_owner: false,
     }
 }
 

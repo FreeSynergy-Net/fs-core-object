@@ -90,15 +90,22 @@ pub(crate) fn build_table_with(plan: &Plan, fields: &[(String, FieldType, bool)]
         "PRIMARY KEY (id)",
         "FOREIGN KEY (object) REFERENCES objects(id) ON DELETE CASCADE",
     ];
-    let indexes: Vec<&'static str> = if plan.own.contains(&"rank") {
+    let mut indexes: Vec<&'static str> = Vec::new();
+    if plan.own.contains(&"rank") {
         let sql = format!(
             "CREATE UNIQUE INDEX {0}_rank_unique ON {0} (object, rank)",
             plan.name
         );
-        vec![leak(sql.into_boxed_str())]
-    } else {
-        Vec::new()
-    };
+        indexes.push(leak(sql.into_boxed_str()));
+    }
+    if plan.owner_slot {
+        let column = crate::module_plan::OWNER_COLUMN;
+        let sql = format!(
+            "CREATE UNIQUE INDEX {0}_owner_unique ON {0} ({column})",
+            plan.name
+        );
+        indexes.push(leak(sql.into_boxed_str()));
+    }
     Table {
         name: leak(plan.name.clone().into_boxed_str()),
         cols: leak(cols.into_boxed_slice()),
@@ -124,6 +131,12 @@ pub(crate) fn build_module(
         let mut d = KindData::new(&kind.kind, table, &title).version(kind.version);
         d.read_only.clone_from(&kind.read_only);
         d.word_written.clone_from(&kind.word_written);
+        if kind.one_per_owner {
+            d = d.one_per_owner(crate::module_plan::OWNER_COLUMN);
+        }
+        // A computed column was checked against the closed set of words before anything was built.
+        d.computed_actor
+            .extend(kind.computed.iter().map(|(name, _)| name.clone()));
         for (name, field_type, _) in &top.fields {
             if matches!(field_type, FieldType::Name) {
                 d.name_columns.push(crate::host::kebab(name));

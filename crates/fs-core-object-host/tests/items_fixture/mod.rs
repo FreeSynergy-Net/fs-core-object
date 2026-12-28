@@ -51,6 +51,8 @@ pub fn document(max: u32) -> KindSource {
         member: None,
         ordered_in: None,
         word_written: vec![],
+        computed: vec![],
+        one_per_owner: false,
     }
 }
 

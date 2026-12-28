@@ -1,6 +1,5 @@
 //! The rules of a part on a workflow-like kind: unique step ids, names that restrict, a one-of group, a kebab `name`, a reference column.
 #![allow(clippy::many_single_char_names)]
-
 mod support;
 
 use fs_core_object_host::{KindData, ObjectHost};
@@ -96,6 +95,8 @@ fn workflow() -> KindSource {
         member: None,
         ordered_in: None,
         word_written: vec![],
+        computed: vec![],
+        one_per_owner: false,
     }
 }
 
@@ -151,8 +152,7 @@ const TWO_STEPS: &[(&str, &str)] = &[
 
 #[tokio::test]
 async fn a_workflow_with_steps_that_name_each_other_is_made_in_one_unit() {
-    let h = host().await;
-    assert!(make(&h, TWO_STEPS).await.is_ok());
+    assert!(make(&host().await, TWO_STEPS).await.is_ok());
 }
 
 #[tokio::test]
