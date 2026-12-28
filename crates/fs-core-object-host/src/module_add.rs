@@ -41,7 +41,8 @@ impl ObjectHost {
             return Err(Refusal::BuildSlotsUsedUp);
         }
         *builds += 1;
-        let (groups, kind_steps, data) = build_module(&plans, &limits);
+        let (groups, kind_steps, mut data) = build_module(&plans, &limits);
+        crate::extends::mark_media(&mut data, kinds)?;
         let (mut tables, mut steps) = {
             let modules = self
                 .modules
