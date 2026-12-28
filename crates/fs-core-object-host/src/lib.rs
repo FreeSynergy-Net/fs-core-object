@@ -135,6 +135,7 @@ pub use content::{
     CEILING_FLOOR, CEILING_TOP, ContentFault, ContentRead, ContentStore, ContentWriter, Measured,
     MediaFinder, UNPROVEN_MEDIA_TYPE,
 };
+pub use extends::ExtendsFault;
 pub use feed::{FeedCursor, FeedEntry, FeedPage};
 pub use group_last_owner::{OtherPeople, last_owner_may_depart};
 pub use group_manage::{GroupManage, ManageDecision, ManageRights, ManagersView};
@@ -158,7 +159,6 @@ pub use module_types::Limits;
 pub use part_rules::{NamesRule, OneOfRule, PartRules};
 pub use parts::PartSpec;
 pub use ref_spec::RefSpec;
-pub use extends::ExtendsFault;
 pub use refusal::Refusal;
 pub use run_log::{MAX_OUTCOME_BYTES, RunLogSpec, StepDone, StepRow};
 #[cfg(feature = "samples")]
