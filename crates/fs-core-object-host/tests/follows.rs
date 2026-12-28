@@ -41,13 +41,13 @@ fn membership() -> KindSource {
         "Membership",
         vec![
             FieldData::required("title", FieldType::Text),
-            FieldData::required("group", FieldType::Ref),
+            FieldData::required("parent", FieldType::Ref),
         ],
     );
-    k.refs = vec![("group".into(), "Group".into())];
-    k.read_only = vec!["group".into()];
-    k.word_written = vec!["group".into()];
-    k.follows = Some("group".into());
+    k.refs = vec![("parent".into(), "Group".into())];
+    k.read_only = vec!["parent".into()];
+    k.word_written = vec!["parent".into()];
+    k.follows = Some("parent".into());
     k
 }
 
@@ -84,7 +84,7 @@ async fn a_follower_is_absent_while_its_parent_is_gone_and_shows_unchanged_after
     let g = mine.write().unwrap();
     let group = h.create("Group", &row("g"), &g, T0).await.unwrap();
     let mut given = row("m");
-    given.push(("group".to_owned(), group.id.to_string()));
+    given.push(("parent".to_owned(), group.id.to_string()));
     let member = h
         .module_write_create("Membership", &key, &given, &g, T0 + 1)
         .await
@@ -140,7 +140,7 @@ async fn the_followers_own_sight_still_applies_on_top() {
     let g = mine.write().unwrap();
     let group = h.create("Group", &row("g"), &g, T0).await.unwrap();
     let mut given = row("m");
-    given.push(("group".to_owned(), group.id.to_string()));
+    given.push(("parent".to_owned(), group.id.to_string()));
     h.module_write_create("Membership", &key, &given, &g, T0 + 1)
         .await
         .unwrap();
@@ -192,7 +192,7 @@ async fn an_append_only_part_of_a_follower_is_not_written_while_its_parent_is_go
     let g = mine.write().unwrap();
     let parent = h.create("Group", &row("g"), &g, T0).await.unwrap();
     let mut given = row("m");
-    given.push(("group".to_owned(), parent.id.to_string()));
+    given.push(("parent".to_owned(), parent.id.to_string()));
     let made = h
         .module_write_create("Membership", &key, &given, &g, T0 + 1)
         .await
