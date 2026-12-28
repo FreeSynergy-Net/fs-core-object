@@ -73,7 +73,26 @@ impl Rig {
     /// # Errors
     /// [`RigFault`] for a sheet that does not load, a store that does not open, or kinds the host refuses.
     pub async fn open(dir: &Path, ceiling: u64, now: i64) -> Result<Self, RigFault> {
+        Self::open_with(dir, &[], ceiling, now).await
+    }
+
+    /// Like [`Rig::open`], but registers the sheets of the `bases` folders first, in the order given (each folder holds its own
+    /// `commands.toml`), so a kind of the module may reference a kind a base sheet holds (for example the actor kinds). A base is
+    /// registered as a module of its own, exactly as the real host does it; nothing is ignored.
+    ///
+    /// # Errors
+    /// [`RigFault`] as [`Rig::open`], for a base folder as well.
+    pub async fn open_with(
+        dir: &Path,
+        bases: &[&Path],
+        ceiling: u64,
+        now: i64,
+    ) -> Result<Self, RigFault> {
         let sheet = load_sheet(dir)?;
+        let base_sheets = bases
+            .iter()
+            .map(|b| load_sheet(b))
+            .collect::<Result<Vec<_>, _>>()?;
         let memory = Arc::new(Memory::default());
         let store = Store::open(":memory:", 0)
             .await
@@ -85,6 +104,17 @@ impl Rig {
                 Arc::new(HeadFinder),
                 ceiling,
             );
+        for base in &base_sheets {
+            host.register_module(
+                base.module.as_str(),
+                &base.kinds,
+                &[],
+                &absent_of(base),
+                now,
+            )
+            .await
+            .map_err(|e| RigFault::Host(e.code().to_owned()))?;
+        }
         let key = host
             .register_module(
                 sheet.module.as_str(),
