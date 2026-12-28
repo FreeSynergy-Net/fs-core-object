@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::Mutex;
 
-use fs_core_object_text::TextId;
+use fs_core_object_text::{TEXT_MAX_BYTES, TextId};
 use fs_object_language_tag::Language as Tag;
 
 use crate::Mf2Texts;
@@ -15,17 +15,40 @@ use crate::backend::Compiled;
 use crate::date_data::registry_for;
 use crate::texts;
 
-/// The longest message taken, in bytes: the longest multi-line text object (65 536 characters, at most four bytes each). Imported texts are untrusted, so
-/// a longer one is refused BEFORE it reaches the compiler of `mf2`.
-pub const MESSAGE_MAX_BYTES: usize = 4 * 65_536;
+/// The longest message taken, in bytes: the bound of one stored text, [`TEXT_MAX_BYTES`] (one bound, the other derived, so a message that
+/// passes here also fits a text object). Imported texts are untrusted, so a longer one is refused BEFORE it reaches the compiler of `mf2`.
+pub const MESSAGE_MAX_BYTES: usize = TEXT_MAX_BYTES;
 
-/// A message that is blank, too long or is no `MessageFormat` 2 message.
+/// Why a message was not taken.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct MessageRefused;
+pub enum MessageRefused {
+    /// The text is empty or only blanks.
+    Blank,
+    /// The text is longer than [`MESSAGE_MAX_BYTES`].
+    TooLong,
+    /// The text is no `MessageFormat` 2 message.
+    NotMf2,
+}
+
+impl MessageRefused {
+    /// The stable code of the refusal.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Blank => "message-blank",
+            Self::TooLong => "message-too-long",
+            Self::NotMf2 => "message-not-mf2",
+        }
+    }
+}
 
 impl fmt::Display for MessageRefused {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("not a MessageFormat 2 message")
+        f.write_str(match self {
+            Self::Blank => "the message is blank",
+            Self::TooLong => "the message is too long",
+            Self::NotMf2 => "not a MessageFormat 2 message",
+        })
     }
 }
 
@@ -38,10 +61,14 @@ impl Mf2Texts {
     /// [`MessageRefused`] for a blank text, one longer than [`MESSAGE_MAX_BYTES`], or one that is no `MessageFormat` 2 message.
     pub fn message(language: &Tag, id: &TextId, written: &str) -> Result<Self, MessageRefused> {
         let tag = language.as_str().to_owned();
-        if written.trim().is_empty() || written.len() > MESSAGE_MAX_BYTES {
-            return Err(MessageRefused);
+        if written.trim().is_empty() {
+            return Err(MessageRefused::Blank);
         }
-        let compiled = mf2::compile_str(written, &tag).map_err(|_| MessageRefused)?;
+        if written.len() > MESSAGE_MAX_BYTES {
+            return Err(MessageRefused::TooLong);
+        }
+        let compiled =
+            mf2::compile_str(written, &tag).map_err(|_| MessageRefused::NotMf2)?;
         let key = id.as_str().to_owned();
         Ok(Self {
             chain: vec![texts::Language {
