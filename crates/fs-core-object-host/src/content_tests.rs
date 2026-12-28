@@ -166,7 +166,7 @@ const DOMAIN: Domain = Domain::new(
     &[FILE],
     &[Step::Create(&[FILE])],
 );
-const T0: i64 = 1_794_823_200_000;
+pub(crate) const T0: i64 = 1_794_823_200_000;
 
 pub(crate) async fn file_host() -> (ObjectHost, Arc<Memory>) {
     let memory = Arc::new(Memory::default());
