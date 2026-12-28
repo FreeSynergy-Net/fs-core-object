@@ -47,7 +47,7 @@ impl ContentWriter for Open {
     }
 }
 
-pub struct Wrapper(Arc<Memory>);
+pub struct Wrapper(pub Arc<Memory>);
 
 impl ContentStore for Wrapper {
     fn begin(&self) -> Result<Box<dyn ContentWriter>, ContentFault> {
