@@ -2,10 +2,11 @@
 
 mod support;
 
+use fs_core_contract::Acting;
 use fs_core_object_host::{KindData, ObjectHost};
 use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, Sees, WordSet};
 use fs_objects::Store;
-use support::{As, me};
+use support::{As, call, me, run_call};
 
 const T0: i64 = 1_794_823_200_000;
 
@@ -149,4 +150,70 @@ async fn the_title_may_come_only_from_the_parent_and_a_title_no_ancestor_has_is_
     let none = [bare, kind("Child", &["Bare"], &[])];
     let refused = h.register_module("m-bare", &none, T0).await.unwrap_err();
     assert_eq!(refused.code(), "field-missing");
+}
+
+#[tokio::test]
+async fn the_measured_fields_of_the_media_base_are_read_only_through_a_child_kind() {
+    let h = host().await;
+    let mut picture = kind("Picture", &["ImageObject"], &[]);
+    picture.title = "name".into();
+    h.register_module("pictures", &[picture], T0).await.unwrap();
+    let made = h
+        .create_as("Picture", &given(&[("name", "a")]), 1, T0 + 1)
+        .await
+        .expect("a picture with only its name is made");
+    for measured in ["size", "digest", "media-type"] {
+        // A person: create and update refuse the measured field.
+        let created = h
+            .create_as(
+                "Picture",
+                &given(&[("name", "b"), (measured, "1")]),
+                1,
+                T0 + 2,
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(created.code(), "field-read-only", "create {measured}");
+        let person = me(1);
+        let grant = person.write().unwrap();
+        let updated = h
+            .update(
+                "Picture",
+                made.id,
+                made.revision,
+                &given(&[(measured, "1")]),
+                &grant,
+                T0 + 3,
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(updated.code(), "field-read-only", "update {measured}");
+        // A run of the person: the same refusal.
+        let run = run_call(1, Acting::Person, 1);
+        let grant = run.write().unwrap();
+        let by_run = h
+            .create(
+                "Picture",
+                &given(&[("name", "c"), (measured, "1")]),
+                &grant,
+                T0 + 4,
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(by_run.code(), "field-read-only", "run {measured}");
+        // A bot (an AI): refused too, whatever the reason.
+        let bot = call(1, Acting::Ai, None, true);
+        let grant = bot.write().unwrap();
+        assert!(
+            h.create(
+                "Picture",
+                &given(&[("name", "d"), (measured, "1")]),
+                &grant,
+                T0 + 5
+            )
+            .await
+            .is_err(),
+            "bot {measured}"
+        );
+    }
 }
