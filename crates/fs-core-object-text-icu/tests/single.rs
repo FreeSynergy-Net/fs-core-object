@@ -36,12 +36,12 @@ fn a_blank_or_broken_message_is_refused() {
     let de = Language::parse("de").unwrap();
     assert!(matches!(
         Mf2Texts::message(&de, &id(), "  "),
-        Err(MessageRefused)
+        Err(MessageRefused::Blank)
     ));
     let broken = FILES.replace("{{{$n} Datei}}", "{{{$n} Datei");
     assert!(matches!(
         Mf2Texts::message(&de, &id(), &broken),
-        Err(MessageRefused)
+        Err(MessageRefused::NotMf2)
     ));
 }
 
@@ -51,10 +51,17 @@ fn a_message_over_the_byte_bound_is_refused_before_it_is_compiled() {
     let long = format!("{{{{{}}}}}", "a".repeat(MESSAGE_MAX_BYTES));
     assert!(matches!(
         Mf2Texts::message(&de, &id(), &long),
-        Err(MessageRefused)
+        Err(MessageRefused::TooLong)
     ));
     // exactly at the bound is still taken (a valid message of that size)
     let fits = format!("{{{{{}}}}}", "a".repeat(MESSAGE_MAX_BYTES - 4));
     assert_eq!(fits.len(), MESSAGE_MAX_BYTES);
     assert!(Mf2Texts::message(&de, &id(), &fits).is_ok());
+}
+
+#[test]
+fn every_refusal_has_its_own_stable_code() {
+    assert_eq!(MessageRefused::Blank.code(), "message-blank");
+    assert_eq!(MessageRefused::TooLong.code(), "message-too-long");
+    assert_eq!(MessageRefused::NotMf2.code(), "message-not-mf2");
 }
