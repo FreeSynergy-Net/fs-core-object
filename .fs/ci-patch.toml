@@ -7,6 +7,7 @@ fs-core-value = { git = "https://github.com/FreeSynergy-Net/fs-core-registry", r
 fs-core-time = { git = "https://github.com/FreeSynergy-Net/fs-core-registry", rev = "d17fbc62628d60e324f668cc704035f4ab375ca7" }
 fs-core-command = { git = "https://github.com/FreeSynergy-Net/fs-core-registry", rev = "d17fbc62628d60e324f668cc704035f4ab375ca7" }
 fs-core-code = { git = "https://github.com/FreeSynergy-Net/fs-core-registry", rev = "d17fbc62628d60e324f668cc704035f4ab375ca7" }
+fs-core-registry = { git = "https://github.com/FreeSynergy-Net/fs-core-registry", rev = "d17fbc62628d60e324f668cc704035f4ab375ca7" }
 
 # The 0.3.0 line of the registry crates (the connector and door crates of C1 still require ^0.3.0): v0.3.0 = 307b57b0, under other keys.
 fs-core-value-v030 = { git = "https://github.com/FreeSynergy-Net/fs-core-registry", rev = "307b57b0a4090f218ca22a9abd70c81dca482e3b", package = "fs-core-value" }
