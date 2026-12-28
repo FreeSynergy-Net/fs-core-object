@@ -9,7 +9,6 @@ use fs_format_fsp::{
 use fs_object::Place;
 use fs_objects::Store;
 use support::{As, me};
-
 const T0: i64 = 1_794_823_200_000;
 
 fn workflow() -> KindSource {
@@ -97,6 +96,7 @@ fn workflow() -> KindSource {
         computed: vec![],
         one_per_owner: false,
         on_gone: vec![],
+        follows: None,
     }
 }
 

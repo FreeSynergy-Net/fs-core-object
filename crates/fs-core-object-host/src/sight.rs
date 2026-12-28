@@ -23,6 +23,8 @@ pub(crate) fn sees_all(spec: &KindData) -> bool {
 pub(crate) struct Seen {
     asker: String,
     shared: Vec<String>,
+    /// The kinds that follow a parent: their records are seen only while the parent is live and seen (see `follows.rs`).
+    followers: Vec<(String, String, crate::follows::Follows)>,
 }
 
 impl Seen {
@@ -40,6 +42,14 @@ impl Seen {
                 .filter(|k| sees_all(k))
                 .map(|k| k.kind.clone())
                 .collect(),
+            followers: specs
+                .iter()
+                .filter_map(|k| {
+                    k.follows
+                        .clone()
+                        .map(|f| (k.kind.clone(), k.table.name.to_owned(), f))
+                })
+                .collect(),
         }
     }
 
@@ -48,6 +58,7 @@ impl Seen {
         Self {
             asker: person.id.canonical(),
             shared: Vec::new(),
+            followers: Vec::new(),
         }
     }
 
@@ -59,15 +70,22 @@ impl Seen {
     /// The same condition for the envelope aliased `alias` (a sub-query over the same kind).
     pub(crate) fn clause_on(&self, alias: &str) -> (String, Vec<Value>) {
         let owner = text(&self.asker);
-        if self.shared.is_empty() {
-            return (format!(" AND {alias}.attributed_to_id = ?"), vec![owner]);
+        let (mut sql, mut values) = if self.shared.is_empty() {
+            (format!(" AND {alias}.attributed_to_id = ?"), vec![owner])
+        } else {
+            let marks = vec!["?"; self.shared.len()].join(",");
+            let mut values = vec![owner];
+            values.extend(self.shared.iter().map(|k| text(k)));
+            (
+                format!(" AND ({alias}.attributed_to_id = ? OR {alias}.type IN ({marks}))"),
+                values,
+            )
+        };
+        for (kind, table, follows) in &self.followers {
+            let (rule, more) = follows.clause(alias, kind, table, &self.asker);
+            sql.push_str(&rule);
+            values.extend(more);
         }
-        let marks = vec!["?"; self.shared.len()].join(",");
-        let mut values = vec![owner];
-        values.extend(self.shared.iter().map(|k| text(k)));
-        (
-            format!(" AND ({alias}.attributed_to_id = ? OR {alias}.type IN ({marks}))"),
-            values,
-        )
+        (sql, values)
     }
 }

@@ -35,6 +35,7 @@ fn profile() -> KindSource {
         computed: vec![("describes".into(), ComputedWord::Actor)],
         one_per_owner: true,
         on_gone: vec![],
+        follows: None,
     }
 }
 

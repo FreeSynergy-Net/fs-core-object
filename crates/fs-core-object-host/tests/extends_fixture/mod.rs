@@ -28,6 +28,7 @@ pub fn kind(name: &str, parents: &[&str], own: &[&str]) -> KindSource {
         computed: vec![],
         one_per_owner: false,
         on_gone: vec![],
+        follows: None,
         sees: Sees::Owner,
         sets: vec![WordSet::Records],
         ai_access: AiAccess::No,

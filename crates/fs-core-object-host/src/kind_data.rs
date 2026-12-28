@@ -69,6 +69,9 @@ pub struct KindData {
     /// Reference fields (kebab) that read as EMPTY when their target is not live or not seen by the asker (`on_gone = "clear"`). The value
     /// is still checked when it is written; the stored id stays (a restored target shows again) and the record itself stays live.
     pub on_gone_clear: Vec<String>,
+    /// The record FOLLOWS its parent (`follows = true` on a required, read-only reference of the same module): it is absent from every read
+    /// while its parent is trashed, purged or not seen, and no word writes it meanwhile (see `follows.rs`).
+    pub follows: Option<crate::follows::Follows>,
 }
 
 impl KindData {
@@ -105,6 +108,7 @@ impl KindData {
             computed_actor: Vec::new(),
             one_per_owner: None,
             on_gone_clear: Vec::new(),
+            follows: None,
         }
     }
 

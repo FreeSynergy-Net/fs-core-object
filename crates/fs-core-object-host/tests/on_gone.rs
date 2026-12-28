@@ -34,6 +34,7 @@ fn kind(name: &str, fields: Vec<FieldData>) -> KindSource {
         computed: Vec::<(String, ComputedWord)>::new(),
         one_per_owner: false,
         on_gone: vec![],
+        follows: None,
     }
 }
 
