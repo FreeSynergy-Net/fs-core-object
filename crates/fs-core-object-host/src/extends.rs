@@ -1,0 +1,115 @@
+//! `extends`: a kind takes the fields of its ONE parent, parent first. The parent is a kind of the same sheet or a base kind of the host
+//! (the media parents, `media_base.toml`). Rights never inherit: only fields, the read-only list and the reference targets come from a
+//! parent; the sets, `sees`, the AI ceiling and the words stay those of the kind's own sheet.
+//!
+//! Pattern: Template (the one resolution every registration runs before the plan is made).
+
+use std::sync::OnceLock;
+
+use fs_format_fsp::KindSource;
+
+use crate::Refusal;
+
+/// The base sheet of the media parents, as shipped in this crate.
+const MEDIA_BASE: &str = include_str!("media_base.toml");
+
+/// The base kinds of the host, read once with the same sheet reader as a module sheet. A base sheet that does not read is a refusal of
+/// the host's start (`base-sheet-unreadable`), never a silent empty set.
+///
+/// # Errors
+/// [`Refusal::BaseSheetUnreadable`].
+pub(crate) fn base_kinds() -> Result<&'static [KindSource], Refusal> {
+    static BASE: OnceLock<Result<Vec<KindSource>, String>> = OnceLock::new();
+    match BASE.get_or_init(|| {
+        fs_format_fsp::parse_module(MEDIA_BASE)
+            .map(|sheet| sheet.kinds)
+            .map_err(|e| e.to_string())
+    }) {
+        Ok(kinds) => Ok(kinds),
+        Err(text) => Err(Refusal::BaseSheetUnreadable(text.clone())),
+    }
+}
+
+/// `kinds` with every `extends` resolved: the fields of the chain parent first, then the kind's own; the read-only names and the reference
+/// targets of the chain are carried. A kind without `extends` is returned as it is.
+///
+/// # Errors
+/// [`Refusal::ParentMany`] (two names), [`Refusal::ParentUnknown`] (no kind of the sheet or the base has the name),
+/// [`Refusal::ParentCycle`], [`Refusal::FieldRedeclared`] (a field of the chain or the kind has a name that an ancestor has), and the
+/// refusal of an unreadable base sheet.
+pub(crate) fn resolve(kinds: &[KindSource]) -> Result<Vec<KindSource>, Refusal> {
+    // A sheet without `extends` never reads the base sheet.
+    let base: &[KindSource] = if kinds.iter().any(|k| !k.extends.is_empty()) {
+        base_kinds()?
+    } else {
+        &[]
+    };
+    kinds
+        .iter()
+        .map(|kind| resolve_one(kind, kinds, base))
+        .collect()
+}
+
+fn find<'a>(
+    object: &str,
+    sheet: &'a [KindSource],
+    base: &'a [KindSource],
+) -> Option<&'a KindSource> {
+    sheet.iter().chain(base.iter()).find(|k| k.kind == object)
+}
+
+fn resolve_one(
+    kind: &KindSource,
+    sheet: &[KindSource],
+    base: &[KindSource],
+) -> Result<KindSource, Refusal> {
+    if kind.extends.is_empty() {
+        return Ok(kind.clone());
+    }
+    if kind.extends.len() > 1 {
+        return Err(Refusal::ParentMany(kind.kind.clone()));
+    }
+    // The chain from the nearest parent to the root.
+    let mut chain: Vec<&KindSource> = Vec::new();
+    let mut seen = vec![kind.kind.as_str()];
+    let mut next = kind.extends.first().cloned();
+    while let Some(name) = next {
+        let parent =
+            find(&name, sheet, base).ok_or_else(|| Refusal::ParentUnknown(name.clone()))?;
+        if seen.contains(&parent.kind.as_str()) {
+            return Err(Refusal::ParentCycle(kind.kind.clone()));
+        }
+        seen.push(parent.kind.as_str());
+        if parent.extends.len() > 1 {
+            return Err(Refusal::ParentMany(parent.kind.clone()));
+        }
+        next = parent.extends.first().cloned();
+        chain.push(parent);
+    }
+    let mut out = kind.clone();
+    out.extends = Vec::new();
+    let mut fields = Vec::new();
+    let mut read_only = Vec::new();
+    let mut refs = Vec::new();
+    for ancestor in chain.iter().rev() {
+        fields.extend(ancestor.fields.iter().cloned());
+        read_only.extend(ancestor.read_only.iter().cloned());
+        refs.extend(ancestor.refs.iter().cloned());
+    }
+    fields.extend(kind.fields.iter().cloned());
+    read_only.extend(kind.read_only.iter().cloned());
+    refs.extend(kind.refs.iter().cloned());
+    for (i, field) in fields.iter().enumerate() {
+        let name = field.name.to_ascii_lowercase();
+        if fields[..i]
+            .iter()
+            .any(|f| f.name.to_ascii_lowercase() == name)
+        {
+            return Err(Refusal::FieldRedeclared(field.name.clone()));
+        }
+    }
+    out.fields = fields;
+    out.read_only = read_only;
+    out.refs = refs;
+    Ok(out)
+}
