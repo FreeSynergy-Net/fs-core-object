@@ -4,6 +4,9 @@
 //! An absent target and a target the asker may not see are ONE state with ONE word, [`DANGLING`]: the reader learns nothing about whether the
 //! target exists, and a link never carries a field of its target. Sight is judged again at every read.
 //!
+//! A reference field with `on_gone = "clear"` is checked when it is written like any reference, and reads as EMPTY (not `dangling`) when its
+//! target is gone or unseen.
+//!
 //! Pattern: Resolver over a read (the same sight clause as every read, applied to the target's kind).
 
 use fs_core_value::PersonRef;
@@ -25,15 +28,19 @@ impl ObjectHost {
         asker: &PersonRef,
         values: &mut [(String, String)],
     ) -> Result<(), Refusal> {
-        if spec.links.is_empty() {
+        if spec.links.is_empty() && spec.on_gone_clear.is_empty() {
             return Ok(());
         }
         for (name, value) in values.iter_mut() {
-            if !spec.links.contains(name) {
+            let is_link = spec.links.contains(name);
+            let clears = spec.on_gone_clear.contains(name);
+            if !is_link && !clears {
                 continue;
             }
+            // A link shows `dangling`; a reference that clears when its target is gone shows nothing (a stored id stays for a restore).
+            let gone = if is_link { DANGLING } else { "" };
             let Some(declared) = spec.refs.iter().find(|r| &r.field == name) else {
-                DANGLING.clone_into(value);
+                gone.clone_into(value);
                 continue;
             };
             let seen = match (parse_id(value), self.kind(&declared.target)) {
@@ -49,7 +56,7 @@ impl ObjectHost {
                 _ => false,
             };
             if !seen {
-                DANGLING.clone_into(value);
+                gone.clone_into(value);
             }
         }
         Ok(())

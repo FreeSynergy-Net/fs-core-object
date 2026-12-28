@@ -1,7 +1,6 @@
 //! The rules of a part on a workflow-like kind: unique step ids, names that restrict, a one-of group, a kebab `name`, a reference column.
 #![allow(clippy::many_single_char_names)]
 mod support;
-
 use fs_core_object_host::{KindData, ObjectHost};
 use fs_core_value::ObjectId;
 use fs_format_fsp::{
@@ -97,6 +96,7 @@ fn workflow() -> KindSource {
         word_written: vec![],
         computed: vec![],
         one_per_owner: false,
+        on_gone: vec![],
     }
 }
 

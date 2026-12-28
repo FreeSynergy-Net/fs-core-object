@@ -74,6 +74,7 @@ mod module_create;
 mod module_hist;
 mod module_key;
 mod module_plan;
+mod module_sheet_keys;
 mod module_types;
 mod module_write;
 pub mod offer;

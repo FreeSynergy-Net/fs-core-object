@@ -99,7 +99,7 @@ pub(crate) fn build_table_with(plan: &Plan, fields: &[(String, FieldType, bool)]
         indexes.push(leak(sql.into_boxed_str()));
     }
     if plan.owner_slot {
-        let column = crate::module_plan::OWNER_COLUMN;
+        let column = crate::module_sheet_keys::OWNER_COLUMN;
         let sql = format!(
             "CREATE UNIQUE INDEX {0}_owner_unique ON {0} ({column})",
             plan.name
@@ -131,8 +131,10 @@ pub(crate) fn build_module(
         let mut d = KindData::new(&kind.kind, table, &title).version(kind.version);
         d.read_only.clone_from(&kind.read_only);
         d.word_written.clone_from(&kind.word_written);
+        d.on_gone_clear
+            .extend(kind.on_gone.iter().map(|(name, _)| name.clone()));
         if kind.one_per_owner {
-            d = d.one_per_owner(crate::module_plan::OWNER_COLUMN);
+            d = d.one_per_owner(crate::module_sheet_keys::OWNER_COLUMN);
         }
         // A computed column was checked against the closed set of words before anything was built.
         d.computed_actor
