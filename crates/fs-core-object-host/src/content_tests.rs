@@ -272,6 +272,9 @@ async fn b4_a_digest_no_record_holds_is_released_and_a_kind_without_content_fiel
         .await
         .unwrap();
     assert_eq!(h.content_references(measured.digest()).await.unwrap(), 0);
+    // stored bytes are pinned until a record holds them (b5): the pin has to run out first
+    assert!(!h.release_content(measured.digest()).await.unwrap());
+    h.expire_pin(measured.digest());
     assert!(h.release_content(measured.digest()).await.unwrap());
     assert!(memory.0.lock().unwrap().is_empty());
     let err = h
