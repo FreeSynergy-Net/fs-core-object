@@ -1,6 +1,6 @@
 //! Pattern: none (test). `with_week_start` sets, replaces and removes the `fw` keyword and keeps the rest of the tag.
 
-use fs_object_text::{WEEK_START_CHOICES, with_week_start};
+use fs_core_object_text::{WEEK_START_CHOICES, with_week_start};
 use fs_object_language_tag::Language;
 
 fn set(tag: &str, choice: &str) -> String {

@@ -1,5 +1,5 @@
 [package]
-name = "fs-object-text"
+name = "fs-core-object-text"
 description = "The words of FreeSynergy: the language chain, TextId, Args, the Words trait, Said, the date-names trait and the week start"
 version.workspace = true
 edition.workspace = true
