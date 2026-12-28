@@ -38,6 +38,7 @@ pub fn check_kinds(kinds: &[KindData]) -> Result<(), Refusal> {
         computed_ok(k)?;
         content_fields_ok(k)?;
     }
+    crate::one_per_owner::check(kinds)?;
     crate::members::check(kinds)?;
     crate::group_spec::check(kinds)?;
     crate::layer::check(kinds)

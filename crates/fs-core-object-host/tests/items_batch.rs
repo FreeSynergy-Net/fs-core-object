@@ -112,9 +112,7 @@ async fn host() -> ObjectHost {
         Vec::<KindData>::new(),
     )
     .unwrap();
-    h.register_module("flows", &[workflow()], &[], &[], 0)
-        .await
-        .unwrap();
+    h.register_plain("flows", &[workflow()], 0).await.unwrap();
     h
 }
 

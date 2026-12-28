@@ -11,6 +11,13 @@ use fs_objects::read::Cursor;
 pub use door::{call, call_as, me, person, run_call, run_call_as};
 
 pub trait As {
+    /// `register_module` of a sheet without run logs and without absent functions.
+    async fn register_plain(
+        &self,
+        module: &str,
+        kinds: &[fs_format_fsp::KindSource],
+        now: i64,
+    ) -> Result<fs_core_object_host::ModuleKey, Refusal>;
     async fn create_as(
         &self,
         kind: &str,
@@ -28,6 +35,15 @@ pub trait As {
 }
 
 impl As for ObjectHost {
+    async fn register_plain(
+        &self,
+        module: &str,
+        kinds: &[fs_format_fsp::KindSource],
+        now: i64,
+    ) -> Result<fs_core_object_host::ModuleKey, Refusal> {
+        self.register_module(module, kinds, &[], &[], now).await
+    }
+
     async fn create_as(
         &self,
         kind: &str,

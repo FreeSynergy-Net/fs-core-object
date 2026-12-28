@@ -188,3 +188,46 @@ async fn another_persons_record_is_unseen_and_a_stale_revision_is_changed() {
         .await;
     assert_eq!(r.unwrap_err().code(), "changed");
 }
+
+#[tokio::test]
+async fn no_other_trusted_path_writes_a_computed_column_and_a_computed_column_must_be_word_written()
+{
+    let (h, key) = setup().await;
+    // The machine seat of `module_create` is trusted for every `word_written` column, but never for a computed one.
+    let seat = call(3, Acting::Machine, None, true);
+    let g = seat.write().unwrap();
+    let r = h
+        .module_create(
+            "Profile",
+            &key,
+            &given(&[("title", "x"), ("describes", "someone-else")]),
+            &g,
+            T0,
+        )
+        .await;
+    assert_eq!(r.unwrap_err().code(), "computed-column-given");
+    h.module_create("Profile", &key, &given(&[("title", "y")]), &g, T0)
+        .await
+        .unwrap();
+    // The generic create names the column read-only or given: refused too.
+    let mine = me(1);
+    let r = h
+        .create(
+            "Profile",
+            &given(&[("title", "z"), ("describes", "me")]),
+            &mine.write().unwrap(),
+            T0,
+        )
+        .await;
+    assert_eq!(r.unwrap_err().code(), "computed-column-given");
+    // A computed column that is not `word_written` is refused when the host is built.
+    let store = Store::open(":memory:", 0).await.unwrap();
+    store.register_domain(&DOMAIN, 0).await.unwrap();
+    let bad = KindData::new("Profile", &PROFILE, "title")
+        .read_only(&["describes"])
+        .computed_actor(&["describes"]);
+    match ObjectHost::new(store, vec![bad]) {
+        Err(e) => assert_eq!(e.code(), "computed-invalid"),
+        Ok(_) => panic!("a computed column that is not word_written was accepted"),
+    }
+}

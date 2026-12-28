@@ -99,6 +99,10 @@ pub enum Refusal {
     ComputedColumnGiven(String),
     /// A column that the host filled from the stamp when the record was made is never written again.
     ComputedColumnSet(String),
+    /// The kind's `one_per_owner` column is missing, mistyped, not read-only or has no unique index over it.
+    OnePerOwnerWrong(String),
+    /// The owner holds a record of this kind already (a trashed one keeps the slot until it is purged).
+    OnePerOwnerTaken,
     /// The state a run was asked to take is not one of its states.
     RunStateUnknown,
     /// The state of a run never goes back.

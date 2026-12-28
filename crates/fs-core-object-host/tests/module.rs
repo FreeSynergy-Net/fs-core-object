@@ -103,9 +103,7 @@ fn tasks() -> KindSource {
 #[tokio::test]
 async fn a_module_from_its_sheet_is_served_and_a_second_module_refers_to_the_first() {
     let h = empty_host().await;
-    h.register_module("notes", &[notes()], &[], &[], 0)
-        .await
-        .unwrap();
+    h.register_plain("notes", &[notes()], 0).await.unwrap();
     let note = h
         .create_as(
             "Note",
@@ -143,9 +141,7 @@ async fn a_module_from_its_sheet_is_served_and_a_second_module_refers_to_the_fir
         .await;
     assert_eq!(bad.unwrap_err().code(), "value-invalid");
     // One more module, with no change of the core: its record refers to the first module's record through the shared objects table.
-    h.register_module("tasks", &[tasks()], &[], &[], 0)
-        .await
-        .unwrap();
+    h.register_plain("tasks", &[tasks()], 0).await.unwrap();
     let id = note.id.to_string();
     let task = h
         .create_as("Task", &fields(&[("title", "do it"), ("note", &id)]), 1, T0)
@@ -183,26 +179,22 @@ async fn a_name_that_is_not_lower_snake_case_or_a_reserved_prefix_builds_nothing
         ("Bad Module", notes()),
     ];
     for (module, sheet) in cases {
-        let r = h.register_module(module, &[sheet], &[], &[], 0).await;
+        let r = h.register_plain(module, &[sheet], 0).await;
         assert!(r.is_err(), "{module}");
     }
     // Nothing of the refused tries is served or registered: the same module can still be registered with a good sheet.
     assert_eq!(h.kind_version("Note"), None);
-    h.register_module("notes", &[notes()], &[], &[], 0)
-        .await
-        .unwrap();
+    h.register_plain("notes", &[notes()], 0).await.unwrap();
 }
 
 #[tokio::test]
 async fn a_module_kind_or_table_that_exists_is_refused() {
     let h = empty_host().await;
-    h.register_module("notes", &[notes()], &[], &[], 0)
-        .await
-        .unwrap();
-    let twice = h.register_module("notes", &[notes()], &[], &[], 0).await;
+    h.register_plain("notes", &[notes()], 0).await.unwrap();
+    let twice = h.register_plain("notes", &[notes()], 0).await;
     assert_eq!(twice.unwrap_err().code(), "module-exists");
     // Another module may not bring a kind of the same name.
-    let again = h.register_module("other", &[notes()], &[], &[], 0).await;
+    let again = h.register_plain("other", &[notes()], 0).await;
     assert_eq!(again.unwrap_err().code(), "kind-exists");
     assert_eq!(h.kind_version("Note"), Some(1));
 }
@@ -222,13 +214,11 @@ async fn a_host_registers_only_so_many_modules_and_a_refused_try_leaves_no_trace
         ..base()
     };
     for n in 0..max {
-        h.register_module(&format!("mod{n}"), &[tiny(n)], &[], &[], 0)
+        h.register_plain(&format!("mod{n}"), &[tiny(n)], 0)
             .await
             .unwrap();
     }
-    let over = h
-        .register_module("modover", &[tiny(max)], &[], &[], 0)
-        .await;
+    let over = h.register_plain("modover", &[tiny(max)], 0).await;
     assert_eq!(over.unwrap_err().code(), "build-slots-used-up");
     assert_eq!(h.kind_version(&format!("Kind{max}")), None);
 }
@@ -243,31 +233,25 @@ async fn a_read_only_or_refs_entry_that_names_no_field_is_refused_and_nothing_is
     let mut misspelled = notes();
     misspelled.read_only = vec!["tilte".into()];
     assert_eq!(
-        code(h.register_module("notes", &[misspelled], &[], &[], 0).await),
+        code(h.register_plain("notes", &[misspelled], 0).await),
         "sheet-entry-unknown"
     );
     let mut ref_on_text = notes();
     ref_on_text.refs.push(("body".into(), "Note".into()));
     assert_eq!(
-        code(
-            h.register_module("notes", &[ref_on_text], &[], &[], 0)
-                .await
-        ),
+        code(h.register_plain("notes", &[ref_on_text], 0).await),
         "sheet-entry-unknown"
     );
     let mut ref_without_entry = notes();
     ref_without_entry.refs.clear();
     assert_eq!(
-        code(
-            h.register_module("notes", &[ref_without_entry], &[], &[], 0)
-                .await
-        ),
+        code(h.register_plain("notes", &[ref_without_entry], 0).await),
         "sheet-entry-unknown"
     );
     // a row of a part may be named by number or for every row
     let mut ok = notes();
     ok.read_only = vec!["step-*-label".into(), "step-2-label".into()];
-    assert!(h.register_module("notes", &[ok], &[], &[], 0).await.is_ok());
+    assert!(h.register_plain("notes", &[ok], 0).await.is_ok());
 }
 
 #[tokio::test]
@@ -276,18 +260,14 @@ async fn a_flag_that_is_no_bool_field_of_the_kind_is_refused() {
     let mut kind = notes();
     kind.sees = Sees::Flag("body".into());
     assert_eq!(
-        code(h.register_module("notes", &[kind], &[], &[], 0).await),
+        code(h.register_plain("notes", &[kind], 0).await),
         "sheet-entry-unknown"
     );
     let mut kind = notes();
     kind.fields
         .push(FieldData::optional("published", FieldType::Bool));
     kind.sees = Sees::Flag("published".into());
-    assert!(
-        h.register_module("notes", &[kind], &[], &[], 0)
-            .await
-            .is_ok()
-    );
+    assert!(h.register_plain("notes", &[kind], 0).await.is_ok());
 }
 
 #[tokio::test]
@@ -295,31 +275,21 @@ async fn a_reference_to_a_kind_that_is_neither_in_the_sheet_nor_registered_is_re
  {
     let h = empty_host().await;
     assert_eq!(
-        code(h.register_module("tasks", &[tasks()], &[], &[], 0).await),
+        code(h.register_plain("tasks", &[tasks()], 0).await),
         "reference-target-unknown"
     );
     assert_eq!(h.kind_version("Task"), None);
-    h.register_module("notes", &[notes()], &[], &[], 0)
-        .await
-        .unwrap();
-    assert!(
-        h.register_module("tasks", &[tasks()], &[], &[], 0)
-            .await
-            .is_ok()
-    );
+    h.register_plain("notes", &[notes()], 0).await.unwrap();
+    assert!(h.register_plain("tasks", &[tasks()], 0).await.is_ok());
 }
 
 #[tokio::test]
 async fn the_person_module_registers_under_its_own_name() {
     let h = empty_host().await;
-    assert!(
-        h.register_module("person", &[notes()], &[], &[], 0)
-            .await
-            .is_ok()
-    );
+    assert!(h.register_plain("person", &[notes()], 0).await.is_ok());
     // the core domains stay reserved
     for core in ["object", "activity", "setting", "fs"] {
-        let r = h.register_module(core, &[tasks()], &[], &[], 0).await;
+        let r = h.register_plain(core, &[tasks()], 0).await;
         assert_eq!(r.unwrap_err().code(), "column-name-invalid", "{core}");
     }
 }
