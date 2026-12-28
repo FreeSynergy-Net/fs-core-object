@@ -29,6 +29,7 @@ impl ObjectHost {
     ) -> Result<Created, Refusal> {
         let spec = self.kind(kind)?;
         let actor = caller::person(grant.call())?;
+        self.follower_guard(&spec, record, &actor).await?;
         let part_spec = spec
             .parts
             .iter()

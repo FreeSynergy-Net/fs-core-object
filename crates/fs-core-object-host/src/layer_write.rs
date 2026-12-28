@@ -40,7 +40,7 @@ impl ObjectHost {
         actor: &PersonRef,
     ) -> Result<(), Refusal> {
         // A follower is not written while its parent is gone (`follows.rs`).
-        self.follower_guard(spec, id).await?;
+        self.follower_guard(spec, id, actor).await?;
         let Some(l) = &spec.layered else {
             return Ok(());
         };

@@ -54,25 +54,94 @@ impl Follows {
 }
 
 impl ObjectHost {
-    /// Refuses a write of the record `id` of a follower kind while its parent is gone (`record-unseen`); any other kind passes. The owner of
-    /// the follower is the one who writes, so the parent is judged live only (the word's own owner check answers for the rest).
+    /// Refuses a write of the record `id` of a follower kind unless its parent is live AND seen by `actor` (the same condition as the read
+    /// clause; `record-unseen`, one answer with an absent record); any other kind passes.
     pub(crate) async fn follower_guard(
         &self,
         spec: &KindData,
         id: ObjectId,
+        actor: &fs_core_value::PersonRef,
     ) -> Result<(), Refusal> {
         let Some(f) = &spec.follows else {
             return Ok(());
         };
-        let sql = format!(
-            "SELECT 1 FROM {} t JOIN objects p ON p.id = t.{} WHERE t.object = ? AND p.type = ? AND p.deleted IS NULL",
-            spec.table.name, f.column
-        );
+        let (clause, values) = f.clause("o", &spec.kind, spec.table.name, &actor.id.canonical());
+        let sql = format!("SELECT 1 FROM objects o WHERE o.id = ? AND o.type = ?{clause}");
+        let mut params = vec![id_value(id), text(&spec.kind)];
+        params.extend(values);
         let c = self.store.read().await;
-        let rows = c.query(&sql, vec![id_value(id), text(&f.parent)]).await?;
-        if rows.is_empty() {
+        if c.query(&sql, params).await?.is_empty() {
             return Err(Refusal::RecordUnseen);
         }
         Ok(())
+    }
+}
+
+/// A kind that follows its parent is a plain record kind: members, groups, shelves and run logs have their own writers that do not pass
+/// the write guard, so the combination is refused when the kind is registered.
+///
+/// # Errors
+/// [`Refusal::FollowsKindWrong`] naming the kind.
+pub(crate) fn check(kinds: &[KindData]) -> Result<(), Refusal> {
+    for k in kinds {
+        let plain =
+            k.members.is_none() && k.group.is_none() && k.layered.is_none() && k.run_log.is_none();
+        if k.follows.is_some() && !plain {
+            return Err(Refusal::FollowsKindWrong(k.kind.clone()));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Follows, check};
+    use crate::{KindData, RunLogSpec};
+    use fs_objects::spec::Logical::{Ref, Text};
+    use fs_objects::{Col, Table};
+
+    const T: Table = Table {
+        name: "fw_t",
+        cols: &[
+            Col::req("id", Ref),
+            Col::req("object", Ref),
+            Col::req("title", Text),
+        ],
+        constraints: &["PRIMARY KEY (id)"],
+        indexes: &[],
+    };
+
+    #[test]
+    fn a_follower_that_logs_runs_is_refused() {
+        let mut kind = KindData::new("K", &T, "title").run_log(RunLogSpec::new(
+            "steps",
+            "state",
+            &["a", "b"],
+            1,
+            "b",
+        ));
+        kind.follows = Some(rule(false));
+        assert_eq!(check(&[kind]).unwrap_err().code(), "follows-kind-wrong");
+        let mut plain = KindData::new("K", &T, "title");
+        plain.follows = Some(rule(false));
+        assert!(check(&[plain]).is_ok());
+    }
+
+    fn rule(shared: bool) -> Follows {
+        Follows {
+            column: "group_ref".to_owned(),
+            parent: "Group".to_owned(),
+            parent_shared: shared,
+        }
+    }
+
+    #[test]
+    fn the_condition_names_the_asker_unless_the_parent_kind_is_shared() {
+        let (owner_only, values) = rule(false).clause("o", "Membership", "t", "me");
+        assert!(owner_only.contains("p.attributed_to_id = ?"));
+        assert_eq!(values.len(), 3);
+        let (shared, values) = rule(true).clause("o", "Membership", "t", "me");
+        assert!(!shared.contains("attributed_to_id"));
+        assert_eq!(values.len(), 2);
     }
 }

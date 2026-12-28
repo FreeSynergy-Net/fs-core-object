@@ -51,6 +51,7 @@ impl ObjectHost {
             crate::kind_checks::run_log_ok(d)?;
             crate::kind_checks::computed_ok(d)?;
             crate::one_per_owner::check(std::slice::from_ref(d))?;
+            crate::follows::check(std::slice::from_ref(d))?;
         }
         let (mut tables, mut steps) = {
             let modules = self
