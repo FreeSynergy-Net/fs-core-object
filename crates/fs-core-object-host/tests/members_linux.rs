@@ -86,7 +86,7 @@ async fn x5_a_batch_import_reports_every_name_and_never_merges_two_spellings() {
     let composed = "Caf\u{e9}".to_owned();
     let decomposed = "Cafe\u{301}".to_owned();
     folder(&h, 1, l, "Report").await;
-    let names = vec![
+    let batch = vec![
         "Report".to_owned(),
         "report".to_owned(),
         composed.clone(),
@@ -94,7 +94,7 @@ async fn x5_a_batch_import_reports_every_name_and_never_merges_two_spellings() {
         "dot.".to_owned(),
     ];
     let answers = h
-        .member_import("Folder", l, &names, &[], &g, T0)
+        .member_import("Folder", l, &batch, &[], &g, T0)
         .await
         .unwrap();
     let outcome = |name: &str| {
