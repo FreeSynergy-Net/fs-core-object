@@ -35,6 +35,7 @@ pub fn check_kinds(kinds: &[KindData]) -> Result<(), Refusal> {
     for k in kinds {
         word_written_ok(k)?;
         run_log_ok(k)?;
+        computed_ok(k)?;
         content_fields_ok(k)?;
     }
     crate::members::check(kinds)?;
@@ -152,6 +153,18 @@ pub(crate) fn run_log_ok(kind: &KindData) -> Result<(), Refusal> {
         return Err(wrong());
     }
     Ok(())
+}
+
+/// Every computed column is a `word_written` column of the kind (and so read-only for every generic word).
+pub(crate) fn computed_ok(kind: &KindData) -> Result<(), Refusal> {
+    match kind
+        .computed_actor
+        .iter()
+        .find(|n| !kind.word_written.contains(n))
+    {
+        Some(name) => Err(Refusal::ComputedInvalid(name.clone())),
+        None => Ok(()),
+    }
 }
 
 fn word_written_ok(kind: &KindData) -> Result<(), Refusal> {

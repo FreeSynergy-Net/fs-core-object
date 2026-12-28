@@ -93,6 +93,12 @@ pub enum Refusal {
     RunLogSpecWrong(String),
     /// A word policy `absent` names a function the host does not know, or a kind that is not in the registered sheet.
     AbsentUnknown(String),
+    /// A computed column is not one of the kind's `word_written` columns.
+    ComputedInvalid(String),
+    /// A caller or a module gave a column that the host fills from the stamp.
+    ComputedColumnGiven(String),
+    /// A column that the host filled from the stamp when the record was made is never written again.
+    ComputedColumnSet(String),
     /// The state a run was asked to take is not one of its states.
     RunStateUnknown,
     /// The state of a run never goes back.

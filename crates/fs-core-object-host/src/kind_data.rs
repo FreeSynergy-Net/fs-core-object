@@ -60,6 +60,9 @@ pub struct KindData {
     /// The functions the sheet's word policy `absent` removes from the kind (see [`crate::ABSENT_FUNCTIONS`]); every word of such a
     /// function answers `word-not-offered`, whatever the word sets say.
     pub(crate) absent: Vec<&'static str>,
+    /// Columns (kebab) that the host fills with the actor id of the stamp when a person's own hand creates the record through
+    /// `module_write_create`; nobody gives them, and no later write changes them. Always a subset of `word_written`.
+    pub computed_actor: Vec<String>,
 }
 
 impl KindData {
@@ -93,6 +96,7 @@ impl KindData {
             layered: None,
             secure: false,
             absent: Vec::new(),
+            computed_actor: Vec::new(),
         }
     }
 
@@ -220,6 +224,14 @@ impl KindData {
     #[must_use]
     pub fn word_written(mut self, names: &[&str]) -> Self {
         self.word_written = names.iter().map(|n| (*n).to_owned()).collect();
+        self
+    }
+
+    /// The columns the host fills with the stamp's actor id (see [`KindData::computed_actor`]); each must also be listed with
+    /// [`KindData::word_written`].
+    #[must_use]
+    pub fn computed_actor(mut self, names: &[&str]) -> Self {
+        self.computed_actor = names.iter().map(|n| (*n).to_owned()).collect();
         self
     }
 
