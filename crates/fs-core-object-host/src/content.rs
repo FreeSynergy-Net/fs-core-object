@@ -7,113 +7,20 @@
 //!
 //! Pattern: Port (storage adapters and the sniffer are wired by the composition root); Streaming digest (one pass: hash, count, keep the head).
 
-use std::io::{Read, Seek, SeekFrom, Write};
+use std::io::{Read, Write};
 use std::sync::Arc;
 
 use fs_core_door_client::WriteGrant;
 use fs_core_value::{DIGEST_LEN, Digest};
-use sha2::{Digest as _, Sha256};
 
+use crate::content_measure::{stream_in, stream_out};
 use crate::{ObjectHost, Refusal, caller};
 
-/// What a store could not do. The host maps it to a refusal; nothing of the store's own text goes to a caller.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ContentFault {
-    /// No bytes are held under that digest.
-    Missing,
-    /// The store failed (disk, network): the bytes are neither stored nor read.
-    Failed,
-}
-
-/// The open writer of one content: the host writes the bytes, then `finish`es with the digest it measured, or `abort`s.
-pub trait ContentWriter: Send {
-    /// Writes the next chunk.
-    ///
-    /// # Errors
-    /// [`ContentFault::Failed`].
-    fn write(&mut self, chunk: &[u8]) -> Result<(), ContentFault>;
-    /// Seals the content under `digest` (measured by the host). A content that is already held is kept as it is.
-    ///
-    /// # Errors
-    /// [`ContentFault::Failed`].
-    fn finish(self: Box<Self>, digest: &Digest) -> Result<(), ContentFault>;
-    /// Drops what was written.
-    fn abort(self: Box<Self>);
-}
-
-/// The store of the bytes, keyed by digest. An implementation is an adapter (a local disk, later others), never the module of a kind.
-pub trait ContentStore: Send + Sync {
-    /// Starts a content.
-    ///
-    /// # Errors
-    /// [`ContentFault::Failed`].
-    fn begin(&self) -> Result<Box<dyn ContentWriter>, ContentFault>;
-    /// Opens the content held under `digest`.
-    ///
-    /// # Errors
-    /// [`ContentFault::Missing`] when nothing is held; [`ContentFault::Failed`].
-    fn open(&self, digest: &Digest) -> Result<Box<dyn ContentRead>, ContentFault>;
-    /// Removes the content held under `digest`. Only the host calls it, when no record refers to the digest any more.
-    ///
-    /// # Errors
-    /// [`ContentFault::Failed`]; a digest that is not held is not an error.
-    fn delete(&self, digest: &Digest) -> Result<(), ContentFault>;
-}
-
-/// One open handle of a stored content: the host reads it, seeks back and reads it again from the SAME handle.
-pub trait ContentRead: Read + Seek + Send {}
-
-impl<T: Read + Seek + Send> ContentRead for T {}
-
-/// The one sniffer of media types: answers a media type only when the head of the bytes proves it.
-pub trait MediaFinder: Send + Sync {
-    /// The media type that `head` (the first bytes) proves, or `None`.
-    fn find(&self, head: &[u8]) -> Option<String>;
-}
-
-/// What the host measured about a stored content. Only the host makes one (`store_content`), so a record that takes its facts from a
-/// `Measured` (`create_with_content`) never takes them from a caller.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Measured {
-    digest: Digest,
-    size: u64,
-    media_type: String,
-}
-
-impl Measured {
-    /// The key of the bytes in the store.
-    #[must_use]
-    pub const fn digest(&self) -> &Digest {
-        &self.digest
-    }
-
-    /// The number of bytes.
-    #[must_use]
-    pub const fn size(&self) -> u64 {
-        self.size
-    }
-
-    /// The proven media type, or `application/octet-stream`.
-    #[must_use]
-    pub fn media_type(&self) -> &str {
-        &self.media_type
-    }
-}
-
-/// The media type when nothing is proven. The caller's claim is never stored as the type.
-pub const UNPROVEN_MEDIA_TYPE: &str = "application/octet-stream";
-
-/// The lowest ceiling a configuration may set (data may raise it, never lower it past this).
-pub const CEILING_FLOOR: u64 = 1 << 20;
-
-/// The highest ceiling the host accepts.
-pub const CEILING_TOP: u64 = 1 << 36;
-
-/// How many bytes of the head the sniffer sees.
-const HEAD_LEN: usize = 4096;
-
-/// The chunk of one read.
-const CHUNK: usize = 64 * 1024;
+pub use crate::content_measure::Measured;
+pub use crate::content_port::{
+    CEILING_FLOOR, CEILING_TOP, ContentFault, ContentRead, ContentStore, ContentWriter,
+    MediaFinder, UNPROVEN_MEDIA_TYPE,
+};
 
 /// The wired content seam of a host.
 #[derive(Default)]
@@ -122,13 +29,14 @@ pub(crate) struct Content {
 }
 
 #[derive(Clone)]
-struct Wired {
-    store: Arc<dyn ContentStore>,
-    finder: Arc<dyn MediaFinder>,
-    ceiling: u64,
+pub(crate) struct Wired {
+    pub(crate) store: Arc<dyn ContentStore>,
+    pub(crate) finder: Arc<dyn MediaFinder>,
+    pub(crate) ceiling: u64,
     /// The digests stored and not yet bound to a record: their bytes are pinned, so the purge of another record that holds the same digest
     /// cannot take them before the record that will hold them exists.
-    pending: Arc<std::sync::Mutex<std::collections::HashMap<[u8; DIGEST_LEN], std::time::Instant>>>,
+    pub(crate) pending:
+        Arc<std::sync::Mutex<std::collections::HashMap<[u8; DIGEST_LEN], std::time::Instant>>>,
 }
 
 /// How long stored bytes stay pinned while no record holds them yet.
@@ -324,9 +232,9 @@ impl ObjectHost {
             return Err(Refusal::ReadOnly(name.clone()));
         }
         let mut all = given.to_vec();
-        all.push((names[0].clone(), measured.size.to_string()));
-        all.push((names[1].clone(), measured.digest.to_string()));
-        all.push((names[2].clone(), measured.media_type.clone()));
+        all.push((names[0].clone(), measured.size().to_string()));
+        all.push((names[1].clone(), measured.digest().to_string()));
+        all.push((names[2].clone(), measured.media_type().to_owned()));
         let extra = crate::extra::Extra {
             stamp: caller::stamp_of(grant.call()),
             ..crate::extra::Extra::default()
@@ -340,7 +248,7 @@ impl ObjectHost {
                 .pending
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .remove(measured.digest.as_bytes());
+                .remove(measured.digest().as_bytes());
         }
         Ok(made)
     }
@@ -351,109 +259,4 @@ impl ObjectHost {
             .clone()
             .ok_or(Refusal::ContentUnavailable)
     }
-}
-
-fn stream_in<R: Read>(wired: &Wired, mut source: R) -> Result<Measured, Refusal> {
-    let mut writer = wired
-        .store
-        .begin()
-        .map_err(|_| Refusal::ContentUnavailable)?;
-    let mut hasher = Sha256::new();
-    let mut size: u64 = 0;
-    let mut head: Vec<u8> = Vec::with_capacity(HEAD_LEN);
-    let mut buf = vec![0_u8; CHUNK];
-    loop {
-        let n = match source.read(&mut buf) {
-            Ok(0) => break,
-            Ok(n) => n,
-            Err(_) => {
-                writer.abort();
-                return Err(Refusal::ContentUnavailable);
-            }
-        };
-        size += n as u64;
-        if size > wired.ceiling {
-            writer.abort();
-            return Err(Refusal::ContentTooLarge);
-        }
-        hasher.update(&buf[..n]);
-        if head.len() < HEAD_LEN {
-            let take = (HEAD_LEN - head.len()).min(n);
-            head.extend_from_slice(&buf[..take]);
-        }
-        if writer.write(&buf[..n]).is_err() {
-            writer.abort();
-            return Err(Refusal::ContentUnavailable);
-        }
-    }
-    let bytes: [u8; DIGEST_LEN] = hasher.finalize().into();
-    let digest = Digest::from_bytes(bytes);
-    // pinned BEFORE the bytes are sealed: a release that counts no record while this store seals must find the pin
-    wired
-        .pending
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .insert(bytes, std::time::Instant::now());
-    if writer.finish(&digest).is_err() {
-        wired
-            .pending
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(&bytes);
-        return Err(Refusal::ContentUnavailable);
-    }
-    let media_type = wired
-        .finder
-        .find(&head)
-        .unwrap_or_else(|| UNPROVEN_MEDIA_TYPE.to_owned());
-    Ok(Measured {
-        digest,
-        size,
-        media_type,
-    })
-}
-
-/// The verified read from ONE open handle: pass one hashes into nothing, the handle is rewound, pass two streams into `sink` and hashes again.
-fn stream_out<W: Write>(wired: &Wired, digest: &Digest, mut sink: W) -> Result<u64, Refusal> {
-    let mut handle = wired.store.open(digest).map_err(|fault| match fault {
-        ContentFault::Missing => Refusal::ContentMissing,
-        ContentFault::Failed => Refusal::ContentUnavailable,
-    })?;
-    hash_pass(wired, &mut handle, digest, &mut std::io::sink())?;
-    handle
-        .seek(SeekFrom::Start(0))
-        .map_err(|_| Refusal::ContentUnavailable)?;
-    hash_pass(wired, &mut handle, digest, &mut sink)
-}
-
-/// One pass over `reader` into `sink`, hashing and counting; the digest is compared at the end.
-fn hash_pass(
-    wired: &Wired,
-    reader: &mut dyn ContentRead,
-    digest: &Digest,
-    sink: &mut dyn Write,
-) -> Result<u64, Refusal> {
-    let mut hasher = Sha256::new();
-    let mut size: u64 = 0;
-    let mut buf = vec![0_u8; CHUNK];
-    loop {
-        let n = reader
-            .read(&mut buf)
-            .map_err(|_| Refusal::ContentUnavailable)?;
-        if n == 0 {
-            break;
-        }
-        size += n as u64;
-        if size > wired.ceiling {
-            return Err(Refusal::ContentTooLarge);
-        }
-        hasher.update(&buf[..n]);
-        sink.write_all(&buf[..n])
-            .map_err(|_| Refusal::ContentUnavailable)?;
-    }
-    let found: [u8; DIGEST_LEN] = hasher.finalize().into();
-    if &found != digest.as_bytes() {
-        return Err(Refusal::ContentDigestMismatch);
-    }
-    Ok(size)
 }
