@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 
-use fs_core_format_path::data_stamp;
+use fs_object_path::data_stamp;
 use fs_core_value::ObjectId;
 use fs_objects::codec::{get_id, get_text, id_text, text};
 
@@ -131,7 +131,7 @@ impl ObjectHost {
                     let root =
                         crate::member_format::from_word(&word).ok_or(Refusal::FormatUnknown)?;
                     // The re-key makes every key as a portable tree's; a tree of another format would get wrong keys.
-                    if root != fs_core_format_path::PathFormat::Portable {
+                    if root != fs_object_path::PathFormat::Portable {
                         return Err(Refusal::RekeyFormat);
                     }
                     if rename.is_some() {
@@ -143,7 +143,7 @@ impl ObjectHost {
                 let old_name = get_text(&row, 1)?;
                 let name = rename.cloned().unwrap_or_else(|| old_name.clone());
                 let (name, compare) =
-                    crate::member_format::stored(fs_core_format_path::PathFormat::Portable, &name)?;
+                    crate::member_format::stored(fs_object_path::PathFormat::Portable, &name)?;
                 groups
                     .entry((m.space_of(&kind.kind), parent, compare.clone()))
                     .or_default()

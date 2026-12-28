@@ -3,7 +3,7 @@
 #![allow(dead_code)]
 
 use crate::support::me;
-use fs_core_format_path::PathFormat;
+use fs_object_path::PathFormat;
 use fs_core_object_host::{Created, KindData, MemberSpec, ObjectHost, Refusal};
 use fs_core_value::ObjectId;
 use fs_objects::spec::Logical::{Int, Ref, Text};

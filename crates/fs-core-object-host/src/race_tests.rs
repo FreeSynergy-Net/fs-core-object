@@ -6,7 +6,7 @@
 #![allow(clippy::many_single_char_names)]
 
 use crate::support::me;
-use fs_core_format_path::PathFormat::Portable;
+use fs_object_path::PathFormat::Portable;
 use fs_core_value::ObjectId;
 use fs_objects::spec::Logical::{Ref, Text};
 use fs_objects::{Col, Domain, Step, Store, Table};

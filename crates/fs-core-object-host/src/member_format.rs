@@ -3,7 +3,7 @@
 //!
 //! Pattern: Strategy lookup (word to `PathFormat`) and a single function from a typed name to its stored name and key.
 
-use fs_core_format_path::{KeyProblem, KeyWord, PathFormat, key};
+use fs_object_path::{KeyProblem, KeyWord, PathFormat, key};
 
 use crate::Refusal;
 

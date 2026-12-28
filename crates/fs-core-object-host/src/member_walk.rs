@@ -6,7 +6,7 @@
 //!
 //! Pattern: Iterator over a chain with a visited set and a depth bound.
 
-use fs_core_format_path::PathFormat;
+use fs_object_path::PathFormat;
 use fs_core_value::{ObjectId, PersonRef};
 use fs_objects::codec::{get_text, id_value, parse_id, text};
 use turso::Value;
