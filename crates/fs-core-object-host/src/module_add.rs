@@ -19,15 +19,18 @@ impl ObjectHost {
     /// Adds `kinds` (from a sheet) to the registered module `module`: builds their tables from the fields, appends one step per kind to the
     /// module's domain in the store and adds the kinds to the running host. The tables of the module so far and its applied steps stay as they
     /// are. Read again at the next start, the whole sheet (the earlier kinds first, the added ones after, in the same order) gives the same steps.
+    /// `absent` is the word policy `absent` of the added kinds as (kind, function) pairs, as `register_module` takes it (required: pass `&[]`
+    /// for none).
     ///
     /// # Errors
     /// [`Refusal::ModuleUnknown`] when the module is not registered, and the refusals of [`ObjectHost::register_module`] for a name or type
     /// that is not allowed ([`Refusal::ColumnName`]), a kind or table that exists ([`Refusal::KindExists`], [`Refusal::TableShared`]),
-    /// [`Refusal::BuildSlotsUsedUp`], [`Refusal::Unavailable`] when the store refuses, and the refusals of `extends` ([`Refusal::Extends`]).
+    /// [`Refusal::BuildSlotsUsedUp`], [`Refusal::Unavailable`] when the store refuses, and the refusals of `extends` ([`Refusal::Extends`]) and `absent-unknown`.
     pub async fn add_kinds(
         &self,
         module: &str,
         kinds: &[KindSource],
+        absent: &[(&str, &str)],
         now: i64,
     ) -> Result<(), Refusal> {
         let limits = self.limits;
@@ -43,6 +46,7 @@ impl ObjectHost {
         *builds += 1;
         let (groups, kind_steps, mut data) = build_module(&plans, &limits);
         crate::extends::mark_media(&mut data, kinds)?;
+        crate::absent::apply(&mut data, absent)?;
         let (mut tables, mut steps) = {
             let modules = self
                 .modules

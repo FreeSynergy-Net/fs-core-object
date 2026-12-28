@@ -82,10 +82,16 @@ fn code<T: std::fmt::Debug>(r: Result<T, fs_core_object_host::Refusal>) -> &'sta
 #[tokio::test]
 async fn the_limits_are_a_host_setting_and_never_above_the_compiled_numbers() {
     let h = empty_host().await.with_limits(limited(1_000_000));
-    assert!(h.register_module("a", &[one_kind("K")], 0).await.is_ok());
+    assert!(
+        h.register_module("a", &[one_kind("K")], &[], &[], 0)
+            .await
+            .is_ok()
+    );
     let h = empty_host().await.with_limits(limited(1));
-    h.register_module("a", &[one_kind("K")], 0).await.unwrap();
-    let over = h.register_module("b", &[one_kind("L")], 0).await;
+    h.register_module("a", &[one_kind("K")], &[], &[], 0)
+        .await
+        .unwrap();
+    let over = h.register_module("b", &[one_kind("L")], &[], &[], 0).await;
     assert_eq!(over.unwrap_err().code(), "build-slots-used-up");
 }
 
@@ -95,16 +101,20 @@ async fn a_sheet_the_store_refuses_uses_up_a_build_slot_so_retries_cannot_grow_t
     let path = scratch_file("slots");
     host_over(&path)
         .await
-        .register_module("a", &[one_kind("BC")], 0)
+        .register_module("a", &[one_kind("BC")], &[], &[], 0)
         .await
         .unwrap();
     let h = host_over(&path).await.with_limits(limited(3));
     for _ in 0..3 {
-        let refused = h.register_module("a_b", &[one_kind("C")], 0).await;
+        let refused = h
+            .register_module("a_b", &[one_kind("C")], &[], &[], 0)
+            .await;
         assert_ne!(refused.unwrap_err().code(), "build-slots-used-up");
     }
     // The slots are used up: nothing more is built, not even a good sheet.
-    let more = h.register_module("fine", &[one_kind("Fine")], 0).await;
+    let more = h
+        .register_module("fine", &[one_kind("Fine")], &[], &[], 0)
+        .await;
     assert_eq!(more.unwrap_err().code(), "build-slots-used-up");
 }
 
@@ -120,16 +130,18 @@ async fn module_prefixes_that_overlap_are_refused_in_both_orders_and_the_first_k
         };
         host_over(&path)
             .await
-            .register_module(first.0, &[one_kind(first.1)], 0)
+            .register_module(first.0, &[one_kind(first.1)], &[], &[], 0)
             .await
             .unwrap();
         // a restart: the second module arrives at a host that knows nothing of the first
         let h = host_over(&path).await;
-        let refused = h.register_module(second.0, &[one_kind(second.1)], 0).await;
+        let refused = h
+            .register_module(second.0, &[one_kind(second.1)], &[], &[], 0)
+            .await;
         assert!(refused.is_err(), "overlap accepted, first = {}", first.0);
         // the first one registers again, idempotently, and still owns its table
         let h = host_over(&path).await;
-        h.register_module(first.0, &[one_kind(first.1)], 0)
+        h.register_module(first.0, &[one_kind(first.1)], &[], &[], 0)
             .await
             .unwrap();
     }
@@ -140,8 +152,16 @@ async fn one_registration_at_a_time_two_calls_for_one_prefix_do_not_both_pass() 
     let h = std::sync::Arc::new(empty_host().await);
     let (first, second) = (h.clone(), h.clone());
     let (one, two) = tokio::join!(
-        async move { first.register_module("same", &[one_kind("K")], 0).await },
-        async move { second.register_module("same", &[one_kind("K")], 0).await },
+        async move {
+            first
+                .register_module("same", &[one_kind("K")], &[], &[], 0)
+                .await
+        },
+        async move {
+            second
+                .register_module("same", &[one_kind("K")], &[], &[], 0)
+                .await
+        },
     );
     assert_eq!(usize::from(one.is_ok()) + usize::from(two.is_ok()), 1);
 }
@@ -156,7 +176,7 @@ async fn a_module_with_too_many_tables_or_a_table_name_too_long_is_refused_with_
         })
         .collect();
     assert_eq!(
-        code(h.register_module("big", &many, 0).await),
+        code(h.register_module("big", &many, &[], &[], 0).await),
         "module-too-large"
     );
     // module, kind and part names at their longest (48 bytes each) make a part table name past the bound
@@ -174,7 +194,7 @@ async fn a_module_with_too_many_tables_or_a_table_name_too_long_is_refused_with_
         fields: vec![FieldData::required("label", FieldType::Text)],
     }];
     assert_eq!(
-        code(h.register_module(&longest('m'), &[kind], 0).await),
+        code(h.register_module(&longest('m'), &[kind], &[], &[], 0).await),
         "table-name-invalid"
     );
 }
@@ -183,10 +203,16 @@ async fn a_module_with_too_many_tables_or_a_table_name_too_long_is_refused_with_
 async fn a_module_prefix_in_the_system_namespace_is_refused_and_nothing_is_built() {
     let h = empty_host().await;
     for module in ["fs", "fs-x", "fs_x", "fs_x_y", "objects"] {
-        let refused = h.register_module(module, &[one_kind("K")], 0).await;
+        let refused = h
+            .register_module(module, &[one_kind("K")], &[], &[], 0)
+            .await;
         assert_eq!(code(refused), "column-name-invalid", "{module}");
     }
     assert_eq!(h.kind_version("K"), None);
     // A name that only starts with the letters is a module like any other.
-    assert!(h.register_module("fsx", &[one_kind("K")], 0).await.is_ok());
+    assert!(
+        h.register_module("fsx", &[one_kind("K")], &[], &[], 0)
+            .await
+            .is_ok()
+    );
 }

@@ -90,7 +90,13 @@ pub async fn setup(ceiling: u32) -> (ObjectHost, ModuleKey) {
     )
     .unwrap();
     let key = h
-        .register_module_with("flows", &[runs(ceiling)], &[("WorkflowRun", spec())], 0)
+        .register_module(
+            "flows",
+            &[runs(ceiling)],
+            &[("WorkflowRun", spec())],
+            &[],
+            0,
+        )
         .await
         .unwrap();
     (h, key)

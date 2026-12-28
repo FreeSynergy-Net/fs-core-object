@@ -69,7 +69,7 @@ pub async fn host() -> (ObjectHost, ModuleKey) {
     )
     .unwrap();
     let key = h
-        .register_module("clocks", &[clock_kind()], 0)
+        .register_module("clocks", &[clock_kind()], &[], &[], 0)
         .await
         .unwrap();
     (h, key)

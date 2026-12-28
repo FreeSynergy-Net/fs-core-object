@@ -24,17 +24,17 @@ async fn a_spec_that_a_generic_word_could_defeat_is_refused_at_registration() {
         k
     };
     let r = h
-        .register_module_with("a", &[loose_state], &[("WorkflowRun", spec())], 0)
+        .register_module("a", &[loose_state], &[("WorkflowRun", spec())], &[], 0)
         .await;
     assert_eq!(r.unwrap_err().code(), "run-log-spec-wrong");
     let no_part = RunLogSpec::new("nothing", "state", &["running", "done"], 1, "done");
     let r = h
-        .register_module_with("b", &[runs(5)], &[("WorkflowRun", no_part)], 0)
+        .register_module("b", &[runs(5)], &[("WorkflowRun", no_part)], &[], 0)
         .await;
     assert_eq!(r.unwrap_err().code(), "run-log-spec-wrong");
     let bad_ceiling = RunLogSpec::new("steps", "state", &["running", "done"], 1, "running");
     let r = h
-        .register_module_with("c", &[runs(5)], &[("WorkflowRun", bad_ceiling)], 0)
+        .register_module("c", &[runs(5)], &[("WorkflowRun", bad_ceiling)], &[], 0)
         .await;
     assert_eq!(r.unwrap_err().code(), "run-log-spec-wrong");
 }

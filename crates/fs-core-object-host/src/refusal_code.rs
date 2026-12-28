@@ -58,6 +58,7 @@ impl Refusal {
             Self::ReferenceTargetUnknown(_) => "reference-target-unknown",
             Self::WordNotOffered(_) => "word-not-offered",
             Self::RunLogSpecWrong(_) => "run-log-spec-wrong",
+            Self::AbsentUnknown(_) => "absent-unknown",
             Self::RunStateUnknown => "run-state-unknown",
             Self::RunStateBackward => "run-state-backward",
             Self::NameAmbiguous => "name-ambiguous",

@@ -157,7 +157,9 @@ async fn a_word_is_offered_only_by_a_set_that_holds_it() {
         Vec::<KindData>::new(),
     )
     .unwrap();
-    h.register_module("writing", &[source], 0).await.unwrap();
+    h.register_module("writing", &[source], &[], &[], 0)
+        .await
+        .unwrap();
     // `versions` alone offers no create, no list and no read of the parts.
     let made = h
         .create_as("Document", &items_fixture::given(&[("title", "d")]), 1, 1)

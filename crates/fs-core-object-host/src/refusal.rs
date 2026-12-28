@@ -91,6 +91,8 @@ pub enum Refusal {
     WordNotOffered(String),
     /// A kind's `run_log` names a state column that is not one or that a generic word could write, states that do not fit, or a part that is not native-only and append-only with the columns of a step.
     RunLogSpecWrong(String),
+    /// A word policy `absent` names a function the host does not know, or a kind that is not in the registered sheet.
+    AbsentUnknown(String),
     /// The state a run was asked to take is not one of its states.
     RunStateUnknown,
     /// The state of a run never goes back.

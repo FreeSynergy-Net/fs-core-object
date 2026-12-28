@@ -72,7 +72,13 @@ async fn host() -> ObjectHost {
 async fn a_part_reference_to_a_kind_nobody_serves_builds_nothing() {
     let h = host().await;
     let refused = h
-        .register_module("boards", &[kind("Board", vec![cards("Nowhere")])], 0)
+        .register_module(
+            "boards",
+            &[kind("Board", vec![cards("Nowhere")])],
+            &[],
+            &[],
+            0,
+        )
         .await;
     assert_eq!(refused.unwrap_err().code(), "reference-target-unknown");
     assert_eq!(h.kind_version("Board"), None);
@@ -81,10 +87,10 @@ async fn a_part_reference_to_a_kind_nobody_serves_builds_nothing() {
 #[tokio::test]
 async fn a_part_reference_is_checked_inside_every_write_that_sets_it() {
     let h = host().await;
-    h.register_module("notes", &[kind("Note", vec![])], 0)
+    h.register_module("notes", &[kind("Note", vec![])], &[], &[], 0)
         .await
         .unwrap();
-    h.register_module("boards", &[kind("Board", vec![cards("Note")])], 0)
+    h.register_module("boards", &[kind("Board", vec![cards("Note")])], &[], &[], 0)
         .await
         .unwrap();
     let mine = h

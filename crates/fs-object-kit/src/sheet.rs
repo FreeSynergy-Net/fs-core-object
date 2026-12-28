@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use fs_core_object_host::{KindData, ModuleKey, ObjectHost, Refusal};
 use fs_core_value::CheckedName;
-use fs_format_fsp::ModuleSheet;
+use fs_format_fsp::{ModuleSheet, PolicyRule};
 use fs_objects::Store;
 
 use crate::memory::{HeadFinder, Memory, MemoryStore};
@@ -32,6 +32,22 @@ pub fn load_sheet(dir: &Path) -> Result<ModuleSheet, RigFault> {
     let text = std::fs::read_to_string(&path)
         .map_err(|e| RigFault::Unreadable(format!("{}: {e}", path.display())))?;
     fs_format_fsp::parse_module(&text).map_err(|e| RigFault::Sheet(e.to_string()))
+}
+
+/// The word policy `absent` of the sheet as the host takes it: (kind, function), the sheet key of a policy turned into the kind it names.
+fn absent_of(sheet: &ModuleSheet) -> Vec<(&str, &str)> {
+    sheet
+        .policies
+        .iter()
+        .filter_map(|p| match &p.rule {
+            PolicyRule::Absent { word, .. } => sheet
+                .kinds
+                .iter()
+                .find(|k| k.key == p.kind)
+                .map(|k| (k.kind.as_str(), word.as_str())),
+            PolicyRule::Word { .. } => None,
+        })
+        .collect()
 }
 
 /// A host that runs one module sheet: the kinds are registered, the content goes to `memory`.
@@ -66,7 +82,13 @@ impl Rig {
                 ceiling,
             );
         let key = host
-            .register_module(sheet.module.as_str(), &sheet.kinds, now)
+            .register_module(
+                sheet.module.as_str(),
+                &sheet.kinds,
+                &[],
+                &absent_of(&sheet),
+                now,
+            )
             .await
             .map_err(|e| RigFault::Host(e.code().to_owned()))?;
         Ok(Self {

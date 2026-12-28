@@ -31,7 +31,10 @@ async fn setup(per_hour: usize) -> (ObjectHost, ModuleKey) {
     )
     .unwrap()
     .with_limits(limits);
-    let key = h.register_module("writing", &[notes()], 0).await.unwrap();
+    let key = h
+        .register_module("writing", &[notes()], &[], &[], 0)
+        .await
+        .unwrap();
     (h, key)
 }
 
@@ -69,7 +72,10 @@ async fn a_machine_seat_creates_for_its_principal_and_writes_the_listed_column_o
 #[tokio::test]
 async fn the_key_is_checked_first_and_only_a_machine_or_a_person_origin_run_may_create() {
     let (h, key) = setup(100).await;
-    let other = h.register_module("other", &[one_other()], 0).await.unwrap();
+    let other = h
+        .register_module("other", &[one_other()], &[], &[], 0)
+        .await
+        .unwrap();
     let row = given(&[("title", "x")]);
     let seat = call(3, Acting::Machine, None, true);
     let g = seat.write().unwrap();

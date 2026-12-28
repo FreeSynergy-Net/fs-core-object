@@ -18,7 +18,10 @@ async fn h6_the_key_of_another_module_and_a_module_kind_by_code_are_refused() {
     let (h, _clock_key) = host().await;
     let mut other = clock_kind();
     other.kind = "Other".into();
-    let other_key = h.register_module("others", &[other], 0).await.unwrap();
+    let other_key = h
+        .register_module("others", &[other], &[], &[], 0)
+        .await
+        .unwrap();
     let s = || -> Arc<dyn LiveSource> { Scripted::new(Ok("t".into())) };
     // the key of module `others` cannot wire a source into the kind of module `clocks`
     assert_eq!(
@@ -132,7 +135,10 @@ async fn h10_a_live_field_name_is_a_checked_name_and_never_spelled_like_a_part_v
         Vec::<KindData>::new(),
     )
     .unwrap();
-    let key = h.register_module("clocks", &[kind], 0).await.unwrap();
+    let key = h
+        .register_module("clocks", &[kind], &[], &[], 0)
+        .await
+        .unwrap();
     let s = || -> Arc<dyn LiveSource> { Scripted::new(Ok("t".into())) };
     let too_long = "a".repeat(65);
     for bad in [

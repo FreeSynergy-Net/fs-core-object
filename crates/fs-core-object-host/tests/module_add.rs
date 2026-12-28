@@ -76,12 +76,14 @@ async fn host(path: &str) -> ObjectHost {
 #[tokio::test]
 async fn a_kind_added_to_a_registered_module_is_served_and_refers_to_the_first() {
     let h = host(":memory:").await;
-    h.register_module("notes", &[note()], 0).await.unwrap();
+    h.register_module("notes", &[note()], &[], &[], 0)
+        .await
+        .unwrap();
     let first = h
         .create_as("Note", &given(&[("title", "first")]), 1, T0)
         .await
         .unwrap();
-    h.add_kinds("notes", &[task()], 0).await.unwrap();
+    h.add_kinds("notes", &[task()], &[], 0).await.unwrap();
     let id = first.id.to_string();
     let made = h
         .create_as("Task", &given(&[("title", "do it"), ("note", &id)]), 1, T0)
@@ -102,12 +104,20 @@ async fn a_kind_added_to_a_registered_module_is_served_and_refers_to_the_first()
 async fn adding_refuses_an_unknown_module_a_kind_that_exists_and_a_bad_name_and_builds_nothing() {
     let h = host(":memory:").await;
     assert_eq!(
-        h.add_kinds("notes", &[task()], 0).await.unwrap_err().code(),
+        h.add_kinds("notes", &[task()], &[], 0)
+            .await
+            .unwrap_err()
+            .code(),
         "module-unknown"
     );
-    h.register_module("notes", &[note()], 0).await.unwrap();
+    h.register_module("notes", &[note()], &[], &[], 0)
+        .await
+        .unwrap();
     assert_eq!(
-        h.add_kinds("notes", &[note()], 0).await.unwrap_err().code(),
+        h.add_kinds("notes", &[note()], &[], 0)
+            .await
+            .unwrap_err()
+            .code(),
         "kind-exists"
     );
     // A reference to a kind nobody serves, and a hostile field name.
@@ -116,13 +126,13 @@ async fn adding_refuses_an_unknown_module_a_kind_that_exists_and_a_bad_name_and_
         vec![FieldData::required("title", FieldType::Text)],
         vec![("title".into(), "Nobody".into())],
     );
-    assert!(h.add_kinds("notes", &[lost], 0).await.is_err());
+    assert!(h.add_kinds("notes", &[lost], &[], 0).await.is_err());
     let mut bad = task();
     bad.fields[1].name = "no\"te".into();
-    assert!(h.add_kinds("notes", &[bad], 0).await.is_err());
+    assert!(h.add_kinds("notes", &[bad], &[], 0).await.is_err());
     assert_eq!(h.kind_version("Task"), None);
     // Nothing of the refused tries is left: the good kind still joins.
-    h.add_kinds("notes", &[task()], 0).await.unwrap();
+    h.add_kinds("notes", &[task()], &[], 0).await.unwrap();
     assert_eq!(h.kind_version("Task"), Some(1));
 }
 
@@ -131,15 +141,17 @@ async fn the_whole_sheet_read_again_at_the_next_start_gives_the_same_steps() {
     let path = scratch_file("restart");
     {
         let h = host(&path).await;
-        h.register_module("notes", &[note()], 0).await.unwrap();
-        h.add_kinds("notes", &[task()], 0).await.unwrap();
+        h.register_module("notes", &[note()], &[], &[], 0)
+            .await
+            .unwrap();
+        h.add_kinds("notes", &[task()], &[], 0).await.unwrap();
         h.create_as("Note", &given(&[("title", "kept")]), 1, T0)
             .await
             .unwrap();
     }
     // The next start knows the module with both kinds in one call: the same steps in the same order, so the store accepts it.
     let h = host(&path).await;
-    h.register_module("notes", &[note(), task()], 0)
+    h.register_module("notes", &[note(), task()], &[], &[], 0)
         .await
         .unwrap();
     assert_eq!(
@@ -153,18 +165,22 @@ async fn a_sheet_read_again_with_the_added_kind_before_an_earlier_one_is_refused
     let path = scratch_file("order");
     {
         let h = host(&path).await;
-        h.register_module("notes", &[note()], 0).await.unwrap();
-        h.add_kinds("notes", &[task()], 0).await.unwrap();
+        h.register_module("notes", &[note()], &[], &[], 0)
+            .await
+            .unwrap();
+        h.add_kinds("notes", &[task()], &[], 0).await.unwrap();
     }
     // The later kind first: the steps no longer match the stored history, the store refuses and the host serves nothing of the module.
     let h = host(&path).await;
-    let refused = h.register_module("notes", &[task(), note()], 0).await;
+    let refused = h
+        .register_module("notes", &[task(), note()], &[], &[], 0)
+        .await;
     assert!(refused.is_err());
     assert_eq!(h.kind_version("Note"), None);
     assert_eq!(h.kind_version("Task"), None);
     // The right order still registers.
     let h = host(&path).await;
-    h.register_module("notes", &[note(), task()], 0)
+    h.register_module("notes", &[note(), task()], &[], &[], 0)
         .await
         .unwrap();
 }
@@ -182,21 +198,27 @@ async fn an_added_kind_the_store_refuses_uses_up_a_build_slot() {
         )
     };
     let first = host(&path).await;
-    first.register_module("notes", &[note()], 0).await.unwrap();
+    first
+        .register_module("notes", &[note()], &[], &[], 0)
+        .await
+        .unwrap();
     let mut limits = fs_core_object_host::Limits::default();
     limits.max_modules = 4;
     let second = host(&path).await.with_limits(limits);
-    second.register_module("notes", &[note()], 0).await.unwrap();
-    first.add_kinds("notes", &[task()], 0).await.unwrap();
+    second
+        .register_module("notes", &[note()], &[], &[], 0)
+        .await
+        .unwrap();
+    first.add_kinds("notes", &[task()], &[], 0).await.unwrap();
     for n in 0..2 {
         let refused = second
-            .add_kinds("notes", &[plain(&format!("Other{n}"))], 0)
+            .add_kinds("notes", &[plain(&format!("Other{n}"))], &[], 0)
             .await;
         assert_ne!(refused.unwrap_err().code(), "build-slots-used-up");
     }
     // Three slots are used (the module and two refused adds); the fourth is the last, then none are left.
-    let used = second.add_kinds("notes", &[plain("Third")], 0).await;
+    let used = second.add_kinds("notes", &[plain("Third")], &[], 0).await;
     assert_ne!(used.unwrap_err().code(), "build-slots-used-up");
-    let more = second.add_kinds("notes", &[plain("Last")], 0).await;
+    let more = second.add_kinds("notes", &[plain("Last")], &[], 0).await;
     assert_eq!(more.unwrap_err().code(), "build-slots-used-up");
 }

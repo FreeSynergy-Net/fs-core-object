@@ -57,6 +57,9 @@ pub struct KindData {
     pub layered: Option<crate::layer::LayerSpec>,
     /// The kind is `secure`: its delete is the trash and the purge path is the one way to destroy a record.
     pub secure: bool,
+    /// The functions the sheet's word policy `absent` removes from the kind (see [`crate::ABSENT_FUNCTIONS`]); every word of such a
+    /// function answers `word-not-offered`, whatever the word sets say.
+    pub(crate) absent: Vec<&'static str>,
 }
 
 impl KindData {
@@ -89,6 +92,7 @@ impl KindData {
             group: None,
             layered: None,
             secure: false,
+            absent: Vec::new(),
         }
     }
 
@@ -173,7 +177,9 @@ impl KindData {
     /// read word of the parts (`items`) needs `Records` or `Read`, and a word in no table is not offered.
     pub(crate) fn offers(&self, word: &'static str) -> Result<(), crate::Refusal> {
         let held = |set: &WordSet| self.sets.contains(set);
-        let ok = if fs_format_fsp::PART_READ_WORDS.contains(&word) {
+        let ok = if self.absent.contains(&crate::absent::function_of(word)) {
+            false
+        } else if fs_format_fsp::PART_READ_WORDS.contains(&word) {
             held(&WordSet::Records) || held(&WordSet::Read)
         } else {
             fs_format_fsp::SET_WORDS

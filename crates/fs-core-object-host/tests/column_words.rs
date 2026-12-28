@@ -64,7 +64,9 @@ async fn host() -> ObjectHost {
 async fn every_word_of_the_list_is_refused_and_every_other_keyword_works() {
     for word in KEYWORDS.split(' ') {
         let h = host().await;
-        let registered = h.register_module("probe", &[source(word)], 0).await;
+        let registered = h
+            .register_module("probe", &[source(word)], &[], &[], 0)
+            .await;
         if REFUSED.split(' ').any(|r| r == word) {
             assert_eq!(
                 registered.unwrap_err().code(),

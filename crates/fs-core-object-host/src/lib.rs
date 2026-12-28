@@ -14,6 +14,7 @@
 #![warn(clippy::pedantic)]
 #![allow(clippy::missing_errors_doc, clippy::must_use_candidate)]
 
+mod absent;
 mod caller;
 mod change_rows;
 mod column_history;
@@ -131,6 +132,7 @@ mod stamp_tests;
 mod support;
 mod update;
 
+pub use absent::ABSENT_FUNCTIONS;
 pub use content::{
     CEILING_FLOOR, CEILING_TOP, ContentFault, ContentRead, ContentStore, ContentWriter, Measured,
     MediaFinder, UNPROVEN_MEDIA_TYPE,

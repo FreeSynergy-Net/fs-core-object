@@ -128,7 +128,7 @@ async fn the_module_create_log_names_the_module_the_seat_and_the_origin() {
     )
     .unwrap();
     let key = h
-        .register_module("programs", &[module_kind()], 0)
+        .register_module("programs", &[module_kind()], &[], &[], 0)
         .await
         .unwrap();
     let seat = crate::support::call(3, Acting::Machine, None, true);

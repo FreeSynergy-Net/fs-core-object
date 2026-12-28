@@ -64,7 +64,9 @@ async fn host() -> ObjectHost {
         Vec::<KindData>::new(),
     )
     .unwrap();
-    h.register_module("plans", &[plan()], 0).await.unwrap();
+    h.register_module("plans", &[plan()], &[], &[], 0)
+        .await
+        .unwrap();
     h
 }
 
