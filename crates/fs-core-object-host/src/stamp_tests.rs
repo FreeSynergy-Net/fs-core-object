@@ -120,6 +120,7 @@ fn module_kind() -> fs_format_fsp::KindSource {
         computed: vec![],
         one_per_owner: false,
         on_gone: vec![],
+        follows: None,
     }
 }
 

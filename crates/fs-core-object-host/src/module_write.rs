@@ -67,6 +67,7 @@ impl ObjectHost {
         if let Some(name) = spec.computed_actor.iter().find(|n| names(given, n)) {
             return Err(Refusal::ComputedColumnSet(name.clone()));
         }
+        self.layer_guard(&spec, id, &hand).await?;
         let extra = crate::extra::Extra {
             stamp: stamp_of(key, &spec, grant.call()),
             ..crate::extra::Extra::default()

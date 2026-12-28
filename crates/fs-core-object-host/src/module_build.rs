@@ -133,6 +133,17 @@ pub(crate) fn build_module(
         d.word_written.clone_from(&kind.word_written);
         d.on_gone_clear
             .extend(kind.on_gone.iter().map(|(name, _)| name.clone()));
+        // The parent's sight is judged below, once every kind of the sheet is built.
+        d.follows = kind.follows.as_ref().map(|field| crate::follows::Follows {
+            column: field.replace('-', "_"),
+            parent: kind
+                .refs
+                .iter()
+                .find(|(f, _)| f == field)
+                .map(|(_, target)| target.clone())
+                .unwrap_or_default(),
+            parent_shared: false,
+        });
         if kind.one_per_owner {
             d = d.one_per_owner(crate::module_sheet_keys::OWNER_COLUMN);
         }
@@ -182,5 +193,21 @@ pub(crate) fn build_module(
         tables.push(group);
         data.push(d);
     }
+    mark_parent_sight(&mut data);
     (tables, steps, data)
+}
+
+/// A follower of a SHARED parent kind of the same sheet needs only a live parent; a parent outside the sheet is judged as owner-only
+/// (narrower, fail closed).
+fn mark_parent_sight(data: &mut [KindData]) {
+    let shared: Vec<String> = data
+        .iter()
+        .filter(|d| d.is_shared())
+        .map(|d| d.kind.clone())
+        .collect();
+    for d in data.iter_mut() {
+        if let Some(f) = &mut d.follows {
+            f.parent_shared = shared.contains(&f.parent);
+        }
+    }
 }
