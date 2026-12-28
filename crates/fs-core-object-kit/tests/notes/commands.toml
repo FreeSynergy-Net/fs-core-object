@@ -1,3 +1,4 @@
+format = "fsp/1"
 # A minimal module sheet for the rows of the kit itself: one kind `notes` with a title, seen by its owner only.
 module = "notes"
 contract = "notes"

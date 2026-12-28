@@ -1,4 +1,6 @@
 //! The content store of the rig: bytes held in memory under their digest, and a finder that proves a media type from the head of the bytes.
+//!
+//! Pattern: Port (the host's content seam); an in-memory adapter for rows.
 
 use std::collections::HashMap;
 use std::io::Cursor;
