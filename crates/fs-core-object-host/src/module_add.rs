@@ -23,7 +23,7 @@ impl ObjectHost {
     /// # Errors
     /// [`Refusal::ModuleUnknown`] when the module is not registered, and the refusals of [`ObjectHost::register_module`] for a name or type
     /// that is not allowed ([`Refusal::ColumnName`]), a kind or table that exists ([`Refusal::KindExists`], [`Refusal::TableShared`]),
-    /// [`Refusal::BuildSlotsUsedUp`] and [`Refusal::Unavailable`] when the store refuses.
+    /// [`Refusal::BuildSlotsUsedUp`], [`Refusal::Unavailable`] when the store refuses, and the refusals of `extends` ([`Refusal::Extends`]).
     pub async fn add_kinds(
         &self,
         module: &str,
@@ -33,7 +33,9 @@ impl ObjectHost {
         let limits = self.limits;
         let prefix = snake(module, limits.max_name)?;
         let mut builds = self.builds.lock().await;
-        let plans = plan_module(&prefix, module, kinds, &limits)?;
+        // `extends` is resolved against the added kinds and the base kinds of the host (not against kinds registered earlier).
+        let resolved = crate::extends::resolve(kinds)?;
+        let plans = plan_module(&prefix, module, &resolved, &limits)?;
         self.check_new(&prefix, false, &plans, &limits)?;
         if *builds >= limits.max_modules {
             return Err(Refusal::BuildSlotsUsedUp);
