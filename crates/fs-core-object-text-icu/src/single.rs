@@ -67,8 +67,7 @@ impl Mf2Texts {
         if written.len() > MESSAGE_MAX_BYTES {
             return Err(MessageRefused::TooLong);
         }
-        let compiled =
-            mf2::compile_str(written, &tag).map_err(|_| MessageRefused::NotMf2)?;
+        let compiled = mf2::compile_str(written, &tag).map_err(|_| MessageRefused::NotMf2)?;
         let key = id.as_str().to_owned();
         Ok(Self {
             chain: vec![texts::Language {

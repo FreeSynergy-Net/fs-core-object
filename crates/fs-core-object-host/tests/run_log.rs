@@ -7,7 +7,7 @@ mod support;
 
 use fs_core_contract::Acting;
 use run_log_fixture::{attempt, begin, done, run_reference, runs, setup, step};
-use support::{call, me, person, run_call, run_call_as};
+use support::{call, me, run_call, run_call_as};
 
 #[tokio::test]
 async fn a_step_is_written_with_the_state_in_one_unit_and_only_once() {
@@ -32,7 +32,7 @@ async fn a_step_is_written_with_the_state_in_one_unit_and_only_once() {
     let shown: Vec<String> = row.values.iter().map(|(n, v)| format!("{n}={v}")).collect();
     assert!(shown.contains(&"state=done".to_owned()), "{shown:?}");
     assert!(shown.contains(&"steps-2-outcome=yes".to_owned()));
-    assert!(shown.contains(&format!("steps-2-actor={}", person(4).canonical())));
+    assert!(shown.contains(&format!("steps-2-actor={}", run_reference(run).canonical())));
     assert!(shown.contains(&"steps-2-acting=run".to_owned()));
     assert!(!shown.iter().any(|s| s.starts_with("steps-1-actor")));
     // The run has ended: no step after the end.

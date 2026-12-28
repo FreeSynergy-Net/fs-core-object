@@ -84,5 +84,5 @@ fn a_tag_widens_by_one_step_and_the_extension_goes_first() {
 fn a_tag_that_starts_with_a_singleton_has_an_empty_chain() {
     let private = Language::parse("x-private").expect("a private-use tag is well formed");
     assert!(wider(&private).is_none());
-    assert!(chain(&private).is_empty());
+    assert_eq!(chain(&private), Vec::<Language>::new());
 }
