@@ -5,7 +5,7 @@
 
 use std::io::Cursor;
 
-use crate::content_tests::{Shared, file_host, host, make_file};
+use crate::content_tests::{Shared, T0, file_host, host, make_file};
 use crate::support::me;
 
 #[tokio::test]
