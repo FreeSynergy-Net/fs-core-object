@@ -217,3 +217,22 @@ async fn the_measured_fields_of_the_media_base_are_read_only_through_a_child_kin
         );
     }
 }
+
+#[tokio::test]
+async fn a_kind_added_later_to_a_module_resolves_its_extends_too() {
+    let h = host().await;
+    h.register_module("poll", &[kind("Question", &[], &["prompt"])], T0)
+        .await
+        .unwrap();
+    // A kind added to the registered module extends a base kind: its inherited fields count.
+    let mut picture = kind("Picture", &["ImageObject"], &[]);
+    picture.title = "name".into();
+    h.add_kinds("poll", &[picture], T0 + 1)
+        .await
+        .expect("the added kind resolves its parent");
+    // An unknown parent is refused here too.
+    let none = h
+        .add_kinds("poll", &[kind("Lost", &["Nowhere"], &[])], T0 + 2)
+        .await;
+    assert_eq!(none.unwrap_err().code(), "parent-unknown");
+}
