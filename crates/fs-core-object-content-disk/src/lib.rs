@@ -159,11 +159,10 @@ impl ContentStore for DiskContent {
         // judged WITHOUT following a link: only a regular file is ever opened (opening a pipe would hang the host's re-verify)
         match fs::symlink_metadata(&path) {
             Ok(found) if found.is_file() => {}
-            Ok(_) => return Err(ContentFault::Failed),
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
                 return Err(ContentFault::Missing);
             }
-            Err(_) => return Err(ContentFault::Failed),
+            Ok(_) | Err(_) => return Err(ContentFault::Failed),
         }
         let file = File::open(&path).map_err(|_| ContentFault::Failed)?;
         // the opened handle is judged again: what was opened is a regular file
