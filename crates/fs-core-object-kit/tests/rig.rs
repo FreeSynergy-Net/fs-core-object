@@ -20,7 +20,7 @@ async fn a_sheet_from_a_folder_runs_on_the_host_owner_sees_stranger_does_not() {
     let made = rig
         .host
         .create(
-            "notes",
+            "Note",
             &[("title".to_owned(), "first".to_owned())],
             &grant,
             T0 + 1,
