@@ -90,7 +90,7 @@ async fn a_required_on_gone_reference_stays_required_and_reads_empty_after_the_t
     let r = h
         .update("Primary", made.id, made.revision, &row("a", ""), &g, T0 + 2)
         .await;
-    assert_eq!(r.unwrap_err().code(), "field-missing");
+    assert_eq!(r.unwrap_err().code(), "reference-unseen");
     // After the target is trashed: the primary reads empty, and a new write that points at the trashed target is refused.
     h.delete("Person", person.id, person.revision, &g, T0 + 3)
         .await
