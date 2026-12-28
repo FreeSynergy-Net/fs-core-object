@@ -103,6 +103,8 @@ pub enum Refusal {
     OnePerOwnerWrong(String),
     /// The owner holds a record of this kind already (a trashed one keeps the slot until it is purged).
     OnePerOwnerTaken,
+    /// A kind that follows its parent is also members, a group, layered or the header of a run (their writers do not pass the write guard).
+    FollowsKindWrong(String),
     /// The state a run was asked to take is not one of its states.
     RunStateUnknown,
     /// The state of a run never goes back.

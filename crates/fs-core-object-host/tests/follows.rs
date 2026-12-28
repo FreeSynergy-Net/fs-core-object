@@ -162,3 +162,48 @@ async fn the_followers_own_sight_still_applies_on_top() {
         1
     );
 }
+
+#[tokio::test]
+async fn an_append_only_part_of_a_follower_is_not_written_while_its_parent_is_gone() {
+    use fs_format_fsp::PartSource;
+    let h = ObjectHost::new(
+        Store::open(":memory:", 0).await.unwrap(),
+        Vec::<KindData>::new(),
+    )
+    .unwrap();
+    let group = kind("Group", vec![FieldData::required("title", FieldType::Text)]);
+    let mut member = membership();
+    member.parts = vec![PartSource {
+        unique: vec![],
+        names: vec![],
+        refs: vec![],
+        read_only: vec![],
+        one_of: None,
+        native_only: true,
+        name: "note".into(),
+        max: 5,
+        fields: vec![FieldData::required("text", FieldType::FreeText)],
+    }];
+    let key = h
+        .register_module("groups", &[group, member], &[], &[], 0)
+        .await
+        .unwrap();
+    let mine = me(1);
+    let g = mine.write().unwrap();
+    let parent = h.create("Group", &row("g"), &g, T0).await.unwrap();
+    let mut given = row("m");
+    given.push(("group".to_owned(), parent.id.to_string()));
+    let made = h
+        .module_write_create("Membership", &key, &given, &g, T0 + 1)
+        .await
+        .unwrap();
+    let rows = vec![vec![("text".to_owned(), "x".to_owned())]];
+    // The guard is judged before the word's own checks: while the parent is gone the answer is the one of an absent record.
+    h.delete("Group", parent.id, parent.revision, &g, T0 + 2)
+        .await
+        .unwrap();
+    let r = h
+        .part_append("Membership", made.id, "note", &rows, &g, T0 + 3)
+        .await;
+    assert_eq!(r.unwrap_err().code(), "record-unseen");
+}

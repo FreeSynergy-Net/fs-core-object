@@ -65,6 +65,7 @@ impl Refusal {
             Self::ComputedColumnSet(_) => "computed-column-set",
             Self::OnePerOwnerWrong(_) => "one-per-owner-wrong",
             Self::OnePerOwnerTaken => "one-per-owner-taken",
+            Self::FollowsKindWrong(_) => "follows-kind-wrong",
             Self::RunStateUnknown => "run-state-unknown",
             Self::RunStateBackward => "run-state-backward",
             Self::NameAmbiguous => "name-ambiguous",
