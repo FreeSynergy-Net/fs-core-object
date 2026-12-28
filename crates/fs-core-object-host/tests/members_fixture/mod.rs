@@ -3,9 +3,9 @@
 #![allow(dead_code)]
 
 use crate::support::me;
-use fs_object_path::PathFormat;
 use fs_core_object_host::{Created, KindData, MemberSpec, ObjectHost, Refusal};
 use fs_core_value::ObjectId;
+use fs_object_path::PathFormat;
 use fs_objects::spec::Logical::{Int, Ref, Text};
 use fs_objects::{Col, Domain, Step, Store, Table};
 
