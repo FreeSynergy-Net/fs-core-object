@@ -123,6 +123,11 @@ fn step_group(
     Ok(group)
 }
 
+/// The reference of a run as the door writes it into the stamp of that run (its caller): `urn:uuid:` and the id of the run record.
+fn run_reference(run: ObjectId) -> String {
+    format!("urn:uuid:{run}")
+}
+
 /// The acting kind as the part stores it: fixed here, never the spelling of a debug print.
 const fn acting_word(acting: Acting) -> &'static str {
     match acting {
@@ -182,6 +187,11 @@ impl ObjectHost {
             let (rev, current, last, same) = self
                 .run_state(&spec, &rl, part, run, &owner, &row.step)
                 .await?;
+            // A RUN steps only its own record: the door makes the stamp of a run with the run's reference as the caller, and that reference
+            // is `urn:uuid:` followed by the record id (the one mapping; `run_reference`). A machine seat (the module itself) is no run.
+            if stamp.acting() == Acting::Run && seat != run_reference(run) {
+                return Err(Refusal::RunNotThisRecord);
+            }
             let now_rank = rl.rank(&current).ok_or(Refusal::Unavailable)?;
             if now_rank >= rl.first_ended {
                 return Err(Refusal::RunEnded);

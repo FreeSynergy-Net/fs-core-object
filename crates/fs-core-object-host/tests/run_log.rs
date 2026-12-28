@@ -6,8 +6,8 @@ mod run_log_fixture;
 mod support;
 
 use fs_core_contract::Acting;
-use run_log_fixture::{attempt, begin, done, runs, setup, step};
-use support::{call, me, person, run_call};
+use run_log_fixture::{attempt, begin, done, run_reference, runs, setup, step};
+use support::{call, me, person, run_call, run_call_as};
 
 #[tokio::test]
 async fn a_step_is_written_with_the_state_in_one_unit_and_only_once() {
@@ -147,4 +147,21 @@ async fn an_outcome_is_the_canonical_text_within_the_bound() {
             .await
             .is_ok()
     );
+}
+
+#[tokio::test]
+async fn a_run_steps_its_own_record_only_not_a_second_run_of_the_same_owner_and_module() {
+    let (h, key) = setup(10).await;
+    let run_a = begin(&h, &key).await;
+    let run_b = begin(&h, &key).await;
+    let row = step("a", None);
+    // The stamp of run A names A: it steps A.
+    assert!(done(&h, &key, run_a, &row, None).await.is_ok());
+    // The same stamp on the record of run B is refused, and nothing is written there.
+    let seat_of_a = run_call_as(run_reference(run_a), Acting::Person, 1);
+    assert_eq!(
+        attempt(&h, run_b, &row, seat_of_a, &key).await.unwrap_err(),
+        "run-not-this-record"
+    );
+    assert!(done(&h, &key, run_b, &row, None).await.is_ok());
 }
