@@ -202,7 +202,7 @@ async fn the_measured_fields_of_the_media_base_are_read_only_through_a_child_kin
             .unwrap_err();
         assert_eq!(by_run.code(), "field-read-only", "run {measured}");
         // A bot (an AI): refused too, whatever the reason.
-        let bot = call(1, Acting::Ai, None, true);
+        let bot = call(3, Acting::Ai, Some(1), true);
         let grant = bot.write().unwrap();
         assert!(
             h.create(

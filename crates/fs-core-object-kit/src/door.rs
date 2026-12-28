@@ -151,8 +151,8 @@ pub fn run_call(n: u8, origin: Acting, principal: u8) -> Verified {
     verified_with(p, true)
 }
 
-/// A bot's call: an AI of person `n`, accountable to another person (the door sets the principal), writes open.
+/// A bot's call: the AI `n` acting for the person `for_person` (the door sets that person as the principal), writes open.
 #[must_use]
-pub fn bot(n: u8) -> Verified {
-    call(n, Acting::Ai, None, true)
+pub fn bot(n: u8, for_person: u8) -> Verified {
+    call(n, Acting::Ai, Some(for_person), true)
 }
