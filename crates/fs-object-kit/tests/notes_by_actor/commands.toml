@@ -1,0 +1,22 @@
+format = "fsp/1"
+role = "module"
+# A module sheet whose kind references the kind `Actor` of a base sheet: it registers only when the base was registered first.
+module = "notes-by-actor"
+contract = "notes-by-actor"
+contract_version = "0.1.0"
+scope = "own-contract"
+form_source_level = 2
+provides = ["notes-by-actor"]
+commands = []
+requires = []
+
+[[kinds]]
+kind = "notes-by-actor"
+object = "ActorNote"
+names = "title"
+label = "notes.note"
+sets = [{ "set" = "records", "version" = 1 }]
+field = [
+  { name = "title", basic = "text", required = true, label = "notes.title" },
+  { name = "by", basic = "reference", target = "Actor", label = "notes.by" },
+]
