@@ -1,0 +1,77 @@
+//! A module's sheet from a folder, and the rig that runs it: a host with the sheet's kinds registered and an in-memory content store.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use fs_core_object_host::{KindData, ModuleKey, ObjectHost, Refusal};
+use fs_core_value::CheckedName;
+use fs_format_fsp::ModuleSheet;
+use fs_objects::Store;
+
+use crate::memory::{HeadFinder, Memory, MemoryStore};
+
+/// Why a sheet did not load or register.
+#[derive(Debug)]
+pub enum RigFault {
+    /// `commands.toml` could not be read from the folder.
+    Unreadable(String),
+    /// The sheet is not a valid module sheet (the text of the reader's fault).
+    Sheet(String),
+    /// The host refused the kinds.
+    Host(String),
+}
+
+/// Reads and checks `commands.toml` of the module folder `dir`.
+///
+/// # Errors
+/// [`RigFault::Unreadable`] or [`RigFault::Sheet`].
+pub fn load_sheet(dir: &Path) -> Result<ModuleSheet, RigFault> {
+    let path = dir.join("commands.toml");
+    let text = std::fs::read_to_string(&path)
+        .map_err(|e| RigFault::Unreadable(format!("{}: {e}", path.display())))?;
+    fs_format_fsp::parse_module(&text).map_err(|e| RigFault::Sheet(e.to_string()))
+}
+
+/// A host that runs one module sheet: the kinds are registered, the content goes to `memory`.
+pub struct Rig {
+    /// The host, with the sheet's kinds.
+    pub host: ObjectHost,
+    /// The content store behind it.
+    pub memory: Arc<Memory>,
+    /// The key of the registered module (its own seat).
+    pub key: ModuleKey,
+    /// The sheet that was loaded.
+    pub sheet: ModuleSheet,
+}
+
+impl Rig {
+    /// Loads the sheet of the folder `dir`, builds an empty in-memory host with a content ceiling of `ceiling` bytes and registers the
+    /// kinds of the sheet as its module at time `now`.
+    ///
+    /// # Errors
+    /// [`RigFault`] for a sheet that does not load, a store that does not open, or kinds the host refuses.
+    pub async fn open(dir: &Path, ceiling: u64, now: i64) -> Result<Self, RigFault> {
+        let sheet = load_sheet(dir)?;
+        let memory = Arc::new(Memory::default());
+        let store = Store::open(":memory:", 0)
+            .await
+            .map_err(|e| RigFault::Host(format!("{e:?}")))?;
+        let host = ObjectHost::new(store, Vec::<KindData>::new())
+            .map_err(|e: Refusal| RigFault::Host(e.code().to_owned()))?
+            .with_content(
+                Arc::new(MemoryStore(Arc::clone(&memory))),
+                Arc::new(HeadFinder),
+                ceiling,
+            );
+        let key = host
+            .register_module(sheet.module.as_str(), &sheet.kinds, now)
+            .await
+            .map_err(|e| RigFault::Host(e.code().to_owned()))?;
+        Ok(Self {
+            host,
+            memory,
+            key,
+            sheet,
+        })
+    }
+}

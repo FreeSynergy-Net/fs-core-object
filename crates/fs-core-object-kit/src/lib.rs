@@ -1,0 +1,11 @@
+//! The rig of the rows of a module sheet. A module repo (a starter, a session that owns a sheet) writes its rows against this: load the
+//! `commands.toml` of a folder, register its kinds on an object host with an in-memory content store, and call the host as a person, as a
+//! bot or as a run. Test use only: the signing key of the doors is fixed, nothing here belongs in a running host.
+
+pub mod door;
+pub mod memory;
+pub mod sheet;
+
+pub use door::{bot, call, me, person, run_call, run_call_as};
+pub use memory::{HeadFinder, Memory, MemoryStore};
+pub use sheet::{Rig, RigFault, load_sheet};

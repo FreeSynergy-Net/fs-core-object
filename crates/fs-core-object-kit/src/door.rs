@@ -1,0 +1,148 @@
+//! The doors of the rig: a REAL door client, a signed stamp and the `Verified` it makes (a person, a bot, a run). Test and rig use only: the key is fixed.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use ed25519_dalek::{Signer, SigningKey};
+use fs_core_connector::{ConnectionFacts, Signed};
+use fs_core_contract::canonical::{DOMAIN_TAG, encode};
+use fs_core_contract::names::HostName;
+use fs_core_contract::{Acting, ConnectionId, PeerFacts, Stamp, StampParts};
+use fs_core_door_client::{DoorClient, EPOCH_DOMAIN_TAG, SignedEpoch, Verified, epoch_bytes};
+use fs_core_time::{BootId, Ticks, TicksSource};
+use fs_core_value::{CheckedName, Reference};
+
+struct Clock;
+
+impl TicksSource for Clock {
+    fn read(&self) -> Option<(BootId, Ticks)> {
+        Some((BootId::parse("boot-1").ok()?, ms(200_000)))
+    }
+}
+
+fn ms(millis: u64) -> Ticks {
+    Ticks::since_boot(Duration::from_millis(millis))
+}
+
+fn peer() -> PeerFacts {
+    PeerFacts {
+        uid: 1000,
+        pid: 42,
+        started: ms(5),
+    }
+}
+
+/// As [`run_call`], with the caller given: the run's own reference (a run is the caller of its own stamp).
+pub fn run_call_as(caller: Reference, origin: Acting, principal: u8) -> Verified {
+    let mut p = parts(caller);
+    p.acting = Acting::Run;
+    p.origin_acting = origin;
+    p.principal = person(principal);
+    verified_with(p, true)
+}
+
+fn key() -> SigningKey {
+    SigningKey::from_bytes(&[7; 32])
+}
+
+pub fn person(n: u8) -> Reference {
+    Reference::parse(&format!("urn:uuid:01927f00-0000-7000-8000-0000000000a{n}")).unwrap()
+}
+
+fn parts(caller: Reference) -> StampParts {
+    StampParts {
+        principal: caller.clone(),
+        caller,
+        acting: Acting::Person,
+        origin_acting: Acting::Person,
+        origin_seat: None,
+        seat: None,
+        delegated: None,
+        audience: HostName::parse("host-x").unwrap(),
+        home: None,
+        peer: peer(),
+        connection: ConnectionId::from_bytes([9; 16]),
+        boot: BootId::parse("boot-1").unwrap(),
+        issued: ms(100_000),
+        expiry: ms(400_000),
+        rights_epoch: 3,
+        nonce: vec![1; 16],
+        protected: Vec::new(),
+    }
+}
+
+fn signed(p: StampParts) -> Signed {
+    let bytes = encode(&Stamp::from_parts(p)).unwrap();
+    let mut message = DOMAIN_TAG.as_bytes().to_vec();
+    message.extend_from_slice(&bytes);
+    Signed {
+        bytes,
+        signature: key().sign(&message).to_bytes(),
+    }
+}
+
+/// The door client of the tests, with a fresh epoch event heard (so writes are open), and the stamp it verifies.
+fn verified_with(p: StampParts, writes_open: bool) -> Verified {
+    let door = DoorClient::new(key().verifying_key(), "host-x", Arc::new(Clock));
+    if writes_open {
+        let bytes = epoch_bytes(&BootId::parse("boot-1").unwrap(), 3, ms(190_000)).unwrap();
+        let mut message = EPOCH_DOMAIN_TAG.as_bytes().to_vec();
+        message.extend_from_slice(&bytes);
+        door.hear_epoch(&SignedEpoch {
+            bytes,
+            signature: key().sign(&message).to_bytes(),
+        })
+        .unwrap();
+    }
+    let facts = ConnectionFacts {
+        connection: ConnectionId::from_bytes([9; 16]),
+        peer: peer(),
+    };
+    door.verify(&facts, Some(&signed(p))).unwrap()
+}
+
+/// A verified call of person `n` acting as `acting`, delegated for `for_person` when given, with writes open or stopped.
+pub fn call(n: u8, acting: Acting, for_person: Option<u8>, writes_open: bool) -> Verified {
+    let mut p = parts(person(n));
+    p.acting = acting;
+    p.origin_acting = if acting == Acting::Run {
+        Acting::Person
+    } else {
+        acting
+    };
+    p.delegated = for_person.map(person);
+    // The door sets the principal from its own records: the caller alone, or the person the stamp acts for.
+    if let Some(n) = for_person {
+        p.principal = person(n);
+    } else if acting != Acting::Person {
+        // An AI, a machine or a run is never its own principal: a person (another one than the caller) is accountable for it.
+        p.principal = person(if n == 8 { 9 } else { 8 });
+    }
+    verified_with(p, writes_open)
+}
+
+/// The usual call: person `n` acting as a person with writes open.
+pub fn me(n: u8) -> Verified {
+    call(n, Acting::Person, None, true)
+}
+
+/// A verified call of exactly this caller acting as a person, writes open.
+pub fn call_as(caller: Reference) -> Verified {
+    verified_with(parts(caller), true)
+}
+
+/// A verified call of a RUN started by `origin` (the kind of actor that started the chain), accountable to person `principal`, caller
+/// person `n`; writes open.
+pub fn run_call(n: u8, origin: Acting, principal: u8) -> Verified {
+    let mut p = parts(person(n));
+    p.acting = Acting::Run;
+    p.origin_acting = origin;
+    p.principal = person(principal);
+    verified_with(p, true)
+}
+
+/// A bot's call: an AI of person `n`, accountable to another person (the door sets the principal), writes open.
+#[must_use]
+pub fn bot(n: u8) -> Verified {
+    call(n, Acting::Ai, None, true)
+}
