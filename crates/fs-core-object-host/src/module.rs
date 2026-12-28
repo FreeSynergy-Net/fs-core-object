@@ -148,6 +148,7 @@ impl ObjectHost {
                 }
             }
             crate::kind_checks::run_log_ok(d)?;
+            crate::kind_checks::computed_ok(d)?;
         }
         crate::absent::apply(&mut data, absent)?;
         let tables: Vec<Table> = groups.iter().flatten().copied().collect();
