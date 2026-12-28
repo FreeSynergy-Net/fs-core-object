@@ -152,3 +152,38 @@ fn resolve_one(
     out.refs = refs;
     Ok(out)
 }
+
+/// The names of the kinds of `kinds` that extend `MediaObject` (directly or through a parent of the sheet): the host serves their bytes
+/// through `create_with_content` and keeps `size`, `digest` and `media-type` read-only for every caller.
+pub(crate) fn media_kinds(kinds: &[KindSource]) -> Vec<String> {
+    let base = base_kinds().unwrap_or(&[]);
+    kinds
+        .iter()
+        .filter(|kind| {
+            let mut next = kind.extends.first().cloned();
+            let mut steps = 0;
+            while let Some(name) = next {
+                if name == "MediaObject" {
+                    return true;
+                }
+                steps += 1;
+                if steps > kinds.len() + base.len() {
+                    return false;
+                }
+                next = find(&name, kinds, base).and_then(|p| p.extends.first().cloned());
+            }
+            false
+        })
+        .map(|kind| kind.kind.clone())
+        .collect()
+}
+
+/// Marks a kind of the media family as holding the measured facts of its bytes (the three base fields, read-only for every caller).
+pub(crate) fn set_content_fields(data: &mut crate::KindData) {
+    for name in ["size", "digest", "media-type"] {
+        if !data.read_only.iter().any(|n| n == name) {
+            data.read_only.push(name.to_owned());
+        }
+    }
+    data.content_fields = Some(["size".to_owned(), "digest".to_owned(), "media-type".to_owned()]);
+}

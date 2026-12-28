@@ -4,8 +4,11 @@ mod support;
 
 use fs_core_contract::Acting;
 use fs_core_object_host::{KindData, ObjectHost};
+use fs_core_object_kit::{HeadFinder, Memory, MemoryStore};
 use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, Sees, WordSet};
 use fs_objects::Store;
+use std::io::Cursor;
+use std::sync::Arc;
 use support::{As, call, me, run_call};
 
 const T0: i64 = 1_794_823_200_000;
@@ -235,4 +238,47 @@ async fn a_kind_added_later_to_a_module_resolves_its_extends_too() {
         .add_kinds("poll", &[kind("Lost", &["Nowhere"], &[])], T0 + 2)
         .await;
     assert_eq!(none.unwrap_err().code(), "parent-unknown");
+}
+
+#[tokio::test]
+async fn a_picture_that_extends_image_object_takes_its_bytes_and_the_host_measures_them() {
+    let memory = Arc::new(Memory::default());
+    let h = ObjectHost::new(
+        Store::open(":memory:", 0).await.unwrap(),
+        Vec::<KindData>::new(),
+    )
+    .unwrap()
+    .with_content(
+        Arc::new(MemoryStore(Arc::clone(&memory))),
+        Arc::new(HeadFinder),
+        1_000_000,
+    );
+    let mut picture = kind("Picture", &["ImageObject"], &[]);
+    picture.title = "name".into();
+    h.register_module("pictures", &[picture], T0).await.unwrap();
+    let owner = me(1);
+    let grant = owner.write().unwrap();
+    let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
+    bytes.extend_from_slice(&[7_u8; 100]);
+    let measured = h
+        .store_content(&grant, Cursor::new(bytes))
+        .await
+        .expect("the bytes are stored and measured");
+    let made = h
+        .create_with_content(
+            "Picture",
+            &given(&[("name", "a")]),
+            &measured,
+            &grant,
+            T0 + 1,
+        )
+        .await
+        .expect("a picture is made with its bytes");
+    let row = h.get("Picture", made.id, &owner).await.unwrap();
+    let shown: Vec<String> = row.values.iter().map(|(n, v)| format!("{n}={v}")).collect();
+    assert!(
+        shown.contains(&"media-type=image/png".to_owned()),
+        "{shown:?}"
+    );
+    assert!(shown.contains(&"size=108".to_owned()), "{shown:?}");
 }
