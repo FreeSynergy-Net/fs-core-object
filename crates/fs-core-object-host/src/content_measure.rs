@@ -5,7 +5,7 @@
 
 use std::io::{Read, SeekFrom, Write};
 
-use fs_core_value::Digest;
+use fs_core_value::{DIGEST_LEN, Digest};
 use sha2::{Digest as _, Sha256};
 
 use crate::Refusal;
@@ -47,7 +47,7 @@ const HEAD_LEN: usize = 4096;
 /// The chunk of one read.
 const CHUNK: usize = 64 * 1024;
 
-fn stream_in<R: Read>(wired: &Wired, mut source: R) -> Result<Measured, Refusal> {
+pub(crate) fn stream_in<R: Read>(wired: &Wired, mut source: R) -> Result<Measured, Refusal> {
     let mut writer = wired
         .store
         .begin()
@@ -108,7 +108,7 @@ fn stream_in<R: Read>(wired: &Wired, mut source: R) -> Result<Measured, Refusal>
 }
 
 /// The verified read from ONE open handle: pass one hashes into nothing, the handle is rewound, pass two streams into `sink` and hashes again.
-fn stream_out<W: Write>(wired: &Wired, digest: &Digest, mut sink: W) -> Result<u64, Refusal> {
+pub(crate) fn stream_out<W: Write>(wired: &Wired, digest: &Digest, mut sink: W) -> Result<u64, Refusal> {
     let mut handle = wired.store.open(digest).map_err(|fault| match fault {
         ContentFault::Missing => Refusal::ContentMissing,
         ContentFault::Failed => Refusal::ContentUnavailable,
