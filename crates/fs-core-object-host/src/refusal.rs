@@ -101,6 +101,8 @@ pub enum Refusal {
     StepExists,
     /// The run of this step has ended: no outcome is added after the end.
     RunEnded,
+    /// A run steps a run record that is not its own: the stamp of a run names the run (its caller is the reference of the run record).
+    RunNotThisRecord,
     /// The kind is not a kind of members (its description has no `members`).
     NotMembers(String),
     /// A name that does not fit the format of its tree (the code names the rule), or a format word nobody knows.

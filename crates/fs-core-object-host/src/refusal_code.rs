@@ -63,6 +63,7 @@ impl Refusal {
             Self::OutcomeInvalid => "outcome-invalid",
             Self::StepExists => "step-exists",
             Self::RunEnded => "run-ended",
+            Self::RunNotThisRecord => "run-not-this-record",
             Self::NotMembers(_) => "kind-not-members",
             Self::NameInvalid(code) => code,
             Self::NameTaken => "name-taken",
