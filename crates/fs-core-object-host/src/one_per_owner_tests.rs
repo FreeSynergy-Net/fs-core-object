@@ -125,3 +125,26 @@ async fn a_kind_without_the_unique_index_or_a_read_only_column_is_refused_when_t
         }
     }
 }
+
+#[tokio::test]
+async fn an_update_naming_the_owner_column_is_refused_and_it_may_not_be_word_written() {
+    let h = host().await;
+    let one = me(1);
+    let g = one.write().unwrap();
+    let made = h.create("Primary", &row("a"), &g, T0).await.unwrap();
+    let to_other = vec![("owner".to_owned(), me(2).stamp().caller().canonical())];
+    let r = h
+        .update("Primary", made.id, made.revision, &to_other, &g, T0 + 1)
+        .await;
+    assert_eq!(r.unwrap_err().code(), "computed-column-given");
+    // A kind that lists the owner column as written by the module's word would let a trusted path move the slot: refused when built.
+    let store = Store::open(":memory:", 0).await.unwrap();
+    store.register_domain(&DOMAIN, 0).await.unwrap();
+    let kind = KindData::new("Primary", &PRIMARY, "title")
+        .one_per_owner("owner")
+        .word_written(&["owner"]);
+    match ObjectHost::new(store, vec![kind]) {
+        Err(e) => assert_eq!(e.code(), "one-per-owner-wrong"),
+        Ok(_) => panic!("an owner column that a module word may write was accepted"),
+    }
+}

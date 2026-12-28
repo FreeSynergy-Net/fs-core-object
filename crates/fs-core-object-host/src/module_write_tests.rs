@@ -220,6 +220,27 @@ async fn no_other_trusted_path_writes_a_computed_column_and_a_computed_column_mu
         )
         .await;
     assert_eq!(r.unwrap_err().code(), "computed-column-given");
+    // The generic update naming a computed column is refused too.
+    let made = h
+        .create(
+            "Profile",
+            &given(&[("title", "u")]),
+            &mine.write().unwrap(),
+            T0,
+        )
+        .await
+        .unwrap();
+    let r = h
+        .update(
+            "Profile",
+            made.id,
+            made.revision,
+            &given(&[("describes", "me")]),
+            &mine.write().unwrap(),
+            T0 + 1,
+        )
+        .await;
+    assert_eq!(r.unwrap_err().code(), "computed-column-given");
     // A computed column that is not `word_written` is refused when the host is built.
     let store = Store::open(":memory:", 0).await.unwrap();
     store.register_domain(&DOMAIN, 0).await.unwrap();
