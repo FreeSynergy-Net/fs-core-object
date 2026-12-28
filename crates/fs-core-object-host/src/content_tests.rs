@@ -1,7 +1,7 @@
 //! The read of the content seam (crate-private: a digest is not a right): the host hashes first, then streams, so a store that changed its
 //! bytes hands nothing onward. The store here is a fake. The record-bound read, the references and the pin are in `content_bound_tests`.
 //!
-//! Pattern: Fake store (an in-memory ContentStore behind the port).
+//! Pattern: Fake store (an in-memory `ContentStore` behind the port).
 
 use std::collections::HashMap;
 use std::io::Cursor;
