@@ -14,7 +14,7 @@ door-mint = []
 
 [dependencies]
 # The checked values (ObjectId, Revision); the serde feature gives their wire form.
-fs-core-value = { version = "0.3.0", registry = "freesynergy", features = ["serde"] }
+fs-core-value = { version = "0.4.0", registry = "freesynergy", features = ["serde"] }
 # No store, no runtime, no database: only the data types and their JSON names.
 serde = { version = "1", features = ["derive"] }
 fs-core-time = { version = "0.4.0", registry = "freesynergy" }
