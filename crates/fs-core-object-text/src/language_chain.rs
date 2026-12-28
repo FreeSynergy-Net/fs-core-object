@@ -16,7 +16,8 @@ pub fn english() -> Language {
 
 /// The next wider form of a tag, the ONE place of the widening rule (RFC 4647 section 3.4, Lookup): an extension (`-u-`, `-t-`, `-x-` and
 /// every other singleton with what follows) is not part of the language and goes first, as one step; otherwise the last subtag goes.
-/// `None` for a bare language (`de`) and for a form that is no tag.
+/// `None` for a bare language (`de`) and for a form that is no tag. A tag that STARTS with a singleton (`x-private`) has no language part to keep:
+/// its extension goes first and nothing is left, so its chain is empty.
 #[must_use]
 pub fn wider(language: &Language) -> Option<Language> {
     let tag = language.as_str();
