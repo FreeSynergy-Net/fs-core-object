@@ -19,7 +19,7 @@ label = "media.creative-work"
 sets = []
 field = [
   { name = "name", basic = "text", required = true, label = "media.name" },
-  { name = "description", basic = "freetext", label = "media.description" },
+  { name = "description", basic = "multilineText", label = "media.description" },
   { name = "licence", basic = "text", label = "media.licence" },
   { name = "language", basic = "text", label = "media.language" },
 ]
@@ -32,7 +32,7 @@ label = "media.media-object"
 extends = ["CreativeWork"]
 sets = []
 field = [
-  { name = "size", basic = "int", read_only = true, label = "media.size" },
+  { name = "size", basic = "integer", read_only = true, label = "media.size" },
   { name = "digest", basic = "text", read_only = true, label = "media.digest" },
   { name = "media-type", basic = "text", read_only = true, label = "media.media-type" },
 ]

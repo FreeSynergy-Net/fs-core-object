@@ -27,8 +27,8 @@ async fn a_sheet_from_a_folder_runs_on_the_host_owner_sees_stranger_does_not() {
         )
         .await
         .expect("the owner creates a note");
-    assert!(rig.host.get("notes", made.id, &owner).await.is_ok());
-    let seen = rig.host.get("notes", made.id, &me(2)).await.unwrap_err();
+    assert!(rig.host.get("Note", made.id, &owner).await.is_ok());
+    let seen = rig.host.get("Note", made.id, &me(2)).await.unwrap_err();
     assert_eq!(seen.code(), "record-unseen");
 }
 

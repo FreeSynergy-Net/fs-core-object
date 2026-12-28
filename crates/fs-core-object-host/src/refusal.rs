@@ -20,16 +20,8 @@ pub enum Refusal {
     Changed,
     /// No such live record of the kind that the caller owns (absent, trashed, another kind and not owned answer the same).
     RecordUnseen,
-    /// A kind names two parents in `extends` (one parent per kind).
-    ParentMany(String),
-    /// The parent a kind extends is no kind of its sheet and no base kind of the host.
-    ParentUnknown(String),
-    /// The kinds of a sheet extend each other in a circle.
-    ParentCycle(String),
-    /// A field of a kind has the name of a field of an ancestor (compared without case).
-    FieldRedeclared(String),
-    /// The base sheet shipped with the host does not read (the text of the reader's fault).
-    BaseSheetUnreadable(String),
+    /// The `extends` of a kind cannot be resolved (see [`ExtendsFault`]).
+    Extends(crate::ExtendsFault),
     /// A column name that has no kebab spelling on the wire (it must be lower-case words of letters and digits joined by `_`).
     ColumnName(String),
     /// A required column that joins after the first version of its kind has no default for the rows that exist.
