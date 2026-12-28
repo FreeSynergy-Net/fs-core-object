@@ -1,4 +1,6 @@
 //! A module's sheet from a folder, and the rig that runs it: a host with the sheet's kinds registered and an in-memory content store.
+//!
+//! Pattern: Rig (assembles a host from a sheet for the rows of a module).
 
 use std::path::Path;
 use std::sync::Arc;

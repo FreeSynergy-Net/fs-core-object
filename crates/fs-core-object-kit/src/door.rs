@@ -33,6 +33,7 @@ fn peer() -> PeerFacts {
 }
 
 /// As [`run_call`], with the caller given: the run's own reference (a run is the caller of its own stamp).
+#[must_use]
 pub fn run_call_as(caller: Reference, origin: Acting, principal: u8) -> Verified {
     let mut p = parts(caller);
     p.acting = Acting::Run;
@@ -45,6 +46,9 @@ fn key() -> SigningKey {
     SigningKey::from_bytes(&[7; 32])
 }
 
+/// # Panics
+/// For a number above 9 the text may not be a valid reference: use the numbers 1 to 9.
+#[must_use]
 pub fn person(n: u8) -> Reference {
     Reference::parse(&format!("urn:uuid:01927f00-0000-7000-8000-0000000000a{n}")).unwrap()
 }
@@ -102,6 +106,7 @@ fn verified_with(p: StampParts, writes_open: bool) -> Verified {
 }
 
 /// A verified call of person `n` acting as `acting`, delegated for `for_person` when given, with writes open or stopped.
+#[must_use]
 pub fn call(n: u8, acting: Acting, for_person: Option<u8>, writes_open: bool) -> Verified {
     let mut p = parts(person(n));
     p.acting = acting;
@@ -122,17 +127,20 @@ pub fn call(n: u8, acting: Acting, for_person: Option<u8>, writes_open: bool) ->
 }
 
 /// The usual call: person `n` acting as a person with writes open.
+#[must_use]
 pub fn me(n: u8) -> Verified {
     call(n, Acting::Person, None, true)
 }
 
 /// A verified call of exactly this caller acting as a person, writes open.
+#[must_use]
 pub fn call_as(caller: Reference) -> Verified {
     verified_with(parts(caller), true)
 }
 
 /// A verified call of a RUN started by `origin` (the kind of actor that started the chain), accountable to person `principal`, caller
 /// person `n`; writes open.
+#[must_use]
 pub fn run_call(n: u8, origin: Acting, principal: u8) -> Verified {
     let mut p = parts(person(n));
     p.acting = Acting::Run;
