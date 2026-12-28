@@ -4,7 +4,7 @@
 mod members_fixture;
 mod support;
 
-use fs_core_format_path::PathFormat::Portable;
+use fs_object_path::PathFormat::Portable;
 use members_fixture::{folder, host, make, root, shared_host};
 use support::me;
 

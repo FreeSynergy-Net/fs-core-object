@@ -6,7 +6,7 @@
 #![allow(clippy::many_single_char_names)]
 
 use crate::support::me;
-use fs_core_format_path::PathFormat::Portable;
+use fs_object_path::PathFormat::Portable;
 use fs_core_value::ObjectId;
 use fs_objects::spec::Logical::{Ref, Text};
 use fs_objects::{Col, Domain, Step, Store, Table};
@@ -238,6 +238,6 @@ async fn the_stored_stamp_is_the_stamp_of_the_data_that_runs() {
         .await
         .unwrap();
     let stored = fs_objects::codec::get_text(&rows[0], 0).unwrap();
-    assert_eq!(stored, fs_core_format_path::data_stamp());
+    assert_eq!(stored, fs_object_path::data_stamp());
     assert!(stored.starts_with("v1:") && stored.len() == 19, "{stored}");
 }

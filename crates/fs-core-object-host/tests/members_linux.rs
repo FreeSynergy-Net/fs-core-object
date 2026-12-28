@@ -6,7 +6,7 @@
 mod members_fixture;
 mod support;
 
-use fs_core_format_path::PathFormat::{Linux, Portable};
+use fs_object_path::PathFormat::{Linux, Portable};
 use fs_core_object_host::Refusal;
 use members_fixture::{T0, folder, host, make, names, root};
 use support::me;

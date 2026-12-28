@@ -18,7 +18,7 @@ fs-core-install-plan = { git = "https://github.com/FreeSynergy-Net/fs-core-conne
 
 # The format crates of C10 (pushed branch unreviewed/c10-line, which holds fsp, path, format and synonyms).
 fs-format-fsp = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "127d7b9dde63de6f6290291374f54cf3bbff452a" }
-fs-core-format-path = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "127d7b9dde63de6f6290291374f54cf3bbff452a" }
+fs-object-path = { git = "https://github.com/FreeSynergy-Net/fs-object-path", rev = "7ffddf5c02b55424233dd0a2cd6012eadebce36c" }
 fs-core-format = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "127d7b9dde63de6f6290291374f54cf3bbff452a" }
 fs-core-format-synonyms = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "127d7b9dde63de6f6290291374f54cf3bbff452a" }
 fs-core-format-finding = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "127d7b9dde63de6f6290291374f54cf3bbff452a" }
