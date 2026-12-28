@@ -35,7 +35,10 @@ async fn setup() -> (ObjectHost, ModuleKey, ObjectId) {
         Vec::<KindData>::new(),
     )
     .unwrap();
-    let key = h.register_module("writing", &[notes()], 0).await.unwrap();
+    let key = h
+        .register_module("writing", &[notes()], &[], &[], 0)
+        .await
+        .unwrap();
     let d = h
         .create_as("Document", &given(&[("title", "d")]), 1, T0)
         .await
@@ -95,7 +98,10 @@ async fn another_modules_key_a_near_name_and_an_unlisted_column_stay_refused() {
     let (h, key, d) = setup().await;
     let v = me(1);
     let g = v.write().unwrap();
-    let other = h.register_module("other", &[one_other()], 0).await.unwrap();
+    let other = h
+        .register_module("other", &[one_other()], &[], &[], 0)
+        .await
+        .unwrap();
     // A wrong key is refused before any record is read: a record that does not exist answers the same.
     let missing = fs_objects::new_id(T0 + 99).unwrap();
     for id in [d, missing] {
@@ -171,7 +177,7 @@ fn one_other() -> KindSource {
 async fn a_prefix_has_one_key_and_a_listed_name_must_be_read_only_and_a_field() {
     let (h, _key, _d) = setup().await;
     // A second registration of the prefix is refused: no second key for the same columns.
-    let again = h.register_module("writing", &[notes()], 0).await;
+    let again = h.register_module("writing", &[notes()], &[], &[], 0).await;
     assert_eq!(again.unwrap_err().code(), "module-exists");
     // A kind described in code: a name that is not read-only, or no field, is refused at registration.
     let mut not_read_only = plans_fixture::plan_spec().word_written(&["title"]);
@@ -209,7 +215,7 @@ async fn a_kind_described_in_code_has_no_module_and_the_log_name_is_reserved() {
     let mut k = notes();
     k.fields
         .push(FieldData::optional("module-word", FieldType::Text));
-    let r = h.register_module("second", &[k], 0).await;
+    let r = h.register_module("second", &[k], &[], &[], 0).await;
     assert!(r.is_err());
 }
 

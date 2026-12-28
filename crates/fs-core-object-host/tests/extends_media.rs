@@ -28,7 +28,9 @@ async fn a_picture_that_extends_image_object_takes_its_bytes_and_the_host_measur
     );
     let mut picture = kind("Picture", &["ImageObject"], &[]);
     picture.title = "name".into();
-    h.register_module("pictures", &[picture], T0).await.unwrap();
+    h.register_module("pictures", &[picture], &[], &[], T0)
+        .await
+        .unwrap();
     let owner = me(1);
     let grant = owner.write().unwrap();
     let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
@@ -69,12 +71,14 @@ async fn a_media_kind_added_later_takes_bytes_and_the_caller_cannot_give_the_dig
         Arc::new(HeadFinder),
         1_000_000,
     );
-    h.register_module("pictures", &[kind("Album", &[], &[])], T0)
+    h.register_module("pictures", &[kind("Album", &[], &[])], &[], &[], T0)
         .await
         .unwrap();
     let mut picture = kind("Picture", &["ImageObject"], &[]);
     picture.title = "name".into();
-    h.add_kinds("pictures", &[picture], T0 + 1).await.unwrap();
+    h.add_kinds("pictures", &[picture], &[], T0 + 1)
+        .await
+        .unwrap();
     let owner = me(1);
     let grant = owner.write().unwrap();
     let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();

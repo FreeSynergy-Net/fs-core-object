@@ -62,12 +62,12 @@ async fn a_sheet_part_above_the_ceiling_builds_nothing_and_one_at_it_registers()
     let h = empty().await;
     assert_eq!(
         code(
-            h.register_module("big", &[sheet(MAX_PART_ROWS + 1)], 0)
+            h.register_module("big", &[sheet(MAX_PART_ROWS + 1)], &[], &[], 0)
                 .await
         ),
         "module-too-large"
     );
-    h.register_module("fits", &[sheet(MAX_PART_ROWS)], 0)
+    h.register_module("fits", &[sheet(MAX_PART_ROWS)], &[], &[], 0)
         .await
         .unwrap();
 }
@@ -78,16 +78,18 @@ async fn the_host_setting_lowers_the_ceiling_and_never_raises_it() {
     lowered.max_part_rows = 8;
     let h = empty().await.with_limits(lowered);
     assert_eq!(
-        code(h.register_module("nine", &[sheet(9)], 0).await),
+        code(h.register_module("nine", &[sheet(9)], &[], &[], 0).await),
         "module-too-large"
     );
-    h.register_module("eight", &[sheet(8)], 0).await.unwrap();
+    h.register_module("eight", &[sheet(8)], &[], &[], 0)
+        .await
+        .unwrap();
     let mut raised = Limits::default();
     raised.max_part_rows = usize::MAX;
     let h = empty().await.with_limits(raised);
     assert_eq!(
         code(
-            h.register_module("huge", &[sheet(MAX_PART_ROWS + 1)], 0)
+            h.register_module("huge", &[sheet(MAX_PART_ROWS + 1)], &[], &[], 0)
                 .await
         ),
         "module-too-large",

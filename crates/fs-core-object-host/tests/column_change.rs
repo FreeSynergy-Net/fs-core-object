@@ -76,6 +76,8 @@ async fn first_version(path: &str) {
             1,
             vec![title(), FieldData::optional("old-name", FieldType::Text)],
         )],
+        &[],
+        &[],
         0,
     )
     .await
@@ -121,6 +123,8 @@ async fn a_second_version_adds_renames_and_retires_columns_under_the_rows_that_e
             2,
             vec![title(), renamed, added_optional, added_required],
         )],
+        &[],
+        &[],
         0,
     )
     .await
@@ -165,6 +169,8 @@ async fn a_second_version_adds_renames_and_retires_columns_under_the_rows_that_e
                     req,
                 ],
             )],
+            &[],
+            &[],
             0,
         )
         .await
@@ -178,7 +184,7 @@ async fn a_retired_column_is_dropped_and_the_rest_stays() {
     let mut gone = FieldData::optional("old-name", FieldType::Text);
     gone.history.retired_in = Some(2);
     let h = host(&path).await;
-    h.register_module("notes", &[kind(2, vec![title(), gone])], 0)
+    h.register_module("notes", &[kind(2, vec![title(), gone])], &[], &[], 0)
         .await
         .unwrap();
     let v = values(&h).await;
@@ -196,7 +202,7 @@ async fn a_history_the_host_cannot_carry_is_refused_and_nothing_is_built() {
     let bare = since(FieldData::required("kind", FieldType::Int), 2);
     assert_eq!(
         code(
-            h.register_module("notes", &[kind(2, vec![title(), bare])], 0)
+            h.register_module("notes", &[kind(2, vec![title(), bare])], &[], &[], 0)
                 .await
         ),
         "column-required-without-default"
@@ -207,7 +213,7 @@ async fn a_history_the_host_cannot_carry_is_refused_and_nothing_is_built() {
     let mut with_ref = kind(2, vec![title(), refd]);
     with_ref.refs = vec![("other".into(), "Note".into())];
     assert_eq!(
-        code(h.register_module("notes", &[with_ref], 0).await),
+        code(h.register_module("notes", &[with_ref], &[], &[], 0).await),
         "column-default-refused"
     );
     let mut off_enum = since(
@@ -217,7 +223,7 @@ async fn a_history_the_host_cannot_carry_is_refused_and_nothing_is_built() {
     off_enum.history.default = Some(Scalar::Text("zzz".into()));
     assert_eq!(
         code(
-            h.register_module("notes", &[kind(2, vec![title(), off_enum])], 0)
+            h.register_module("notes", &[kind(2, vec![title(), off_enum])], &[], &[], 0)
                 .await
         ),
         "column-default-refused"
@@ -227,7 +233,7 @@ async fn a_history_the_host_cannot_carry_is_refused_and_nothing_is_built() {
     no_title.history.retired_in = Some(2);
     assert_eq!(
         code(
-            h.register_module("notes", &[kind(2, vec![no_title])], 0)
+            h.register_module("notes", &[kind(2, vec![no_title])], &[], &[], 0)
                 .await
         ),
         "column-drop-refused"
@@ -251,9 +257,15 @@ async fn a_rename_and_a_new_column_with_the_old_name_share_a_version_and_a_histo
     };
     let fresh = since(FieldData::optional("old-name", FieldType::Text), 2);
     let h = host(&path).await;
-    h.register_module("notes", &[kind(2, vec![title(), renamed, fresh])], 0)
-        .await
-        .unwrap();
+    h.register_module(
+        "notes",
+        &[kind(2, vec![title(), renamed, fresh])],
+        &[],
+        &[],
+        0,
+    )
+    .await
+    .unwrap();
     // a rename in the version the column joined, and a retirement before its rename, are refused
     let h = host(":memory:").await;
     let mut late = since(FieldData::optional("later", FieldType::Text), 2);
@@ -262,7 +274,7 @@ async fn a_rename_and_a_new_column_with_the_old_name_share_a_version_and_a_histo
         in_version: 2,
     });
     let refused = h
-        .register_module("notes", &[kind(2, vec![title(), late])], 0)
+        .register_module("notes", &[kind(2, vec![title(), late])], &[], &[], 0)
         .await;
     assert_eq!(refused.unwrap_err().code(), "sheet-entry-unknown");
 }
@@ -277,14 +289,18 @@ async fn a_retired_reference_column_is_dropped_too() {
             vec![title(), FieldData::optional("other", FieldType::Ref)],
         );
         with_ref.refs = vec![("other".into(), "Note".into())];
-        h.register_module("notes", &[with_ref], 0).await.unwrap();
+        h.register_module("notes", &[with_ref], &[], &[], 0)
+            .await
+            .unwrap();
     }
     let mut gone = FieldData::optional("other", FieldType::Ref);
     gone.history.retired_in = Some(2);
     let mut v2 = kind(2, vec![title(), gone]);
     v2.refs = vec![("other".into(), "Note".into())];
     let h = host(&path).await;
-    h.register_module("notes", &[v2], 0).await.unwrap();
+    h.register_module("notes", &[v2], &[], &[], 0)
+        .await
+        .unwrap();
     h.create_as("Note", &given(&[("title", "after")]), 1, T0)
         .await
         .unwrap();

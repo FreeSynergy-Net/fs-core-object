@@ -71,6 +71,8 @@ async fn a_word_the_sheet_does_not_offer_is_refused_and_the_offered_ones_work() 
     h.register_module(
         "reading",
         &[kind("Reading", &[WordSet::Read], Sees::Owner, None)],
+        &[],
+        &[],
         0,
     )
     .await
@@ -78,6 +80,8 @@ async fn a_word_the_sheet_does_not_offer_is_refused_and_the_offered_ones_work() 
     h.register_module(
         "writing",
         &[kind("Writing", &[WordSet::Records], Sees::Owner, None)],
+        &[],
+        &[],
         0,
     )
     .await
@@ -136,7 +140,7 @@ async fn a_shape_the_host_does_not_evaluate_serves_the_owner_only() {
         ),
     ] {
         let h = empty_host().await;
-        h.register_module("seen", &[kind(name, &all(), sees, None)], 0)
+        h.register_module("seen", &[kind(name, &all(), sees, None)], &[], &[], 0)
             .await
             .unwrap();
         // the record is even marked published by its owner: the generic list still shows it to the owner only
@@ -162,6 +166,8 @@ async fn a_shape_the_host_does_not_evaluate_serves_the_owner_only() {
         h.register_module(
             "pointing",
             &[kind("Pointing", &all(), Sees::Owner, Some(name))],
+            &[],
+            &[],
             0,
         )
         .await

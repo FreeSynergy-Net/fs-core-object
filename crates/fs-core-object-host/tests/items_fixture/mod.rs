@@ -66,7 +66,7 @@ pub async fn host(max: u32) -> ObjectHost {
         Vec::<KindData>::new(),
     )
     .unwrap();
-    h.register_module("writing", &[document(max)], 0)
+    h.register_module("writing", &[document(max)], &[], &[], 0)
         .await
         .unwrap();
     h

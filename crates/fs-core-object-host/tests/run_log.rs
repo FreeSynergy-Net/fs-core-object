@@ -102,6 +102,8 @@ async fn only_the_modules_seat_for_the_owner_on_a_persons_chain_writes() {
                 k.kind = "OtherRun".into();
                 k
             }],
+            &[],
+            &[],
             0,
         )
         .await

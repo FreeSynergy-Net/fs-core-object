@@ -99,30 +99,21 @@ impl ObjectHost {
 
     /// Registers the kinds of the module `module` from its sheet: builds their tables from the fields, registers them with the store as
     /// the module's own domain (prefix = the module name in snake form, table names `<prefix>_<kind>[_<part>]`) and adds the kinds to the
-    /// running host. Nothing is registered when anything is refused.
+    /// running host. Nothing is registered when anything is refused. `run_logs` names, per kind that is the header of a run, the spec of its
+    /// steps part (`run_step_done`). `absent` is the word policy `absent` of the sheet as (kind, function) pairs (see
+    /// [`crate::ABSENT_FUNCTIONS`]): every generic word of such a function answers `word-not-offered` for that kind. Both are required
+    /// arguments (pass `&[]` for none), so a caller that loads a sheet cannot drop its policy by choosing another entry point.
     ///
     /// # Errors
     /// [`Refusal::ColumnName`] for a name or a type that is not allowed, [`Refusal::ModuleExists`] for a module that is registered already
-    /// or too many modules, [`Refusal::KindExists`], [`Refusal::TableShared`], [`Refusal::Unavailable`] when the store refuses.
+    /// or too many modules, [`Refusal::KindExists`], [`Refusal::TableShared`], [`Refusal::Unavailable`] when the store refuses,
+    /// `run-log-spec-wrong` and `absent-unknown`.
     pub async fn register_module(
         &self,
         module: &str,
         kinds: &[KindSource],
-        now: i64,
-    ) -> Result<crate::module_key::ModuleKey, Refusal> {
-        self.register_module_with(module, kinds, &[], now).await
-    }
-
-    /// [`ObjectHost::register_module`] where some kinds are the headers of runs: `run_logs` names, per kind, the spec of its steps part
-    /// (`run_step_done`); the spec is checked like any other description and nothing is registered when it is refused.
-    ///
-    /// # Errors
-    /// Those of `register_module` and `run-log-spec-wrong`.
-    pub async fn register_module_with(
-        &self,
-        module: &str,
-        kinds: &[KindSource],
         run_logs: &[(&str, crate::run_log::RunLogSpec)],
+        absent: &[(&str, &str)],
         now: i64,
     ) -> Result<crate::module_key::ModuleKey, Refusal> {
         let limits = self.limits;
@@ -158,6 +149,7 @@ impl ObjectHost {
             }
             crate::kind_checks::run_log_ok(d)?;
         }
+        crate::absent::apply(&mut data, absent)?;
         let tables: Vec<Table> = groups.iter().flatten().copied().collect();
         let steps: Vec<Step> = kind_steps.into_iter().flatten().collect();
         self.register_built(&prefix, tables, steps, data, now)

@@ -27,7 +27,9 @@ async fn a_kind_takes_the_fields_of_its_parent_in_the_same_sheet_and_stays_owner
         kind("Question", &[], &["prompt"]),
         kind("Variant", &["Question"], &["note"]),
     ];
-    h.register_module("poll", &kinds, T0).await.unwrap();
+    h.register_module("poll", &kinds, &[], &[], T0)
+        .await
+        .unwrap();
     let made = h
         .create_as(
             "Variant",
@@ -51,7 +53,7 @@ async fn two_parents_an_unknown_parent_a_cycle_and_a_redeclared_field_are_refuse
         kind("C", &["A", "B"], &[]),
     ];
     assert_eq!(
-        h.register_module("m-two", &two, T0)
+        h.register_module("m-two", &two, &[], &[], T0)
             .await
             .unwrap_err()
             .code(),
@@ -59,7 +61,7 @@ async fn two_parents_an_unknown_parent_a_cycle_and_a_redeclared_field_are_refuse
     );
     let unknown = [kind("C", &["Nowhere"], &[])];
     assert_eq!(
-        h.register_module("m-unknown", &unknown, T0)
+        h.register_module("m-unknown", &unknown, &[], &[], T0)
             .await
             .unwrap_err()
             .code(),
@@ -67,7 +69,7 @@ async fn two_parents_an_unknown_parent_a_cycle_and_a_redeclared_field_are_refuse
     );
     let cycle = [kind("A", &["B"], &[]), kind("B", &["A"], &[])];
     assert_eq!(
-        h.register_module("m-cycle", &cycle, T0)
+        h.register_module("m-cycle", &cycle, &[], &[], T0)
             .await
             .unwrap_err()
             .code(),
@@ -75,7 +77,7 @@ async fn two_parents_an_unknown_parent_a_cycle_and_a_redeclared_field_are_refuse
     );
     let again = [kind("A", &[], &["x"]), kind("B", &["A"], &["x"])];
     assert_eq!(
-        h.register_module("m-again", &again, T0)
+        h.register_module("m-again", &again, &[], &[], T0)
             .await
             .unwrap_err()
             .code(),
@@ -90,7 +92,7 @@ async fn a_kind_that_extends_the_media_base_takes_its_fields_and_the_base_reads(
     let mut picture = kind("Picture", &["ImageObject"], &["creator"]);
     picture.title = "name".into();
     let pictures = [picture];
-    h.register_module("pictures", &pictures, T0)
+    h.register_module("pictures", &pictures, &[], &[], T0)
         .await
         .expect("the base sheet reads and Picture extends ImageObject");
 }
@@ -103,7 +105,9 @@ async fn the_title_may_come_only_from_the_parent_and_a_title_no_ancestor_has_is_
         kind("Question", &[], &[]),
         kind("Variant", &["Question"], &[]),
     ];
-    h.register_module("poll", &from_parent, T0).await.unwrap();
+    h.register_module("poll", &from_parent, &[], &[], T0)
+        .await
+        .unwrap();
     assert!(
         h.create_as("Variant", &given(&[("title", "t")]), 1, T0 + 1)
             .await
@@ -113,7 +117,10 @@ async fn the_title_may_come_only_from_the_parent_and_a_title_no_ancestor_has_is_
     let mut bare = kind("Bare", &[], &["note"]);
     bare.fields.retain(|f| f.name != "title");
     let none = [bare, kind("Child", &["Bare"], &[])];
-    let refused = h.register_module("m-bare", &none, T0).await.unwrap_err();
+    let refused = h
+        .register_module("m-bare", &none, &[], &[], T0)
+        .await
+        .unwrap_err();
     assert_eq!(refused.code(), "field-missing");
 }
 
@@ -122,7 +129,9 @@ async fn the_measured_fields_of_the_media_base_are_read_only_through_a_child_kin
     let h = host().await;
     let mut picture = kind("Picture", &["ImageObject"], &[]);
     picture.title = "name".into();
-    h.register_module("pictures", &[picture], T0).await.unwrap();
+    h.register_module("pictures", &[picture], &[], &[], T0)
+        .await
+        .unwrap();
     let made = h
         .create_as("Picture", &given(&[("name", "a")]), 1, T0 + 1)
         .await
@@ -186,18 +195,18 @@ async fn the_measured_fields_of_the_media_base_are_read_only_through_a_child_kin
 #[tokio::test]
 async fn a_kind_added_later_to_a_module_resolves_its_extends_too() {
     let h = host().await;
-    h.register_module("poll", &[kind("Question", &[], &["prompt"])], T0)
+    h.register_module("poll", &[kind("Question", &[], &["prompt"])], &[], &[], T0)
         .await
         .unwrap();
     // A kind added to the registered module extends a base kind: its inherited fields count.
     let mut picture = kind("Picture", &["ImageObject"], &[]);
     picture.title = "name".into();
-    h.add_kinds("poll", &[picture], T0 + 1)
+    h.add_kinds("poll", &[picture], &[], T0 + 1)
         .await
         .expect("the added kind resolves its parent");
     // An unknown parent is refused here too.
     let none = h
-        .add_kinds("poll", &[kind("Lost", &["Nowhere"], &[])], T0 + 2)
+        .add_kinds("poll", &[kind("Lost", &["Nowhere"], &[])], &[], T0 + 2)
         .await;
     assert_eq!(none.unwrap_err().code(), "parent-unknown");
 }
