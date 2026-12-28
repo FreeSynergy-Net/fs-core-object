@@ -105,6 +105,7 @@ async fn consent_by(h: &ObjectHost, group: ObjectId, p: &Reference, maker: &Refe
             kind: "Circle",
             need: Need::Live,
             owner: None,
+            any_of: Vec::new(),
         }],
         readings: Vec::new(),
         removes: Vec::new(),

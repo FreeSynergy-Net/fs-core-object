@@ -42,6 +42,9 @@ pub struct KindData {
     pub links: Vec<String>,
     /// The three record fields (kebab: size, digest, media type) that only the host fills, from a [`crate::Measured`] (`create_with_content`).
     pub(crate) content_fields: Option<[String; 3]>,
+    /// The kinds this kind extends, nearest first (recorded at registration): a reference to an abstract host base (`Actor`) accepts an
+    /// object of this kind when the base is named here.
+    pub(crate) ancestry: Vec<String>,
     /// Who sees a record beyond its owner. `Sees::Shared` (a language, a theme): every person may refer to AND read its records; every
     /// other shape is read and referred to by the owner only until the host evaluates it (`Flag`, `Via` and `Native` fail closed, never wider).
     pub sees: Sees,
@@ -92,6 +95,7 @@ impl KindData {
             refs: Vec::new(),
             links: Vec::new(),
             content_fields: None,
+            ancestry: Vec::new(),
             sees: Sees::Owner,
             sets: vec![
                 WordSet::Records,

@@ -42,6 +42,9 @@ impl ExtendsFault {
 /// The base sheet of the media parents, as shipped in this crate.
 const MEDIA_BASE: &str = include_str!("media_base.toml");
 
+/// The base sheet of the actor parent, as shipped in this crate: its kinds are the ABSTRACT bases a reference may name (see [`is_poly_base`]).
+const ACTOR_BASE: &str = include_str!("actor_base.toml");
+
 /// The base kinds of the host, read once with the same sheet reader as a module sheet. A base sheet that does not read is a refusal of
 /// the host's start (`base-sheet-unreadable`), never a silent empty set.
 ///
@@ -50,9 +53,15 @@ const MEDIA_BASE: &str = include_str!("media_base.toml");
 pub(crate) fn base_kinds() -> Result<&'static [KindSource], Refusal> {
     static BASE: OnceLock<Result<Vec<KindSource>, String>> = OnceLock::new();
     match BASE.get_or_init(|| {
-        fs_format_fsp::parse_module(MEDIA_BASE)
-            .map(|sheet| sheet.kinds)
-            .map_err(|e| e.to_string())
+        let mut all = Vec::new();
+        for text in [MEDIA_BASE, ACTOR_BASE] {
+            all.extend(
+                fs_format_fsp::parse_module(text)
+                    .map_err(|e| e.to_string())?
+                    .kinds,
+            );
+        }
+        Ok(all)
     }) {
         Ok(kinds) => Ok(kinds),
         Err(text) => Err(Refusal::Extends(ExtendsFault::BaseSheetUnreadable(
@@ -207,6 +216,49 @@ pub(crate) fn mark_media(
     let media = media_kinds(kinds)?;
     for d in data.iter_mut().filter(|d| media.contains(&d.kind)) {
         set_content_fields(d);
+    }
+    Ok(())
+}
+
+/// The abstract host bases a reference may name as its target and then accepts an object of ANY kind that extends it (the one base now:
+/// `Actor`). Every other reference keeps ONE target kind.
+pub(crate) const POLY_BASES: &[&str] = &["Actor"];
+
+/// Whether `target` is an abstract host base (a polymorphic reference target).
+pub(crate) fn is_poly_base(target: &str) -> bool {
+    POLY_BASES.contains(&target)
+}
+
+/// The ancestry of a kind: the names of its parents from the nearest to the root (through kinds of the sheet and base kinds of the host).
+fn ancestry_of(kind: &KindSource, sheet: &[KindSource], base: &[KindSource]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut next = kind.extends.first().cloned();
+    while let Some(name) = next {
+        if out.contains(&name) || out.len() > sheet.len() + base.len() {
+            break;
+        }
+        next = find(&name, sheet, base).and_then(|p| p.extends.first().cloned());
+        out.push(name);
+    }
+    out
+}
+
+/// Records the ancestry of every kind of a registration on its built data (recorded at registration; it never changes afterwards).
+///
+/// # Errors
+/// The refusal of an unreadable base sheet.
+pub(crate) fn mark_ancestry(
+    data: &mut [crate::KindData],
+    kinds: &[KindSource],
+) -> Result<(), Refusal> {
+    if kinds.iter().all(|k| k.extends.is_empty()) {
+        return Ok(());
+    }
+    let base = base_kinds()?;
+    for d in data.iter_mut() {
+        if let Some(kind) = kinds.iter().find(|k| k.kind == d.kind) {
+            d.ancestry = ancestry_of(kind, kinds, base);
+        }
     }
     Ok(())
 }

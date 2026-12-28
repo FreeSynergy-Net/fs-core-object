@@ -87,6 +87,9 @@ pub struct Require<'a> {
     pub need: Need,
     /// Who must own it; `None` = anyone (a kind everybody may refer to).
     pub owner: Option<&'a PersonRef>,
+    /// A reference to an abstract base accepts several kinds: when this is not empty the object must be of ONE of these kinds (and `kind`
+    /// is not asked); each entry says whether `owner` must own an object of that kind (`true`) or anyone may refer to it (`false`).
+    pub any_of: Vec<(String, bool)>,
 }
 
 /// A value the unit read earlier and still relies on, checked INSIDE the transaction before anything is written: the integer `column`
@@ -139,11 +142,39 @@ async fn require(c: &Conn<'_>, r: &Require<'_>) -> Result<()> {
         Need::Live => "o.deleted IS NULL",
         Need::Trashed => "o.deleted IS NOT NULL",
     };
-    let mut sql = format!("SELECT 1 FROM objects o WHERE o.id = ? AND o.type = ? AND {state}");
-    let mut params = vec![id_value(r.object), text(r.kind)];
-    if let Some(owner) = r.owner {
-        sql.push_str(" AND o.attributed_to_id = ?");
-        params.push(text(&owner.id.canonical()));
+    let mut sql = format!("SELECT 1 FROM objects o WHERE o.id = ? AND {state}");
+    let mut params = vec![id_value(r.object)];
+    if r.any_of.is_empty() {
+        sql.push_str(" AND o.type = ?");
+        params.push(text(r.kind));
+        if let Some(owner) = r.owner {
+            sql.push_str(" AND o.attributed_to_id = ?");
+            params.push(text(&owner.id.canonical()));
+        }
+    } else {
+        // One alternative per accepted kind; a kind that is not shared is accepted only when the caller owns the object. Without an owner
+        // to ask, only the shared kinds are accepted.
+        let mut alternatives = Vec::new();
+        for (kind, owned) in &r.any_of {
+            match (owned, r.owner) {
+                (false, _) => {
+                    alternatives.push("o.type = ?".to_owned());
+                    params.push(text(kind));
+                }
+                (true, Some(owner)) => {
+                    alternatives.push("(o.type = ? AND o.attributed_to_id = ?)".to_owned());
+                    params.push(text(kind));
+                    params.push(text(&owner.id.canonical()));
+                }
+                (true, None) => {}
+            }
+        }
+        if alternatives.is_empty() {
+            return Err(Error::Required {
+                field: r.field.clone(),
+            });
+        }
+        sql.push_str(&format!(" AND ({})", alternatives.join(" OR ")));
     }
     if c.query(&sql, params).await?.is_empty() {
         return Err(Error::Required {

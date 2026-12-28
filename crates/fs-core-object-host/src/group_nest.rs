@@ -218,6 +218,7 @@ impl ObjectHost {
                     kind: &plan.on_kind,
                     need: Need::Live,
                     owner: plan.owned.then_some(actor),
+                    any_of: Vec::new(),
                 },
                 Require {
                     field: "held".to_owned(),
@@ -225,6 +226,7 @@ impl ObjectHost {
                     kind: &plan.other_kind,
                     need: Need::Live,
                     owner: None,
+                    any_of: Vec::new(),
                 },
             ],
             readings: plan.readings,

@@ -1,0 +1,21 @@
+format = "fsp/1"
+role = "module"
+# A stand-in base sheet for the rows of the kit itself: one kind `places` (object `Place`) that another sheet may reference.
+module = "places"
+contract = "places"
+contract_version = "0.1.0"
+scope = "own-contract"
+form_source_level = 2
+provides = ["places"]
+commands = []
+requires = []
+
+[[kinds]]
+kind = "places"
+object = "Place"
+names = "title"
+label = "places.place"
+sets = [{ "set" = "records", "version" = 1 }]
+field = [
+  { name = "title", basic = "text", required = true, label = "places.title" },
+]

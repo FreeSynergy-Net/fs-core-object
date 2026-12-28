@@ -1,0 +1,22 @@
+format = "fsp/1"
+role = "module"
+# A module sheet whose kind references the kind `Place` of a base sheet: it registers only when the base was registered first.
+module = "notes-by-place"
+contract = "notes-by-place"
+contract_version = "0.1.0"
+scope = "own-contract"
+form_source_level = 2
+provides = ["notes-by-place"]
+commands = []
+requires = []
+
+[[kinds]]
+kind = "notes-by-place"
+object = "PlaceNote"
+names = "title"
+label = "notes.note"
+sets = [{ "set" = "records", "version" = 1 }]
+field = [
+  { name = "title", basic = "text", required = true, label = "notes.title" },
+  { name = "by", basic = "reference", target = "Place", label = "notes.by" },
+]

@@ -33,12 +33,23 @@ impl ObjectHost {
             if spec.links.contains(&generic) {
                 continue;
             }
-            let shared = self
-                .kinds
-                .read()
-                .unwrap_or_else(PoisonError::into_inner)
+            let kinds = self.kinds.read().unwrap_or_else(PoisonError::into_inner);
+            // A reference to an abstract host base (`Actor`) accepts an object of any registered kind whose ancestry holds the base; every
+            // other reference names ONE kind. Sight is that of the real kind: a kind everybody sees is referred to by anyone, any other
+            // only by its owner.
+            let any_of: Vec<(String, bool)> = if crate::extends::is_poly_base(&declared.target) {
+                kinds
+                    .iter()
+                    .filter(|k| k.ancestry.contains(&declared.target))
+                    .map(|k| (k.kind.clone(), !crate::sight::sees_all(k)))
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            let shared = kinds
                 .iter()
                 .any(|k| k.kind == declared.target && crate::sight::sees_all(k));
+            drop(kinds);
             // The entry a layered copy was made from is any entry the copy word saw: no owner is asked (the word checked the sight).
             let copy_base = spec
                 .layered
@@ -50,6 +61,7 @@ impl ObjectHost {
                 object,
                 kind: &declared.target,
                 owner: (!shared && !copy_base).then_some(actor),
+                any_of,
             });
         }
         Ok(out)

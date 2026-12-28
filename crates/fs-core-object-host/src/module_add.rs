@@ -46,6 +46,7 @@ impl ObjectHost {
         *builds += 1;
         let (groups, kind_steps, mut data) = build_module(&plans, &limits);
         crate::extends::mark_media(&mut data, kinds)?;
+        crate::extends::mark_ancestry(&mut data, kinds)?;
         crate::absent::apply(&mut data, absent)?;
         for d in &data {
             crate::kind_checks::run_log_ok(d)?;

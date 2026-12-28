@@ -1,0 +1,23 @@
+format = "fsp/1"
+role = "module"
+# The base sheet of the actor parent (host data): ONE abstract kind, no table and no record words of its own. A kind of a module sheet
+# (person, group, a machine run, ...) extends it and takes its field; a reference whose target is `Actor` accepts an object of any kind
+# that extends it. Only the name is common: rights never inherit.
+module = "actor-base"
+contract = "actor-base"
+contract_version = "0.1.0"
+scope = "own-contract"
+form_source_level = 2
+provides = ["actors"]
+commands = []
+requires = []
+
+[[kinds]]
+kind = "actors"
+object = "Actor"
+names = "name"
+label = "actor.actor"
+sets = []
+field = [
+  { name = "name", basic = "text", required = true, label = "actor.name" },
+]
