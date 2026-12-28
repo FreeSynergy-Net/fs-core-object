@@ -132,6 +132,7 @@ struct Wired {
 }
 
 /// How long stored bytes stay pinned while no record holds them yet.
+#[cfg(test)]
 const PIN: std::time::Duration = std::time::Duration::from_secs(3600);
 
 impl ObjectHost {
