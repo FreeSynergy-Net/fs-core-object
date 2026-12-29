@@ -78,7 +78,7 @@ async fn a_failing_row_is_counted_and_skipped_while_the_next_row_is_swept() {
     FAIL.lock().unwrap().push(three[1]);
     let r = h.resume_sweeps(T0 + 10).await;
     FAIL.lock().unwrap().clear();
-    assert_eq!(r.unwrap_err().code(), "unavailable");
+    assert_eq!(r.unwrap_err().code(), "store-unavailable");
     assert_eq!(left(&h).await, vec![(three[1], 1)]);
     // The next call, without the failure, finishes it.
     h.resume_sweeps(T0 + 11).await.unwrap();
