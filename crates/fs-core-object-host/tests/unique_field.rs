@@ -46,6 +46,7 @@ fn profile() -> KindSource {
         ],
     );
     k.unique = vec!["email".into()];
+    k.sees = Sees::Shared;
     k
 }
 
@@ -125,7 +126,7 @@ async fn the_trash_keeps_the_value_and_the_purge_frees_it() {
 }
 
 #[tokio::test]
-async fn a_lookup_by_value_finds_what_the_asker_sees_and_nothing_else() {
+async fn a_lookup_by_value_finds_the_record_and_a_kind_that_is_not_shared_has_no_unique_field() {
     let h = setup().await;
     let (first, second) = (me(1), me(2));
     let made = h
@@ -142,12 +143,12 @@ async fn a_lookup_by_value_finds_what_the_asker_sees_and_nothing_else() {
         .await
         .unwrap();
     assert_eq!(found.map(|r| r.id), Some(made.id));
-    // Another person sees nothing: the same answer as for a value nobody holds.
+    // The kind is shared (public by design): another person finds it too.
     let seen = h
         .find_unique("Profile", "email", "x@example.org", &second)
         .await
         .unwrap();
-    assert!(seen.is_none());
+    assert_eq!(seen.map(|r| r.id), Some(made.id));
     let none = h
         .find_unique("Profile", "email", "nobody@example.org", &first)
         .await
@@ -155,4 +156,17 @@ async fn a_lookup_by_value_finds_what_the_asker_sees_and_nothing_else() {
     assert!(none.is_none());
     let bad = h.find_unique("Profile", "title", "a", &first).await;
     assert!(bad.is_err());
+}
+
+#[tokio::test]
+async fn a_unique_field_on_a_kind_that_is_not_shared_is_refused_at_registration() {
+    let h = ObjectHost::new(
+        Store::open(":memory:", 0).await.unwrap(),
+        Vec::<KindData>::new(),
+    )
+    .unwrap();
+    let mut private = profile();
+    private.sees = Sees::Owner;
+    let r = h.register_module("people", &[private], &[], &[], 0).await;
+    assert_eq!(r.err().map(|e| e.code()), Some("unique-not-shared"));
 }

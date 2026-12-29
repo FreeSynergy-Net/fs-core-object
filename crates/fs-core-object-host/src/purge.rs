@@ -75,13 +75,12 @@ impl ObjectHost {
         }
         let actor = caller::person(grant.call())?;
         self.tombstone_tables(now).await?;
-        let digest = self
-            .purge_unit(&spec, id, Some((expect, &actor)), now)
+        let owner = actor.id.canonical();
+        // The bytes of a content record are NOT released here: a release needs one lock per digest shared with the stores that seal the
+        // same bytes (a card); until then the blob stays.
+        self.purge_unit(&spec, id, Some((expect, &actor)), now)
             .await?;
-        self.purge_followers(&spec, id, now).await?;
-        if let Some(digest) = digest {
-            self.release_content(&digest).await?;
-        }
+        self.purge_followers(&spec, id, &owner, now).await?;
         Ok(())
     }
 
@@ -123,7 +122,7 @@ impl ObjectHost {
     }
 
     /// The one transaction of a purge. `check` = the revision and the owner the caller named (a follower of a purged record is swept without
-    /// them). Answers the digest of the content the record held, if any.
+    /// them). Answers the digest of the content the record held, if any (not released yet, see `purge`).
     async fn purge_unit(
         &self,
         spec: &KindData,
@@ -215,6 +214,7 @@ impl ObjectHost {
         &self,
         spec: &KindData,
         parent: ObjectId,
+        owner: &str,
         now: i64,
     ) -> Result<(), Refusal> {
         let followers: Vec<std::sync::Arc<KindData>> = self
@@ -230,20 +230,17 @@ impl ObjectHost {
                 continue;
             };
             let sql = format!(
-                "SELECT object FROM {} WHERE {} = ?",
+                "SELECT f.object FROM {} f JOIN objects o ON o.id = f.object WHERE f.{} = ? AND o.attributed_to_id = ?",
                 follower.table.name, rule.column
             );
             let found = {
                 let c = self.store.read().await;
-                c.query(&sql, vec![id_value(parent)]).await?
+                c.query(&sql, vec![id_value(parent), text(owner)]).await?
             };
             for row in &found {
                 let child = fs_objects::codec::get_id(row, 0)?;
-                let digest = Box::pin(self.purge_unit(&follower, child, None, now)).await?;
-                Box::pin(self.purge_followers(&follower, child, now)).await?;
-                if let Some(digest) = digest {
-                    self.release_content(&digest).await?;
-                }
+                Box::pin(self.purge_unit(&follower, child, None, now)).await?;
+                Box::pin(self.purge_followers(&follower, child, owner, now)).await?;
             }
         }
         Ok(())

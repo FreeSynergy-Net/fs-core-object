@@ -2,7 +2,8 @@
 //! `value-taken` (create and update), a record in the trash keeps its value until it is purged, and a lookup by value finds the record the
 //! asker sees.
 //!
-//! The lookup answers nothing for a record the asker does not see: there is no oracle for the existence of another person's value.
+//! Only a SHARED kind (every person sees its records) may mark a field unique: `value-taken` over one global index tells anyone that a value
+//! exists, so the value must be public by design (`unique-not-shared` at registration otherwise). The lookup still follows the one sight rule.
 //!
 //! Pattern: Specification (the store's unique index decides, never read-then-write), Finder over the one sight rule of `get`.
 

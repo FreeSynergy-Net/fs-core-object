@@ -60,6 +60,8 @@ pub enum Refusal {
     PrincipalNotPerson,
     /// A machine seat made too many records of this kind for one person in this hour.
     ModuleCreateCeiling,
+    /// A field marked unique sits on a kind that is not shared: its values would tell anyone that a value exists.
+    UniqueNotShared(String),
     /// A field marked unique already holds this value in another record (live or in the trash).
     ValueTaken(String),
     /// A bulk create carries no row, too many rows or too many bytes.

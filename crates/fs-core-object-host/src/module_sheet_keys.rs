@@ -141,6 +141,10 @@ fn add_column(top: &mut Plan, name: &str, required: bool) {
 /// A field marked `unique = true` is a live scalar column of the kind (the reader refused a multiple or non-scalar field); the plan keeps the
 /// column names for the UNIQUE index. A name that is no field of the kind is refused.
 fn check_unique(kind: &KindSource, top: &mut Plan) -> Result<(), Refusal> {
+    // `value-taken` over a global index tells anyone that a value exists: only a kind everybody sees (public by design) may have one.
+    if !kind.unique.is_empty() && kind.sees != fs_format_fsp::Sees::Shared {
+        return Err(Refusal::UniqueNotShared(kind.kind.clone()));
+    }
     for name in &kind.unique {
         let column = name.replace('-', "_");
         if !top.fields.iter().any(|(n, _, _)| *n == column) {
