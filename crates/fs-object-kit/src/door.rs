@@ -10,7 +10,7 @@ use fs_connection_local::{ConnectionFacts, Signed};
 use fs_connection_local_contract::canonical::{DOMAIN_TAG, encode};
 use fs_connection_local_contract::names::HostName;
 use fs_connection_local_contract::{Acting, ConnectionId, Stamp, StampParts};
-use fs_os_contract::PeerFacts;
+use fs_core_os::PeerFacts;
 use fs_door_client::{DoorClient, EPOCH_DOMAIN_TAG, SignedEpoch, Verified, epoch_bytes};
 use fs_core_time::{BootId, Ticks, TicksSource};
 use fs_core_value::{CheckedName, Reference};
@@ -77,6 +77,8 @@ fn parts(caller: Reference) -> StampParts {
         rights_epoch: 3,
         nonce: vec![1; 16],
         protected: Vec::new(),
+        word: None,
+        program: None,
     }
 }
 
@@ -158,6 +160,18 @@ pub fn run_call(n: u8, origin: Acting, principal: u8) -> Verified {
 #[must_use]
 pub fn bot(n: u8, for_person: u8) -> Verified {
     call(n, Acting::Ai, Some(for_person), true)
+}
+
+/// An AI seat of person `n`, writes open: the door sets another person as the accountable principal. Needs no contract type of the caller.
+#[must_use]
+pub fn ai_call(n: u8) -> Verified {
+    call(n, Acting::Ai, None, true)
+}
+
+/// A machine of person `n`, writes open: the door sets another person as the accountable principal. Needs no contract type of the caller.
+#[must_use]
+pub fn machine_call(n: u8) -> Verified {
+    call(n, Acting::Machine, None, true)
 }
 
 /// The connection facts and the stamp of person `n` signed with the TEST KEY, for a row that checks a door REFUSES it: the door of that

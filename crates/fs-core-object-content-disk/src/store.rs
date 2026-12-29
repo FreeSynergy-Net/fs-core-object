@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use fs_core_object_host::{ContentFault, ContentRead, ContentStore, ContentWriter};
-use fs_os_contract::{OsNode, PathFloor, PathTarget, PrivateFolder, Refusal};
+use fs_core_os::{OsNode, PathFloor, PathTarget, PrivateFolder, Refusal};
 use fs_core_value::Digest;
 
 /// Why a root could not be opened.
