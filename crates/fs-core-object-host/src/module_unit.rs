@@ -33,7 +33,7 @@ pub enum ModuleWrite {
         /// The fields, as `module_create` takes them.
         fields: Vec<(String, String)>,
     },
-    /// A read-guard: the record `id` of `kind` must be live, the principal's, and STILL at the revision `expect` the caller read, checked
+    /// A read-guard: the record `id` of `kind` must be live, the principal's (any person's when the kind is shared), and STILL at the revision `expect` the caller read, checked
     /// inside the transaction before anything is written; otherwise the whole unit is refused with `guard-failed`. It writes nothing and has
     /// no entry in the answer.
     Guard {
@@ -169,7 +169,8 @@ impl ObjectHost {
                 object: *id,
                 kind: &spec.kind,
                 need: Need::Live,
-                owner: Some(&owner),
+                // A shared kind is seen by everyone, so a guard on it needs no owner; any other kind must be the principal's own.
+                owner: (!spec.is_shared()).then_some(&owner),
                 any_of: Vec::new(),
                 revision: Some(revision),
             });

@@ -309,3 +309,45 @@ async fn a_read_guard_refuses_the_whole_unit_when_the_record_moved_or_is_gone() 
     let r = h.module_unit(&key, &[guard(1)], &g, T0 + 4).await;
     assert_eq!(r.unwrap_err().code(), "unit-too-big");
 }
+
+#[tokio::test]
+async fn a_guard_on_a_shared_kind_holds_for_a_record_of_another_person() {
+    let (h, key) = setup().await;
+    let theirs = h
+        .create_as("Notice", &fields(&[("title", "theirs")]), 9, T0)
+        .await
+        .unwrap();
+    let seat = call(3, Acting::Machine, None, true);
+    let g = seat.write().unwrap();
+    let guard = |expect: u64| ModuleWrite::Guard {
+        kind: "Notice".into(),
+        id: theirs.id,
+        expect,
+    };
+    h.module_unit(&key, &[guard(theirs.revision), decision("d")], &g, T0 + 1)
+        .await
+        .unwrap();
+    let r = h
+        .module_unit(
+            &key,
+            &[guard(theirs.revision + 1), decision("e")],
+            &g,
+            T0 + 2,
+        )
+        .await;
+    assert_eq!(r.unwrap_err().code(), "guard-failed");
+    // A kind that is not shared stays the principal's own: the other person's decision is no guard.
+    let other = h
+        .create_as("Decision", &fields(&[("title", "x")]), 9, T0 + 3)
+        .await
+        .unwrap();
+    let own_only = ModuleWrite::Guard {
+        kind: "Decision".into(),
+        id: other.id,
+        expect: other.revision,
+    };
+    let r = h
+        .module_unit(&key, &[own_only, decision("f")], &g, T0 + 4)
+        .await;
+    assert_eq!(r.unwrap_err().code(), "guard-failed");
+}
