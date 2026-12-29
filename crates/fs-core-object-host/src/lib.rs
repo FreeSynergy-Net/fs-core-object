@@ -19,6 +19,7 @@ mod caller;
 mod change_rows;
 mod column_history;
 mod content;
+mod create_prepared;
 #[cfg(test)]
 mod content_bound_tests;
 mod content_measure;
