@@ -114,12 +114,7 @@ async fn consent_by(h: &ObjectHost, group: ObjectId, p: &Reference, maker: &Refe
     put_and_log(&h.store, &unit).await.unwrap();
 }
 
-pub(crate) async fn add(
-    h: &ObjectHost,
-    who: u8,
-    group: ObjectId,
-    p: &Reference,
-) -> Result<u64, String> {
+async fn add(h: &ObjectHost, who: u8, group: ObjectId, p: &Reference) -> Result<u64, String> {
     let v = me(who);
     let g = v.write().unwrap();
     h.group_member_add("Circle", group, p, &g, T0 + 1)

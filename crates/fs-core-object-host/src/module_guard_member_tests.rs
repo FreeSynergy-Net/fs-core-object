@@ -8,7 +8,7 @@
 #![allow(clippy::many_single_char_names)]
 
 use crate::group_nest_tests::{circle, host, nest};
-use crate::group_tests::{add, consent};
+use crate::group_tests::consent;
 use crate::module_unit_types::ModuleWrite;
 use crate::support::{call, me, person};
 use crate::{ModuleKey, ObjectHost};
@@ -60,7 +60,10 @@ async fn setup() -> (ObjectHost, ModuleKey, ObjectId) {
 /// Person 8 (the principal of the machine seat of the tests) is taken into `group` by its owner, person 1.
 async fn take_in(h: &ObjectHost, group: ObjectId) {
     consent(h, group, &person(8)).await;
-    add(h, 1, group, &person(8)).await.unwrap();
+    let owner = me(1);
+    h.group_member_add("Circle", group, &person(8), &owner.write().unwrap(), T0 + 1)
+        .await
+        .unwrap();
 }
 
 fn send(group: ObjectId) -> Vec<ModuleWrite> {

@@ -57,6 +57,7 @@ mod item_words;
 mod items;
 mod kind_checks;
 mod kind_data;
+mod kind_offers;
 mod layer;
 mod layer_read;
 mod layer_write;
