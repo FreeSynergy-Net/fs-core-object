@@ -22,6 +22,7 @@ mod content;
 #[cfg(test)]
 mod content_bound_tests;
 mod content_measure;
+mod content_replace;
 mod content_port;
 #[cfg(test)]
 mod content_tests;

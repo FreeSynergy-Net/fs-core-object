@@ -25,7 +25,7 @@ pub use crate::content_port::{
 /// The wired content seam of a host.
 #[derive(Default)]
 pub(crate) struct Content {
-    wired: Option<Wired>,
+    pub(crate) wired: Option<Wired>,
 }
 
 #[derive(Clone)]
@@ -253,7 +253,7 @@ impl ObjectHost {
         Ok(made)
     }
 
-    fn wired(&self) -> Result<Wired, Refusal> {
+    pub(crate) fn wired(&self) -> Result<Wired, Refusal> {
         self.content
             .wired
             .clone()
