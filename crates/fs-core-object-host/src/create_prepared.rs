@@ -49,6 +49,6 @@ impl<'a> Prepared<'a> {
 pub(crate) fn create_refusal(e: fs_objects::Error, spec: &KindData) -> Refusal {
     match e {
         fs_objects::Error::Required { field } => Refusal::ReferenceUnseen(field),
-        other => crate::one_per_owner::taken(other.into(), spec),
+        other => crate::unique::taken(crate::one_per_owner::taken(other.into(), spec), spec),
     }
 }

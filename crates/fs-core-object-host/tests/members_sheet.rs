@@ -49,6 +49,7 @@ fn member_kind(name: &str, of: &str, space: Option<&str>) -> KindSource {
         one_per_owner: false,
         on_gone: vec![],
         follows: None,
+        unique: Vec::new(),
     }
 }
 

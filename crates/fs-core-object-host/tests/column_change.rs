@@ -40,6 +40,7 @@ fn kind(version: u32, fields: Vec<FieldData>) -> KindSource {
         one_per_owner: false,
         on_gone: vec![],
         follows: None,
+        unique: Vec::new(),
     }
 }
 

@@ -36,6 +36,7 @@ fn profile() -> KindSource {
         one_per_owner: true,
         on_gone: vec![],
         follows: None,
+        unique: Vec::new(),
     }
 }
 

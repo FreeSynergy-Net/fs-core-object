@@ -37,6 +37,7 @@ fn kind(name: &str, fields: Vec<FieldData>, refs: Vec<(String, String)>) -> Kind
         one_per_owner: false,
         on_gone: vec![],
         follows: None,
+        unique: Vec::new(),
     }
 }
 

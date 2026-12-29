@@ -16,6 +16,7 @@ pub(crate) fn check(kind: &KindSource, top: &mut Plan) -> Result<(), Refusal> {
     if let Some(member) = &kind.member {
         add_member_columns(kind, member, top)?;
     }
+    check_unique(kind, top)?;
     check_computed(kind)?;
     check_on_gone(kind)
 }
@@ -135,4 +136,17 @@ fn add_column(top: &mut Plan, name: &str, required: bool) {
         default: None,
         retired_in: None,
     });
+}
+
+/// A field marked `unique = true` is a live scalar column of the kind (the reader refused a multiple or non-scalar field); the plan keeps the
+/// column names for the UNIQUE index. A name that is no field of the kind is refused.
+fn check_unique(kind: &KindSource, top: &mut Plan) -> Result<(), Refusal> {
+    for name in &kind.unique {
+        let column = name.replace('-', "_");
+        if !top.fields.iter().any(|(n, _, _)| *n == column) {
+            return Err(Refusal::SheetEntryUnknown(name.clone()));
+        }
+        top.unique.push(column);
+    }
+    Ok(())
 }

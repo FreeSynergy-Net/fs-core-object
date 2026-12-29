@@ -57,6 +57,7 @@ fn kind(name: &str, offered: &[WordSet], shape: Sees, refers_to: Option<&str>) -
         one_per_owner: false,
         on_gone: vec![],
         follows: None,
+        unique: Vec::new(),
     }
 }
 

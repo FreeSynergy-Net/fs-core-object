@@ -121,6 +121,7 @@ fn module_kind() -> fs_format_fsp::KindSource {
         one_per_owner: false,
         on_gone: vec![],
         follows: None,
+        unique: Vec::new(),
     }
 }
 

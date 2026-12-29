@@ -167,7 +167,9 @@ impl ObjectHost {
             readings: extra.readings,
             removes: gone,
         };
-        self.run(&unit).await
+        self.run(&unit)
+            .await
+            .map_err(|e| crate::unique::taken(e, &spec))
     }
 
     /// Moves the record `id` of `kind` to the trash under the revision `expect` the caller saw.
