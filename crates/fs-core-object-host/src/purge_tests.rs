@@ -9,7 +9,8 @@ use fs_objects::Store;
 use crate::support::me;
 use crate::{KindData, ObjectHost};
 
-/// Test hook: the parents whose sweep fails.
+/// Test hook: the parents whose sweep fails. One list shared by tests that may run in parallel: it is safe only because every test names ids
+/// it just made (fresh ids), so no test fails another's sweep.
 pub(crate) static FAIL: std::sync::Mutex<Vec<fs_core_value::ObjectId>> =
     std::sync::Mutex::new(Vec::new());
 

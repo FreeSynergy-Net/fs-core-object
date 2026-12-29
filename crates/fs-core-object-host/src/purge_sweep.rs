@@ -9,6 +9,10 @@ use fs_objects::codec::{get_text, id_value, text};
 use crate::kind_data::KindData;
 use crate::{ObjectHost, Refusal};
 
+/// The most rows one call of `resume_sweeps` skips (the query leaves them out by id); past it the call stops and the rest waits for the next
+/// call, so the list of skipped ids stays bounded.
+const MAX_SKIPPED: usize = 512;
+
 impl ObjectHost {
     /// Finishes every sweep on record: the followers owned by the purged record's owner are purged, each in a unit of its own (which records
     /// its own sweep), and the record of the sweep is removed when none is left. The pending rows are taken in order of their failures, then
@@ -40,7 +44,7 @@ impl ObjectHost {
                 c.query(&sql, skipped.iter().map(|id| id_value(*id)).collect())
                     .await?
             };
-            if pending.is_empty() {
+            if pending.is_empty() || skipped.len() >= MAX_SKIPPED {
                 return if failed {
                     Err(Refusal::Unavailable)
                 } else {
