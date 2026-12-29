@@ -41,7 +41,11 @@ pub(crate) fn extra_of<'a>(
 
 impl ObjectHost {
     /// The kind of the module that holds `key`; an unknown kind answers like a wrong key.
-    pub(crate) fn seat_kind(&self, kind: &str, key: &ModuleKey) -> Result<std::sync::Arc<KindData>, Refusal> {
+    pub(crate) fn seat_kind(
+        &self,
+        kind: &str,
+        key: &ModuleKey,
+    ) -> Result<std::sync::Arc<KindData>, Refusal> {
         let spec = self.kind(kind).map_err(|_| Refusal::ModuleKeyWrong)?;
         if spec.module.as_deref() != Some(key.prefix()) {
             return Err(Refusal::ModuleKeyWrong);

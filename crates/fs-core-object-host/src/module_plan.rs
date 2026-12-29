@@ -70,6 +70,8 @@ pub(crate) struct Plan {
     pub(crate) hist: Vec<Hist>,
     /// The kind keeps one record per owner: the table holds the host's column `owner` (an IRI, required) and a UNIQUE index over it.
     pub(crate) owner_slot: bool,
+    /// The unique columns are unique per owner: the table holds the host's `owner` column and each unique index runs over (owner, column).
+    pub(crate) owner_scoped: bool,
     /// The kind is a member of a tree: the three columns the member words write (parent, compare key of the name, format), as table names.
     pub(crate) member: Option<(String, String, String)>,
     /// The columns of fields marked `unique = true`: the table holds a UNIQUE index over each.
@@ -145,6 +147,7 @@ pub(crate) fn plan_table(
         fields: out,
         hist,
         owner_slot: false,
+        owner_scoped: false,
         member: None,
         unique: Vec::new(),
     })

@@ -114,6 +114,7 @@ pub(crate) fn sort_trusted(
                 || spec
                     .one_per_owner
                     .as_ref()
+                    .or(spec.unique_owner.as_ref())
                     .is_some_and(|c| kebab(c) == *name)
             {
                 return Err(Refusal::ComputedColumnGiven(name.clone()));

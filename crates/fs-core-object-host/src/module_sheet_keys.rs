@@ -12,6 +12,7 @@ use fs_format_fsp::{FieldType, KindSource};
 pub(crate) fn check(kind: &KindSource, top: &mut Plan) -> Result<(), Refusal> {
     if kind.one_per_owner {
         add_owner_slot(kind, top)?;
+        top.owner_slot = true;
     }
     if let Some(member) = &kind.member {
         add_member_columns(kind, member, top)?;
@@ -42,7 +43,6 @@ fn add_owner_slot(kind: &KindSource, top: &mut Plan) -> Result<(), Refusal> {
         default: None,
         retired_in: None,
     });
-    top.owner_slot = true;
     Ok(())
 }
 
@@ -141,9 +141,16 @@ fn add_column(top: &mut Plan, name: &str, required: bool) {
 /// A field marked `unique = true` is a live scalar column of the kind (the reader refused a multiple or non-scalar field); the plan keeps the
 /// column names for the UNIQUE index. A name that is no field of the kind is refused.
 fn check_unique(kind: &KindSource, top: &mut Plan) -> Result<(), Refusal> {
-    // `value-taken` over a global index tells anyone that a value exists: only a kind everybody sees (public by design) may have one.
+    // `value-taken` over a global index tells anyone that a value exists: a kind everybody sees (public by design) has one global index; a
+    // kind only its owner sees has an index per owner (the value is taken only by the same person's own records).
     if !kind.unique.is_empty() && kind.sees != fs_format_fsp::Sees::Shared {
-        return Err(Refusal::UniqueNotShared(kind.kind.clone()));
+        if kind.sees != fs_format_fsp::Sees::Owner {
+            return Err(Refusal::UniqueNotShared(kind.kind.clone()));
+        }
+        if !top.owner_slot {
+            add_owner_slot(kind, top)?;
+        }
+        top.owner_scoped = true;
     }
     for name in &kind.unique {
         let column = name.replace('-', "_");

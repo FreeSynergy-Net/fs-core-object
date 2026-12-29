@@ -38,7 +38,7 @@ fn kind(name: &str, fields: Vec<FieldData>) -> KindSource {
     }
 }
 
-/// `Decision` (owner only, `ended` is written by the module) and `Challenge` (shared, `token` is unique).
+/// `Decision` (owner only, `ended` is written by the module) and `Challenge` (owner only, `token` is unique per owner).
 fn guard_kinds() -> Vec<KindSource> {
     let mut decision = kind(
         "Decision",
@@ -56,8 +56,12 @@ fn guard_kinds() -> Vec<KindSource> {
         ],
     );
     challenge.unique = vec!["token".into()];
-    challenge.sees = Sees::Shared;
-    vec![decision, challenge]
+    let mut notice = kind(
+        "Notice",
+        vec![FieldData::required("title", FieldType::Text)],
+    );
+    notice.sees = Sees::Shared;
+    vec![decision, challenge, notice]
 }
 
 async fn setup() -> (ObjectHost, ModuleKey) {
@@ -230,13 +234,13 @@ async fn the_owned_read_shows_only_the_principals_records_also_of_a_shared_kind(
     .await
     .unwrap();
     let page = h
-        .module_list_owned("Challenge", &key, &mine, None, 10)
+        .module_list_owned("Notice", &key, &mine, None, 10)
         .await
         .unwrap();
     assert_eq!(page.records.len(), 1);
     // The person's own word follows the sight of the kind: it shows both.
     assert_eq!(
-        h.list_as("Challenge", 8, None, 10)
+        h.list_as("Notice", 8, None, 10)
             .await
             .unwrap()
             .records
@@ -256,8 +260,6 @@ async fn the_owned_read_shows_only_the_principals_records_also_of_a_shared_kind(
         )
         .await
         .unwrap();
-    let r = h
-        .module_list_owned("Challenge", &wrong, &mine, None, 10)
-        .await;
+    let r = h.module_list_owned("Notice", &wrong, &mine, None, 10).await;
     assert_eq!(r.unwrap_err().code(), "module-key-wrong");
 }

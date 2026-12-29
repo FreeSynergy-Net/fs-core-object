@@ -159,14 +159,51 @@ async fn a_lookup_by_value_finds_the_record_and_a_kind_that_is_not_shared_has_no
 }
 
 #[tokio::test]
-async fn a_unique_field_on_a_kind_that_is_not_shared_is_refused_at_registration() {
+async fn a_unique_field_on_a_kind_that_is_neither_shared_nor_owner_only_is_refused_at_registration()
+{
     let h = ObjectHost::new(
         Store::open(":memory:", 0).await.unwrap(),
         Vec::<KindData>::new(),
     )
     .unwrap();
     let mut private = profile();
-    private.sees = Sees::Owner;
+    private.sees = Sees::Native;
     let r = h.register_module("people", &[private], &[], &[], 0).await;
     assert_eq!(r.err().map(|e| e.code()), Some("unique-not-shared"));
+}
+
+#[tokio::test]
+async fn a_unique_field_of_an_owner_kind_is_unique_per_owner_and_tells_nobody_anything() {
+    let h = ObjectHost::new(
+        Store::open(":memory:", 0).await.unwrap(),
+        Vec::<KindData>::new(),
+    )
+    .unwrap();
+    let mut mine = profile();
+    mine.sees = Sees::Owner;
+    h.register_module("people", &[mine], &[], &[], 0)
+        .await
+        .unwrap();
+    let (first, second) = (me(1), me(2));
+    let (a, b) = (first.write().unwrap(), second.write().unwrap());
+    h.create("Profile", &row("a", "x@example.org"), &a, T0)
+        .await
+        .unwrap();
+    // Another person may hold the same value: it is no oracle.
+    h.create("Profile", &row("b", "x@example.org"), &b, T0 + 1)
+        .await
+        .unwrap();
+    let twin = h
+        .create("Profile", &row("c", "x@example.org"), &a, T0 + 2)
+        .await;
+    assert_eq!(twin.unwrap_err().code(), "value-taken");
+    let owner = h
+        .create(
+            "Profile",
+            &[("title".into(), "d".into()), ("owner".into(), "x".into())],
+            &a,
+            T0 + 3,
+        )
+        .await;
+    assert_eq!(owner.unwrap_err().code(), "computed-column-given");
 }

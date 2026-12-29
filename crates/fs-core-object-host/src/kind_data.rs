@@ -71,6 +71,9 @@ pub struct KindData {
     /// The column (a required text or IRI column of the table, with a UNIQUE index over it) the host fills with the creating actor's id: the
     /// kind holds at most one record per owner, live or in the trash (see `one_per_owner.rs`).
     pub one_per_owner: Option<String>,
+    /// The unique columns are unique PER OWNER (the index is over this host-written owner column and the value): a kind only its owner sees
+    /// may have a unique field, a value taken by another person is no oracle (`unique_per_owner`).
+    pub unique_owner: Option<String>,
     /// Reference fields (kebab) that read as EMPTY when their target is not live or not seen by the asker (`on_gone = "clear"`). The value
     /// is still checked when it is written; the stored id stays (a restored target shows again) and the record itself stays live.
     pub on_gone_clear: Vec<String>,
@@ -114,6 +117,7 @@ impl KindData {
             absent: Vec::new(),
             computed_actor: Vec::new(),
             one_per_owner: None,
+            unique_owner: None,
             on_gone_clear: Vec::new(),
             follows: None,
         }
@@ -260,6 +264,15 @@ impl KindData {
     pub fn one_per_owner(mut self, column: &str) -> Self {
         self.read_only.push(kebab(column));
         self.one_per_owner = Some(column.to_owned());
+        self
+    }
+
+    /// The unique columns of the kind are unique per owner: the host fills `column` with the creating actor's id (read-only for every
+    /// caller) and the table's unique indexes run over (`column`, value).
+    #[must_use]
+    pub fn unique_per_owner(mut self, column: &str) -> Self {
+        self.read_only.push(kebab(column));
+        self.unique_owner = Some(column.to_owned());
         self
     }
 

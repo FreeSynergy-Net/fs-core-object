@@ -189,7 +189,7 @@ impl ObjectHost {
         extra: crate::extra::Extra<'a>,
     ) -> Result<Prepared<'a>, Refusal> {
         let mut sorted = parts::sort_trusted(spec, given, trusted)?;
-        if let Some(column) = &spec.one_per_owner {
+        if let Some(column) = spec.one_per_owner.as_ref().or(spec.unique_owner.as_ref()) {
             sorted.top.extend(
                 parts::column(spec.table, &kebab(column))
                     .map(|col| (col.name, actor.id.canonical())),
