@@ -1,5 +1,5 @@
 //! `extends`: a kind takes the fields of its ONE parent, parent first. The parent is a kind of the same sheet or a base kind of the host
-//! (the media parents, `media_base.toml`). Rights never inherit: only fields, the read-only list and the reference targets come from a
+//! (the media parents, `media_base.toml`; the archive parents, `archive_base.toml`). Rights never inherit: only fields, the read-only list and the reference targets come from a
 //! parent; the sets, `sees`, the AI ceiling and the words stay those of the kind's own sheet.
 //!
 //! Pattern: Template (the one resolution every registration runs before the plan is made).
@@ -45,6 +45,9 @@ const MEDIA_BASE: &str = include_str!("media_base.toml");
 /// The base sheet of the actor parent, as shipped in this crate: its kinds are the ABSTRACT bases a reference may name (see [`is_poly_base`]).
 const ACTOR_BASE: &str = include_str!("actor_base.toml");
 
+/// The base sheet of the archive parents, as shipped in this crate.
+const ARCHIVE_BASE: &str = include_str!("archive_base.toml");
+
 /// The base kinds of the host, read once with the same sheet reader as a module sheet. A base sheet that does not read is a refusal of
 /// the host's start (`base-sheet-unreadable`), never a silent empty set.
 ///
@@ -54,7 +57,7 @@ pub(crate) fn base_kinds() -> Result<&'static [KindSource], Refusal> {
     static BASE: OnceLock<Result<Vec<KindSource>, String>> = OnceLock::new();
     match BASE.get_or_init(|| {
         let mut all = Vec::new();
-        for text in [MEDIA_BASE, ACTOR_BASE] {
+        for text in [MEDIA_BASE, ACTOR_BASE, ARCHIVE_BASE] {
             all.extend(
                 fs_format_fsp::parse_module(text)
                     .map_err(|e| e.to_string())?
@@ -90,7 +93,7 @@ pub(crate) fn resolve(kinds: &[KindSource]) -> Result<Vec<KindSource>, Refusal> 
         .collect()
 }
 
-fn find<'a>(
+pub(crate) fn find<'a>(
     object: &str,
     sheet: &'a [KindSource],
     base: &'a [KindSource],

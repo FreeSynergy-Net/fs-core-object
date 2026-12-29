@@ -28,6 +28,7 @@ mod content_replace;
 mod content_tests;
 mod create_prepared;
 mod extends;
+mod extends_family;
 mod extra;
 mod feed;
 mod fields;
@@ -156,6 +157,7 @@ pub use content::{
     MediaFinder, UNPROVEN_MEDIA_TYPE,
 };
 pub use extends::ExtendsFault;
+pub use extends_family::{archive_entry_kinds, archive_kinds, descends_from};
 pub use feed::{FeedCursor, FeedEntry, FeedPage};
 pub use follows::Follows;
 pub use group_last_owner::{OtherPeople, last_owner_may_depart};
