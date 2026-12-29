@@ -167,9 +167,7 @@ impl ObjectHost {
             readings: extra.readings,
             removes: gone,
         };
-        self.run(&unit)
-            .await
-            .map_err(|e| crate::unique::taken(e, &spec))
+        self.run_unique(&spec, &unit).await
     }
 
     /// Moves the record `id` of `kind` to the trash under the revision `expect` the caller saw.
@@ -242,7 +240,7 @@ impl ObjectHost {
         self.run(&unit).await
     }
 
-    async fn run(&self, unit: &Unit<'_>) -> Result<Created, Refusal> {
+    pub(crate) async fn run(&self, unit: &Unit<'_>) -> Result<Created, Refusal> {
         let revision = put_and_log(&self.store, unit).await.map_err(|e| match e {
             fs_objects::Error::Required { field } if field == RECORD => Refusal::RecordUnseen,
             fs_objects::Error::Required { field } => Refusal::ReferenceUnseen(field),

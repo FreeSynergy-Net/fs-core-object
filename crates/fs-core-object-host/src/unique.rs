@@ -39,6 +39,15 @@ pub(crate) fn taken(e: Refusal, spec: &KindData) -> Refusal {
 }
 
 impl ObjectHost {
+    /// Runs the unit of an update and answers a violation of a unique column as `value-taken`.
+    pub(crate) async fn run_unique(
+        &self,
+        spec: &KindData,
+        unit: &fs_objects::Unit<'_>,
+    ) -> Result<crate::Created, Refusal> {
+        self.run(unit).await.map_err(|e| taken(e, spec))
+    }
+
     /// The record of `kind` whose unique field `field` holds `value`, when the asker sees it (the sight rule of `get`); `None` when there is
     /// none or the asker does not see it (one answer for both).
     ///

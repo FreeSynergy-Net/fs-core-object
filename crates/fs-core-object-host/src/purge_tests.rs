@@ -1,5 +1,7 @@
 //! The follower sweep of a purge is on record and resumes: a purge that is committed but whose sweep did not run leaves the followers
 //! swept by the next `resume_sweeps`, and a second resume finds nothing.
+//!
+//! Pattern: Test of a work list on record (the unit alone stands for a crash before the sweep).
 
 use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, Sees, WordSet};
 use fs_objects::Store;
