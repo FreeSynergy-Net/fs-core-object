@@ -52,6 +52,14 @@ pub(crate) fn stamp_of(call: &Verified) -> fs_objects::Stamp {
     if stamp.acting() == Acting::Run {
         out.context = Some(format!("run:{}", stamp.caller().canonical()));
     }
+    // An AI (as the seat or as the origin of a run) is named in the log, so an audit tells its writes from the person's and from a person's run.
+    if stamp.acting() == Acting::Ai || stamp.origin_acting() == Acting::Ai {
+        out.context = Some(format!(
+            "ai:{} acting:{:?}",
+            stamp.caller().canonical(),
+            stamp.acting()
+        ));
+    }
     out
 }
 

@@ -128,7 +128,7 @@ impl ObjectHost {
         grant: &WriteGrant<'_>,
         now: i64,
     ) -> Result<Created, Refusal> {
-        let actor = &caller::person_or_run(grant.call())?;
+        let actor = &self.kind(kind)?.writer(grant.call())?;
         self.create_for(kind, given, actor, now, caller::stamp_of(grant.call()))
             .await
     }
@@ -267,7 +267,7 @@ impl ObjectHost {
     ) -> Result<RecordsPage, Refusal> {
         let spec = self.kind(kind)?;
         spec.offers("list")?;
-        let person = caller::person_or_run(call)?;
+        let person = spec.reader(call)?;
         let seen = crate::sight::Seen::of_kind(&spec, &person).clause();
         let c = self.store.read().await;
         let page = fs_objects::read::list_where(&c, &spec.kind, seen, after, limit).await?;
