@@ -2,10 +2,10 @@ format = "fsp/1"
 role = "module"
 # The base sheet of the archive parents (host data): abstract kinds, no table and no record words of their own. A format package of an
 # archive family (zip, tar and gzip later) extends ONE of them and takes their fields (parent first). The base holds ONLY what every archive
-# has: a name and the name of the source it was made from, and for an entry a name and its position in the order. NO method field here: each
+# has: a name and the name of the source it was made from, and for an entry a name and its sequence in the order. NO method field here: each
 # package holds its own closed method field, and a method outside the package's set is the package's refusal, not the host's. The entries of an
 # archive are MEMBERS: the package sheet declares its own member keys (member-of its archive kind, parent, name-role, compare-key,
-# unique-in-parent); the order of the entries is the integer field `position` (the host serves no `order-role` key yet). No cap here: the one guard and the one Limits value of the family belong to the packages.
+# unique-in-parent); the order of the entries is the integer field `sequence` (the host serves no `order-role` key yet). No cap here: the one guard and the one Limits value of the family belong to the packages.
 module = "archive-base"
 contract = "archive-base"
 contract_version = "0.1.0"
@@ -34,5 +34,5 @@ label = "archive.entry"
 sets = []
 field = [
   { name = "name", basic = "text", required = true, label = "archive.entry-name" },
-  { name = "position", basic = "integer", label = "archive.entry-position" },
+  { name = "sequence", basic = "integer", label = "archive.entry-sequence" },
 ]
