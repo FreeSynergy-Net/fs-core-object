@@ -118,6 +118,7 @@ impl ObjectHost {
     ) -> Result<Vec<Created>, Refusal> {
         let spec = self.seat_kind(kind, key)?;
         let (owner, via) = caller::module_seat(grant.call())?;
+        spec.offers_to_module("create")?;
         if own_words(&spec) {
             return Err(Refusal::WordNotOffered(format!(
                 "{}.module-create-many",

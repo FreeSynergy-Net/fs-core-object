@@ -62,7 +62,9 @@ impl ObjectHost {
         trusted: &[String],
         extra: crate::extra::Extra<'a>,
     ) -> Result<UpdatePlan<'a>, Refusal> {
-        if !extra.native {
+        if extra.native {
+            spec.offers_to_module("update")?;
+        } else {
             spec.offers("update")?;
         }
         let expect = Revision::from_number(expect).ok_or(Refusal::Changed)?;

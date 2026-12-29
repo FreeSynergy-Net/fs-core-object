@@ -25,10 +25,13 @@ impl ObjectHost {
         spec: &KindData,
         group: ObjectId,
         person: &PersonRef,
+        now: i64,
     ) -> Result<Vec<Reading<'a>>, Refusal> {
         if spec.group.is_none() {
             return Err(Refusal::GuardFailed);
         }
+        // The tables of the people of a group exist once a group word has written; a guard before that finds no edge.
+        self.group_tables(now).await?;
         for _ in 0..=self.limits.max_retries {
             let reach = self.nest_reach_in(group, true, true).await?;
             let seqs = self.group_seqs(&reach.groups).await?;

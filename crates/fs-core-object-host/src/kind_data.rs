@@ -199,6 +199,18 @@ impl KindData {
         self.reference(field, target)
     }
 
+    /// The word `word` of a MODULE: the key is the capability, so the word sets of the kind do not matter, but a function the sheet declared
+    /// ABSENT stays absent for everyone.
+    pub(crate) fn offers_to_module(&self, word: &'static str) -> Result<(), crate::Refusal> {
+        if self.absent.contains(&crate::absent::function_of(word)) {
+            return Err(crate::Refusal::WordNotOffered(format!(
+                "{}.{word}",
+                self.kind
+            )));
+        }
+        Ok(())
+    }
+
     /// The generic word `word` is offered when a word set of the kind holds it: the table is the format crate's `SET_WORDS` (`create` and
     /// `update` need `Records`, `delete` and `restore` need `Trash`, `list` needs `Records` or `Read`, `versions` needs `Versions`), the
     /// read word of the parts (`items`) needs `Records` or `Read`, and a word in no table is not offered.

@@ -129,17 +129,16 @@ async fn the_size_the_key_the_kind_and_a_record_named_twice_are_checked() {
 async fn the_owned_read_shows_only_the_principals_records_also_of_a_shared_kind() {
     let (h, key) = setup().await;
     let mine = call(3, Acting::Machine, None, true);
-    h.module_unit(&key, &[challenge("mine")], &mine.write().unwrap(), T0)
+    let note = |title: &str| ModuleWrite::Create {
+        kind: "Notice".into(),
+        fields: fields(&[("title", title)]),
+    };
+    h.module_unit(&key, &[note("mine")], &mine.write().unwrap(), T0)
         .await
         .unwrap();
-    h.create_as(
-        "Challenge",
-        &fields(&[("title", "c"), ("token", "theirs")]),
-        9,
-        T0 + 1,
-    )
-    .await
-    .unwrap();
+    h.create_as("Notice", &fields(&[("title", "theirs")]), 9, T0 + 1)
+        .await
+        .unwrap();
     let page = h
         .module_list_owned("Notice", &key, &mine, None, 10)
         .await

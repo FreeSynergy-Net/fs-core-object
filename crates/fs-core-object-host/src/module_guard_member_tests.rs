@@ -145,7 +145,7 @@ async fn relied_on(h: &ObjectHost, group: ObjectId) -> Result<(), String> {
     let spec = h.kind("Circle").unwrap();
     let who = crate::group_nest_tests::who(8);
     let readings = h
-        .member_guard(&spec, group, &who)
+        .member_guard(&spec, group, &who, T0)
         .await
         .map_err(|e| e.code().to_owned())?;
     write_with(h, readings).await
@@ -183,7 +183,7 @@ async fn a_release_of_a_nest_between_the_read_and_the_write_refuses_the_unit() {
     assert!(nest(&h, 1, holder, held).await.is_ok());
     let spec = h.kind("Circle").unwrap();
     let who = crate::group_nest_tests::who(8);
-    let readings = h.member_guard(&spec, holder, &who).await.unwrap();
+    let readings = h.member_guard(&spec, holder, &who, T0).await.unwrap();
     let owner = me(1);
     h.group_release(
         "Circle",

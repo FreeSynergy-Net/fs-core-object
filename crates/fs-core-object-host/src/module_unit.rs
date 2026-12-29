@@ -105,7 +105,7 @@ impl ObjectHost {
             let (id, expect) = match g {
                 ModuleWrite::Guard { id, expect, .. } => (id, expect),
                 ModuleWrite::GuardMember { group, .. } => {
-                    let seqs = self.member_guard(spec, *group, &owner).await?;
+                    let seqs = self.member_guard(spec, *group, &owner, now).await?;
                     plans[0].readings_mut().extend(seqs);
                     continue;
                 }
@@ -179,6 +179,7 @@ impl ObjectHost {
             }
             match w {
                 ModuleWrite::Create { kind, .. } => {
+                    spec.offers_to_module("create")?;
                     match creates.iter_mut().find(|(k, _)| k == kind) {
                         Some((_, n)) => *n += 1,
                         None => creates.push((kind, 1)),

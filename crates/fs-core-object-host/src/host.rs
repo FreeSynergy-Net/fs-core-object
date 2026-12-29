@@ -165,7 +165,9 @@ impl ObjectHost {
         extra: crate::extra::Extra<'_>,
     ) -> Result<Created, Refusal> {
         let spec = self.kind(kind)?;
-        if !extra.native {
+        if extra.native {
+            spec.offers_to_module("create")?;
+        } else {
             spec.offers("create")?;
         }
         let prepared = self.prepare_create(&spec, given, actor, now, trusted, extra)?;
