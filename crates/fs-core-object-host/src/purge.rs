@@ -42,7 +42,7 @@ const SWEEP: Table = Table {
         Col::req("id", Ref),
         Col::req("kind", Text),
         Col::req("owner", Text),
-        Col::opt("failed", Int),
+        Col::req("failed", Int),
     ],
     constraints: &["PRIMARY KEY (id)"],
     indexes: &[],

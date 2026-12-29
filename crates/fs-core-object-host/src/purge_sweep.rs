@@ -19,6 +19,8 @@ impl ObjectHost {
     /// Call it when the host starts, AFTER every kind of every module is registered, and after a failed sweep; a purge calls it itself. A row
     /// whose own kind is not registered stays on record (it is counted in the answer, never failed).
     ///
+    /// The sweep rows that the follower purges of this call write themselves, and that sort before the cursor, wait for the next call.
+    ///
     /// Answers how many rows are LEFT on record because their kind is not registered yet.
     ///
     /// # Errors
