@@ -18,11 +18,6 @@ impl Kind for K {
 }
 
 fn main() {
-    let planned = Object::<K>::make(
-        fs_object::ObjectId::from_bytes([1, 2, 3, 4, 5, 6, 0x70, 8, 0x80, 1, 2, 3, 4, 5, 6, 7])
-            .unwrap(),
-        "x",
-    )
-    .unwrap();
+    let planned = Object::<K>::make(fs_object::ObjectId::from_bytes([1, 2, 3, 4, 5, 6, 0x70, 8, 0x80, 1, 2, 3, 4, 5, 6, 7]).unwrap(), "x").unwrap();
     let _ = planned.object.delete();
 }

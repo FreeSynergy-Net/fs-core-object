@@ -19,8 +19,7 @@ impl Kind for K {
 
 fn main() {
     let _ = Object::<K> {
-        id: fs_object::ObjectId::from_bytes([1, 2, 3, 4, 5, 6, 0x70, 8, 0x80, 1, 2, 3, 4, 5, 6, 7])
-            .unwrap(),
+        id: fs_object::ObjectId::from_bytes([1, 2, 3, 4, 5, 6, 0x70, 8, 0x80, 1, 2, 3, 4, 5, 6, 7]).unwrap(),
         revision: Revision::first(),
         deleted: false,
         value: String::new(),
