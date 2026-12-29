@@ -148,7 +148,7 @@ impl ObjectHost {
         let units: Vec<Unit<'_>> = prepared.iter().map(|p| p.unit(&owner, now)).collect();
         let revisions = put_many_and_log(&self.store, &units)
             .await
-            .map_err(|e| crate::host::create_refusal(e, &spec))?;
+            .map_err(|e| crate::create_prepared::create_refusal(e, &spec))?;
         Ok(prepared
             .iter()
             .zip(revisions)

@@ -4,13 +4,13 @@
 
 use fs_core_value::PersonRef;
 use fs_objects::codec::{id_value, text};
-use fs_objects::log::Kind;
 use fs_objects::read::Cursor;
-use fs_objects::{Put, RowWrite, Store, Unit, new_id, put_and_log};
+use fs_objects::{RowWrite, Store, new_id, put_and_log};
 use std::sync::{Arc, PoisonError, RwLock};
 
 use turso::Value;
 
+use crate::create_prepared::{Prepared, create_refusal};
 use crate::kind_data::KindData;
 use crate::parts::{self};
 use crate::{Refusal, caller};
@@ -294,48 +294,4 @@ impl ObjectHost {
 /// A column name as the wire spells it: lower-case words joined by `-`.
 pub(crate) fn kebab(column: &str) -> String {
     column.replace('_', "-")
-}
-
-/// One create, built and checked, not written yet.
-pub(crate) struct Prepared<'a> {
-    /// The id of the new object.
-    pub(crate) object: fs_core_value::ObjectId,
-    name: String,
-    kind: &'a str,
-    rows: Vec<RowWrite<'a>>,
-    changes: Vec<fs_objects::log::FieldChange>,
-    stamp: fs_objects::Stamp,
-    requires: Vec<fs_objects::Require<'a>>,
-    readings: Vec<fs_objects::Reading<'a>>,
-}
-
-impl<'a> Prepared<'a> {
-    /// The unit that writes it.
-    pub(crate) fn unit(&'a self, actor: &'a PersonRef, now: i64) -> Unit<'a> {
-        Unit {
-            object: self.object,
-            put: Put::Create {
-                kind: self.kind,
-                name: &self.name,
-            },
-            activity: Kind::Create,
-            actor,
-            now,
-            rows: self.rows.clone(),
-            changes: self.changes.clone(),
-            stamp: self.stamp.clone(),
-            requires: self.requires.clone(),
-            readings: self.readings.clone(),
-            removes: Vec::new(),
-        }
-    }
-}
-
-/// The refusal a failed create write answers: a reference is checked inside the write (absent, trashed, another kind and not seen answer the
-/// same); a taken one-per-owner column is `taken`.
-pub(crate) fn create_refusal(e: fs_objects::Error, spec: &KindData) -> Refusal {
-    match e {
-        fs_objects::Error::Required { field } => Refusal::ReferenceUnseen(field),
-        other => crate::one_per_owner::taken(other.into(), spec),
-    }
 }
