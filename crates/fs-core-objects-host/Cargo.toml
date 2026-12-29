@@ -1,0 +1,34 @@
+[package]
+name = "fs-core-objects-host"
+description = "The object host of FreeSynergy: the words create and list for the records of a kind, on the object store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = ["freesynergy"]
+
+[features]
+# The sample start: a way to BUILD a host with the records of a `samples.toml`. Only a sample or development composition root enables it.
+samples = ["dep:toml"]
+
+[dependencies]
+fs-core-value = { version = "0.4.0", registry = "freesynergy" }
+fs-core-time = { version = "0.4.0", registry = "freesynergy" }
+fs-connection-local-contract = { version = "0.1.0", registry = "freesynergy" }
+fs-door-client = { version = "0.1.0", registry = "freesynergy" }
+fs-format-fsp = { version = "0.1.0", registry = "freesynergy" }
+fs-object-path = { version = "0.1.0", registry = "freesynergy" }
+fs-core-objects = { path = "../fs-core-objects", version = "0.11.0", registry = "freesynergy" }
+sha2 = "0.11.0"
+fs-core-objects-store = { path = "../fs-core-objects-store", version = "0.11.0", registry = "freesynergy", features = ["module-domain"] }
+turso = { version = "=0.8.3", default-features = false }
+toml = { version = "1", features = ["preserve_order"], optional = true }
+tokio = { version = "1", default-features = false, features = ["sync", "rt", "time"] }
+
+[dev-dependencies]
+fs-core-objects-kit = { path = "../fs-core-objects-kit" }
+fs-connection-local = { version = "0.1.0", registry = "freesynergy" }
+ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
+tokio = { version = "1", features = ["full"] }
+trybuild = "=1.0.128"

@@ -1,0 +1,37 @@
+[package]
+name = "fs-core-objects-store"
+description = "The object store of FreeSynergy: typed tables, the envelope of an object, its activity log and the unit of write"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = ["freesynergy"]
+
+[features]
+# `Store::register_module_domain`: several domains in one store, for the object host only (a module is not a program of its own).
+module-domain = []
+
+[dependencies]
+fs-core-code = { version = "0.4.0", registry = "freesynergy" }
+fs-core-time = { version = "0.4.0", registry = "freesynergy" }
+fs-core-value = { version = "0.4.0", registry = "freesynergy" }
+getrandom = "0.3"
+# Pre-1.0 and API-churning: pinned exactly.
+turso = { version = "=0.8.3", default-features = false }
+tokio = { version = "1", features = ["sync", "rt", "macros", "time"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4", "v7", "serde"] }
+chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
+base64 = "0.22"
+thiserror = "2"
+unicode-normalization = "0.1"
+sha2 = "0.11.0"
+# The sparse order key of the "contained in" relation.
+fracindex = "0.4"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["full"] }
+tempfile = "3"
+proptest = "1"

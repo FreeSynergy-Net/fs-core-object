@@ -1,0 +1,25 @@
+[package]
+name = "fs-core-objects-kit"
+description = "The rig of the rows of a module sheet: load a commands.toml from a folder, register its kinds on an object host, call it as a person, a bot or a run, with an in-memory content store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = ["freesynergy"]
+
+[dependencies]
+fs-core-value = { version = "0.4.0", registry = "freesynergy" }
+fs-core-os = { version = "0.1.0", registry = "freesynergy" }
+fs-core-time = { version = "0.4.0", registry = "freesynergy" }
+fs-connection-local-contract = { version = "0.1.0", registry = "freesynergy" }
+fs-connection-local = { version = "0.1.0", registry = "freesynergy" }
+fs-door-client = { version = "0.1.0", registry = "freesynergy" }
+fs-format-fsp = { version = "0.1.0", registry = "freesynergy" }
+fs-core-objects-host = { path = "../fs-core-objects-host", version = "0.11.0", registry = "freesynergy" }
+fs-core-objects-store = { path = "../fs-core-objects-store", version = "0.11.0", registry = "freesynergy" }
+ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
+sha2 = "0.11.0"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["full"] }

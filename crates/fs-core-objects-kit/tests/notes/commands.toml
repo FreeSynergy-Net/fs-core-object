@@ -1,0 +1,21 @@
+format = "fsp/1"
+role = "module"
+# A minimal module sheet for the rows of the kit itself: one kind `notes` with a title, seen by its owner only.
+module = "notes"
+contract = "notes"
+contract_version = "0.1.0"
+scope = "own-contract"
+form_source_level = 2
+provides = ["notes"]
+commands = []
+requires = []
+
+[[kinds]]
+kind = "notes"
+object = "Note"
+names = "title"
+label = "notes.note"
+sets = [{ "set" = "records", "version" = 1 }]
+field = [
+  { name = "title", basic = "text", required = true, label = "notes.title" },
+]

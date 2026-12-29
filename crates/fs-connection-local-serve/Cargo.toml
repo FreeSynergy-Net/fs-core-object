@@ -1,0 +1,26 @@
+[package]
+name = "fs-connection-local-serve"
+description = "The serving layer of the object host: the words of a module over the connector and the door, answered in the shapes of the contract"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = ["freesynergy"]
+
+[dependencies]
+fs-core-value = { version = "0.4.0", registry = "freesynergy" }
+fs-core-command = { version = "0.4.0", registry = "freesynergy" }
+fs-connection-local-contract = { version = "0.1.0", registry = "freesynergy" }
+fs-connection-local = { version = "0.1.0", registry = "freesynergy" }
+fs-core-time = { version = "0.4.0", registry = "freesynergy" }
+fs-door-client = { version = "0.1.0", registry = "freesynergy" }
+fs-core-objects-host = { path = "../fs-core-objects-host", version = "0.11.0", registry = "freesynergy" }
+fs-core-objects-store = { path = "../fs-core-objects-store", version = "0.11.0", registry = "freesynergy" }
+capnp = "0.27"
+tokio = { version = "1", features = ["rt"] }
+
+[dev-dependencies]
+fs-core-objects-kit = { path = "../fs-core-objects-kit" }
+tokio = { version = "1", features = ["full"] }
+ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
