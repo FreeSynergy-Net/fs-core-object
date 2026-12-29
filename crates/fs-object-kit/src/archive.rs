@@ -4,7 +4,7 @@
 //! first thing that is wrong, so a package's own test is one call.
 
 use fs_core_object_host::{archive_entry_kinds, archive_kinds};
-use fs_format_fsp::KindSource;
+use fs_format_fsp::{CompareKey, KindSource};
 
 /// What is wrong with the archive part of a package sheet.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -19,6 +19,12 @@ pub enum ArchiveFault {
     EntryOfNoArchive(String),
     /// An entry kind names its members by another field than `name`.
     NameRole(String),
+    /// The parent field of an entry kind is no required, read-only reference to its archive kind.
+    ParentField(String),
+    /// The entry kind does not hold its name in `unique-in-parent`.
+    NameNotUnique(String),
+    /// The entry kind compares names by another key than `exact`.
+    CompareKey(String),
     /// The host's base sheet does not read.
     BaseUnreadable,
 }
@@ -46,6 +52,24 @@ pub fn check_archive_package(kinds: &[KindSource]) -> Result<(), ArchiveFault> {
         }
         if member.name_role != "name" {
             return Err(ArchiveFault::NameRole(kind.kind.clone()));
+        }
+        let parent_ok = kind
+            .refs
+            .iter()
+            .any(|(f, t)| *f == member.parent && *t == member.of)
+            && kind.read_only.contains(&member.parent)
+            && kind
+                .fields
+                .iter()
+                .any(|f| f.name == member.parent && f.required);
+        if !parent_ok {
+            return Err(ArchiveFault::ParentField(kind.kind.clone()));
+        }
+        if !member.unique_in_parent.contains(&member.name_role) {
+            return Err(ArchiveFault::NameNotUnique(kind.kind.clone()));
+        }
+        if member.compare_key != CompareKey::Exact {
+            return Err(ArchiveFault::CompareKey(kind.kind.clone()));
         }
     }
     Ok(())
