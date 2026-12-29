@@ -12,8 +12,8 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use fs_door_client::WriteGrant;
 use fs_core_value::Revision;
+use fs_door_client::WriteGrant;
 use fs_objects::{Need, Require, put_many_and_log};
 
 use crate::create_prepared::Prepared;

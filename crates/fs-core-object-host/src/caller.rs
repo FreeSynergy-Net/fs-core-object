@@ -3,8 +3,8 @@
 //! Pattern: Adapter - a verified call becomes the one person the host acts for.
 
 use fs_connection_local_contract::Acting;
-use fs_door_client::Verified;
 use fs_core_value::{PartyKind, PersonRef};
+use fs_door_client::Verified;
 
 use crate::Refusal;
 
@@ -64,7 +64,9 @@ pub(crate) fn module_seat(call: &Verified) -> Result<(PersonRef, String), Refusa
 
 /// The decision of [`module_seat`] on a stamp. The host does not rely on the door alone for the owner: the principal of a seat that is not a
 /// person is never the seat itself (`principal-not-person`; a reference carries no kind, so this is the one thing the host can read).
-pub(crate) fn seat_of(stamp: &fs_connection_local_contract::Stamp) -> Result<(PersonRef, String), Refusal> {
+pub(crate) fn seat_of(
+    stamp: &fs_connection_local_contract::Stamp,
+) -> Result<(PersonRef, String), Refusal> {
     if stamp.delegated().is_some() {
         return Err(Refusal::DelegatedNotServed);
     }

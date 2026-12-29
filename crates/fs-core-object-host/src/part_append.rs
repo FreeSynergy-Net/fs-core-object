@@ -4,8 +4,8 @@
 //!
 //! Pattern: Unit of work on the owner's record (read the revision, write under it, retry a bounded number of times).
 
-use fs_door_client::WriteGrant;
 use fs_core_value::{ObjectId, Revision};
+use fs_door_client::WriteGrant;
 use fs_objects::codec::{get_int, id_value, text};
 use fs_objects::log::{FieldChange, Kind};
 use fs_objects::{Need, Put, Require, Stamp, Unit, put_and_log};

@@ -4,8 +4,8 @@
 //!
 //! Pattern: Specification (the rule over layer and actor) with a guard called by every writing word.
 
-use fs_door_client::WriteGrant;
 use fs_core_value::{BasicValue, ObjectId, PersonRef};
+use fs_door_client::WriteGrant;
 use fs_objects::codec::{get_id, get_int, get_text, id_value, text};
 
 use crate::extra::Extra;

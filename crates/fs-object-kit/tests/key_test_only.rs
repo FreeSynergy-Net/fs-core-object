@@ -4,8 +4,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ed25519_dalek::SigningKey;
-use fs_door_client::DoorClient;
 use fs_core_time::{BootId, Ticks, TicksSource};
+use fs_door_client::DoorClient;
 use fs_object_kit::{stamp_signed_with_the_test_key, test_verifying_key};
 
 struct Clock;

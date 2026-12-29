@@ -7,8 +7,8 @@
 //!
 //! Pattern: Unit of work (the member words are the generic create and update with the host's columns trusted), Specification for the kinds.
 
-use fs_door_client::WriteGrant;
 use fs_core_value::{BasicValue, ObjectId};
+use fs_door_client::WriteGrant;
 use fs_object_path::PathFormat;
 use fs_objects::codec::{get_text, id_value};
 

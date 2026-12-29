@@ -7,8 +7,8 @@
 //!
 //! Pattern: Capability (`ModuleKey`) over the one page reader (`list_page`, the same rows as `list`).
 
-use fs_door_client::Verified;
 use fs_core_value::PersonRef;
+use fs_door_client::Verified;
 use fs_objects::read::Cursor;
 
 use crate::kind_data::KindData;

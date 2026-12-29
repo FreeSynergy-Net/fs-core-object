@@ -11,8 +11,8 @@
 
 use std::io::Read;
 
-use fs_door_client::WriteGrant;
 use fs_core_value::{Digest, ObjectId};
+use fs_door_client::WriteGrant;
 
 use crate::{Created, ObjectHost, Refusal, caller};
 

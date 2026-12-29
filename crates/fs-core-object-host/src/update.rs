@@ -5,8 +5,8 @@
 //!
 //! Pattern: Unit of work over the store, the same spine as `create`.
 
-use fs_door_client::WriteGrant;
 use fs_core_value::{ObjectId, Revision};
+use fs_door_client::WriteGrant;
 use fs_objects::log::Kind;
 use fs_objects::{Need, Put, Unit, put_and_log};
 

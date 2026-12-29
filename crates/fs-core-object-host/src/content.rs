@@ -10,8 +10,8 @@
 use std::io::{Read, Write};
 use std::sync::Arc;
 
-use fs_door_client::WriteGrant;
 use fs_core_value::{DIGEST_LEN, Digest};
+use fs_door_client::WriteGrant;
 
 use crate::content_measure::{stream_in, stream_out};
 use crate::{ObjectHost, Refusal, caller};

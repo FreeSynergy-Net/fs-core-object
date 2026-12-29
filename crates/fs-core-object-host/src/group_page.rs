@@ -4,8 +4,8 @@
 
 use std::fmt::Write as _;
 
-use fs_door_client::Verified;
 use fs_core_value::{ObjectId, Reference};
+use fs_door_client::Verified;
 use fs_objects::codec::{get_int, get_text, id_value, text};
 
 use crate::group_tables::PERSON;

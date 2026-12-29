@@ -9,8 +9,8 @@
 //! Pattern: Unit of work on the header (read the revision and the state, write under the revision, retry a bounded number of times).
 
 use fs_connection_local_contract::Acting;
-use fs_door_client::WriteGrant;
 use fs_core_value::{ObjectId, Outcome};
+use fs_door_client::WriteGrant;
 use fs_objects::codec::{get_int, get_opt_text, id_value, text};
 
 use crate::extra::Extra;

@@ -9,8 +9,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use fs_door_client::{Verified, WriteGrant};
 use fs_core_value::{ObjectId, PartyKind, PersonRef, Reference};
+use fs_door_client::{Verified, WriteGrant};
 use fs_objects::codec::{get_int, get_text, id_value, text};
 
 use crate::extra::Extra;

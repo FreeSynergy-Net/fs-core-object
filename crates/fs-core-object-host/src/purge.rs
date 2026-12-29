@@ -11,8 +11,8 @@
 //!
 //! Pattern: Unit of work (one transaction), then an idempotent sweep (one unit per follower).
 
-use fs_door_client::WriteGrant;
 use fs_core_value::{Digest, ObjectId, PersonRef};
+use fs_door_client::WriteGrant;
 use fs_format_fsp::WordSet;
 use fs_objects::codec::{get_int, get_text, id_value, int, text};
 use fs_objects::spec::Logical::{Int, Ref, Text};

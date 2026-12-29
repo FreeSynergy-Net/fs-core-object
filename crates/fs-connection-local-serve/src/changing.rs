@@ -6,8 +6,8 @@
 //! Pattern: Adapter - the parameters of a change word become the host call.
 
 use fs_core_command::{Command, Mode};
-use fs_door_client::Verified;
 use fs_core_object_host::Refusal;
+use fs_door_client::Verified;
 use fs_objects::codec::parse_id;
 
 use crate::encode;
