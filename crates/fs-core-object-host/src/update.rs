@@ -36,8 +36,8 @@ impl ObjectHost {
         grant: &WriteGrant<'_>,
         now: i64,
     ) -> Result<Created, Refusal> {
-        let actor = &caller::person_or_run(grant.call())?;
         let spec = self.kind(kind)?;
+        let actor = &spec.writer(grant.call())?;
         self.layer_guard(&spec, id, actor).await?;
         self.update_trusted(
             kind,

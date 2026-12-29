@@ -61,6 +61,7 @@ impl ObjectHost {
         call: &Verified,
     ) -> Result<Option<RecordRow>, Refusal> {
         let spec = self.kind(kind)?;
+        spec.reader(call)?;
         let column = field.replace('-', "_");
         if !spec.unique.contains(&column) {
             return Err(Refusal::FieldTypeUnsupported(field.to_owned()));
