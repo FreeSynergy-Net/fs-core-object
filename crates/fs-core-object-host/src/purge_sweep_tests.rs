@@ -82,7 +82,7 @@ async fn a_failing_row_is_counted_and_skipped_while_the_next_row_is_swept() {
     assert_eq!(left(&h).await, vec![(three[1], 1)]);
     // The next call, without the failure, finishes it.
     h.resume_sweeps(T0 + 11).await.unwrap();
-    assert!(left(&h).await.is_empty());
+    assert_eq!(left(&h).await.len(), 0);
 }
 
 #[tokio::test]
@@ -101,7 +101,7 @@ async fn a_row_of_a_kind_not_registered_yet_stays_until_the_kind_is() {
         .await
         .unwrap();
     h.resume_sweeps(T0 + 11).await.unwrap();
-    assert!(left(&h).await.is_empty());
+    assert_eq!(left(&h).await.len(), 0);
 }
 
 #[tokio::test]
