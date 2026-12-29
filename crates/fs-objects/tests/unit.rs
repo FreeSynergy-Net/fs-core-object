@@ -4,11 +4,11 @@
 mod common;
 
 use common::{NOTE, actor, count, id, store};
-use fs_core_value::Revision;
+use fs_core_value::{ObjectId, Revision};
 use fs_objects::codec::id_value;
 use fs_objects::log::{FieldChange, Kind};
 use fs_objects::log_codec::LogValue;
-use fs_objects::{Error, Need, Put, RowWrite, Unit, put_and_log};
+use fs_objects::{Error, Need, Put, Require, RowWrite, Unit, put_and_log};
 use turso::Value;
 
 const T0: i64 = 1_794_823_200_000;
@@ -47,7 +47,24 @@ fn unit<'a>(
         changes: vec![change("body", body)],
         stamp: fs_objects::Stamp::default(),
         requires: Vec::new(),
+        readings: Vec::new(),
         removes: Vec::new(),
+    }
+}
+
+fn want<'a>(
+    object: ObjectId,
+    kind: &'a str,
+    owner: Option<&'a fs_core_value::PersonRef>,
+) -> Require<'a> {
+    Require {
+        field: "link".into(),
+        need: Need::Live,
+        object,
+        kind,
+        owner,
+        any_of: Vec::new(),
+        revision: None,
     }
 }
 
@@ -198,7 +215,6 @@ fn id_text_of(v: Value) -> String {
 #[tokio::test]
 async fn a_requirement_that_does_not_hold_stops_the_whole_unit() {
     use fs_core_value::{PersonRef, Reference};
-    use fs_objects::Require;
     let s = store(&[]).await;
     let (target, a) = (id(T0), actor());
     let create = Put::Create {
@@ -213,56 +229,11 @@ async fn a_requirement_that_does_not_hold_stops_the_whole_unit() {
         ..a.clone()
     };
     let cases = [
-        (
-            Require {
-                field: "link".into(),
-                need: Need::Live,
-                object: target,
-                kind: "Note",
-                owner: Some(&a),
-            },
-            true,
-        ),
-        (
-            Require {
-                field: "link".into(),
-                need: Need::Live,
-                object: target,
-                kind: "Note",
-                owner: None,
-            },
-            true,
-        ),
-        (
-            Require {
-                field: "link".into(),
-                need: Need::Live,
-                object: target,
-                kind: "Note",
-                owner: Some(&other),
-            },
-            false,
-        ),
-        (
-            Require {
-                field: "link".into(),
-                need: Need::Live,
-                object: target,
-                kind: "Other",
-                owner: None,
-            },
-            false,
-        ),
-        (
-            Require {
-                field: "link".into(),
-                need: Need::Live,
-                object: id(T0 + 9),
-                kind: "Note",
-                owner: None,
-            },
-            false,
-        ),
+        (want(target, "Note", Some(&a)), true),
+        (want(target, "Note", None), true),
+        (want(target, "Note", Some(&other)), false),
+        (want(target, "Other", None), false),
+        (want(id(T0 + 9), "Note", None), false),
     ];
     let mut written = 1;
     for (n, (need, holds)) in cases.into_iter().enumerate() {

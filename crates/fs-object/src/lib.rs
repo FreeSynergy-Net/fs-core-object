@@ -25,6 +25,7 @@ mod actor;
 mod annotation;
 mod composite;
 mod composite_words;
+mod container;
 mod declaration;
 mod digest;
 mod door;
@@ -34,10 +35,12 @@ mod ids;
 mod kind;
 mod lens;
 mod lift;
+mod live;
 mod marking;
 mod narrowing;
 mod object;
 mod opaque;
+mod order_key;
 mod provenance;
 mod reference;
 mod share;
@@ -51,6 +54,7 @@ pub use composite::{
     Composite, CompositeError, CompositeKind, Held, SlotSpec, at_least_as_strict_as_its_slots,
 };
 pub use composite_words::{CompositePlanned, CompositeWordError};
+pub use container::{ContainerError, Page, PageCursor, PageLimit, Place, Storage};
 pub use declaration::{
     AiCeiling, Declaration, RoleName, Share, Sight, SlotRule, Widens, declaration_of,
 };
@@ -63,6 +67,7 @@ pub use ids::ActivityId;
 pub use kind::{CheckToken, DEFAULT_MAX_RAW_BYTES, Declared, Kind, RAW_BYTES_CEILING};
 pub use lens::{Lens, round_trip_holds};
 pub use lift::{Lift, PutBack, PutBackError};
+pub use live::{LiveRefusal, LiveSource};
 pub use marking::Marking;
 pub use narrowing::{
     Authority, Chooser, Floor, Narrowing, NarrowingError, NarrowingPoint, NarrowingRefusal,
@@ -72,6 +77,7 @@ pub use object::{Object, Planned};
 pub use opaque::{
     BadFormatName, FormatName, MAX_OPAQUE_BYTES, MAX_OPAQUE_PARTS, OpaqueCaps, OpaqueKeep,
 };
+pub use order_key::OrderKey;
 pub use provenance::Provenance;
 pub use reference::ReferenceSpec;
 pub use share::{ShareChoices, ShareError, ShareRow, SharedView};

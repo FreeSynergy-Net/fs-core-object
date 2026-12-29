@@ -82,7 +82,7 @@ async fn r1_two_domains_idempotent_and_clashes_refused() {
         is_invalid(&s.register_domain(&more, 7).await, "prefix"),
         "other table list under a used prefix"
     );
-    for reserved in ["object", "activity", "person", "fs", "", "Bad", "x_"] {
+    for reserved in ["object", "activity", "fs", "setting", "", "Bad", "x_"] {
         let mut d = TASKS;
         d.prefix = reserved;
         assert!(
@@ -90,6 +90,10 @@ async fn r1_two_domains_idempotent_and_clashes_refused() {
             "{reserved}"
         );
     }
+    // `person` is no core domain: as a prefix it is refused for the tables only (they do not start with it), never as a reserved word.
+    let mut person = TASKS;
+    person.prefix = "person";
+    assert!(is_invalid(&s.register_domain(&person, 7).await, "tables"));
     let outside = Domain::new("shop2", "shop", &[OUTSIDE], &[Step::Create(&[OUTSIDE])]);
     assert!(
         is_invalid(&s.register_domain(&outside, 7).await, "tables"),

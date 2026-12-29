@@ -37,6 +37,12 @@ pub enum Error {
         /// The revision the row has now.
         current: Revision,
     },
+    /// A value the unit relied on (a `Reading`) is not what it read: someone wrote in between; `field` is `table.column`.
+    #[error("a held value changed at {field}")]
+    Moved {
+        /// The `table.column` of the value.
+        field: String,
+    },
     /// The store or the engine cannot do it now (also: a damaged row, no OS randomness).
     #[error("unavailable: {0}")]
     Unavailable(String),

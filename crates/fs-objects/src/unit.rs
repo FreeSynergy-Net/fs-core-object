@@ -87,6 +87,26 @@ pub struct Require<'a> {
     pub need: Need,
     /// Who must own it; `None` = anyone (a kind everybody may refer to).
     pub owner: Option<&'a PersonRef>,
+    /// A reference to an abstract base accepts several kinds: when this is not empty the object must be of ONE of these kinds (and `kind`
+    /// is not asked); each entry says whether `owner` must own an object of that kind (`true`) or anyone may refer to it (`false`).
+    pub any_of: Vec<(String, bool)>,
+    /// When set, the object must still be at exactly this revision (a read-guard: the record the caller decided on has not moved since).
+    pub revision: Option<Revision>,
+}
+
+/// A value the unit read earlier and still relies on, checked INSIDE the transaction before anything is written: the integer `column`
+/// of the row `id` of `table` must still be `value` (`None` = there must be no such row). Writers are serialised, so a unit that
+/// decided on a value and writes it back (a counter, a sequence) is refused with `Moved` when someone wrote in between.
+#[derive(Clone, Debug)]
+pub struct Reading<'a> {
+    /// The table.
+    pub table: &'a Table,
+    /// The `id` of the row.
+    pub id: ObjectId,
+    /// The integer column.
+    pub column: &'a str,
+    /// What the unit read: the value, or `None` for no row.
+    pub value: Option<i64>,
 }
 
 /// One unit of write.
@@ -94,7 +114,9 @@ pub struct Require<'a> {
 pub struct Unit<'a> {
     /// The object.
     pub object: ObjectId,
-    /// The envelope step.
+    /// The envelope step. Every unit has exactly one, and every step of it gives the object a new revision (a create is the first, an
+    /// update, a trash and a restore add one): the host reads part rows outside the transaction and relies on that. A way to write rows
+    /// without a put would reopen that race, so there is none.
     pub put: Put<'a>,
     /// The kind of the activity (AS2 word).
     pub activity: Kind,
@@ -111,6 +133,8 @@ pub struct Unit<'a> {
     /// The objects this unit refers to; each must hold at the time of the write, else `Required` (the same answer for absent, trashed,
     /// another kind and not owned) and nothing is written.
     pub requires: Vec<Require<'a>>,
+    /// What the unit read and relies on; each must still hold at the time of the write, else `Moved` and nothing is written.
+    pub readings: Vec<Reading<'a>>,
     /// The rows of typed tables this unit removes, after the rows it writes.
     pub removes: Vec<RowRemove<'a>>,
 }
@@ -120,11 +144,45 @@ async fn require(c: &Conn<'_>, r: &Require<'_>) -> Result<()> {
         Need::Live => "o.deleted IS NULL",
         Need::Trashed => "o.deleted IS NOT NULL",
     };
-    let mut sql = format!("SELECT 1 FROM objects o WHERE o.id = ? AND o.type = ? AND {state}");
-    let mut params = vec![id_value(r.object), text(r.kind)];
-    if let Some(owner) = r.owner {
-        sql.push_str(" AND o.attributed_to_id = ?");
-        params.push(text(&owner.id.canonical()));
+    let mut sql = format!("SELECT 1 FROM objects o WHERE o.id = ? AND {state}");
+    let mut params = vec![id_value(r.object)];
+    if r.any_of.is_empty() {
+        sql.push_str(" AND o.type = ?");
+        params.push(text(r.kind));
+        if let Some(owner) = r.owner {
+            sql.push_str(" AND o.attributed_to_id = ?");
+            params.push(text(&owner.id.canonical()));
+        }
+    } else {
+        // One alternative per accepted kind; a kind that is not shared is accepted only when the caller owns the object. Without an owner
+        // to ask, only the shared kinds are accepted.
+        let mut alternatives = Vec::new();
+        for (kind, owned) in &r.any_of {
+            match (owned, r.owner) {
+                (false, _) => {
+                    alternatives.push("o.type = ?".to_owned());
+                    params.push(text(kind));
+                }
+                (true, Some(owner)) => {
+                    alternatives.push("(o.type = ? AND o.attributed_to_id = ?)".to_owned());
+                    params.push(text(kind));
+                    params.push(text(&owner.id.canonical()));
+                }
+                (true, None) => {}
+            }
+        }
+        if alternatives.is_empty() {
+            return Err(Error::Required {
+                field: r.field.clone(),
+            });
+        }
+        sql = format!("{sql} AND ({})", alternatives.join(" OR "));
+    }
+    if let Some(revision) = r.revision {
+        sql.push_str(" AND o.rev = ?");
+        params.push(Value::Integer(
+            i64::try_from(revision.number()).unwrap_or(-1),
+        ));
     }
     if c.query(&sql, params).await?.is_empty() {
         return Err(Error::Required {
@@ -134,9 +192,40 @@ async fn require(c: &Conn<'_>, r: &Require<'_>) -> Result<()> {
     Ok(())
 }
 
+async fn check_reading(c: &Conn<'_>, h: &Reading<'_>) -> Result<()> {
+    // The column name goes into the SQL text: it must be an integer column of this very table.
+    let int = h.table.cols.iter().any(|col| {
+        col.name == h.column && !col.derived && matches!(col.logical, super::spec::Logical::Int)
+    });
+    if !int {
+        return Err(super::codec::invalid("reading", "column-not-integer"));
+    }
+    let sql = format!("SELECT {} FROM {} WHERE id = ?", h.column, h.table.name);
+    let rows = c.query(&sql, vec![id_value(h.id)]).await?;
+    let now = match rows.first().map(|r| r.first()) {
+        None => None,
+        Some(Some(Value::Integer(n))) => Some(*n),
+        Some(_) => {
+            return Err(Error::Unavailable(
+                "a held column is not an integer".to_owned(),
+            ));
+        }
+    };
+    if now == h.value {
+        Ok(())
+    } else {
+        Err(Error::Moved {
+            field: format!("{}.{}", h.table.name, h.column),
+        })
+    }
+}
+
 async fn apply(c: &Conn<'_>, u: &Unit<'_>) -> Result<Revision> {
     for r in &u.requires {
         require(c, r).await?;
+    }
+    for h in &u.readings {
+        check_reading(c, h).await?;
     }
     let revision = match u.put {
         Put::Create { kind, name } => {
@@ -175,6 +264,35 @@ pub async fn put_and_log(store: &Store, unit: &Unit<'_>) -> Result<Revision> {
     let c = store.begin().await?;
     let r = apply(&c, unit).await;
     let out = c.finish(r).await;
+    if out.is_ok() {
+        store.committed();
+    }
+    out
+}
+
+/// Writes several units in ONE transaction: all of them or none (a unit that is refused writes nothing of any unit). The revisions come back in
+/// the order of the units. Each unit is checked and logged exactly as by [`put_and_log`]; the units must be about different objects.
+///
+/// # Errors
+/// The error of the first unit that fails; nothing is written then.
+pub async fn put_many_and_log(store: &Store, units: &[Unit<'_>]) -> Result<Vec<Revision>> {
+    let c = store.begin().await?;
+    let mut out = Vec::with_capacity(units.len());
+    let mut failed = None;
+    for unit in units {
+        match apply(&c, unit).await {
+            Ok(revision) => out.push(revision),
+            Err(e) => {
+                failed = Some(e);
+                break;
+            }
+        }
+    }
+    let result = match failed {
+        Some(e) => Err(e),
+        None => Ok(out),
+    };
+    let out = c.finish(result).await;
     if out.is_ok() {
         store.committed();
     }
