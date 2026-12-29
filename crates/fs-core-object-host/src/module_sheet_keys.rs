@@ -97,29 +97,25 @@ fn add_member_columns(
             }
             matches!(t, FieldType::Ref | FieldType::Text | FieldType::Name)
         });
-        if optional {
-            if let Some(h) = top.hist.iter_mut().find(|h| h.name == name) {
-                h.required = false;
-            }
+        if let Some(h) = top.hist.iter_mut().find(|h| optional && h.name == name) {
+            h.required = false;
         }
         found.unwrap_or(false)
     };
     if !slot(top, &parent, true) {
         return Err(bad());
     }
-    let format = match &member.format_role {
-        Some(field) => {
-            let name = snake_of(field);
-            if !slot(top, &name, true) {
-                return Err(bad());
-            }
-            name
+    let format = if let Some(field) = &member.format_role {
+        let name = snake_of(field);
+        if !slot(top, &name, true) {
+            return Err(bad());
         }
-        None => {
-            add_column(top, MEMBER_FORMAT_COLUMN, false);
-            MEMBER_FORMAT_COLUMN.to_owned()
-        }
+        name
+    } else {
+        add_column(top, MEMBER_FORMAT_COLUMN, false);
+        MEMBER_FORMAT_COLUMN.to_owned()
     };
+
     add_column(top, MEMBER_KEY_COLUMN, true);
     top.member = Some((parent, MEMBER_KEY_COLUMN.to_owned(), format));
     Ok(())

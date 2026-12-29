@@ -42,7 +42,7 @@ impl ObjectHost {
         }
         let (owner, via) = caller::module_seat(grant.call())?;
         self.module_create_slots(&owner.id.canonical(), &spec.kind, now, 1, false)?;
-        let extra = crate::module_service::extra_of(key, grant, &via);
+        let extra = crate::module_service::extra_of(key, *grant, &via);
         self.create_trusted(kind, given, &owner, now, &spec.word_written, extra)
             .await
     }

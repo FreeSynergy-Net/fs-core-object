@@ -7,7 +7,9 @@ use fs_object_kit::{Rig, RigFault};
 const T0: i64 = 1_794_823_200_000;
 
 fn folder(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join(name)
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join(name)
 }
 
 #[tokio::test]

@@ -19,14 +19,14 @@ mod caller;
 mod change_rows;
 mod column_history;
 mod content;
-mod create_prepared;
 #[cfg(test)]
 mod content_bound_tests;
 mod content_measure;
-mod content_replace;
 mod content_port;
+mod content_replace;
 #[cfg(test)]
 mod content_tests;
+mod create_prepared;
 mod extends;
 mod extra;
 mod feed;
@@ -74,10 +74,10 @@ mod module;
 mod module_add;
 mod module_build;
 mod module_create;
-mod module_service;
 mod module_hist;
 mod module_key;
 mod module_plan;
+mod module_service;
 mod module_sheet_keys;
 mod module_types;
 mod module_write;
