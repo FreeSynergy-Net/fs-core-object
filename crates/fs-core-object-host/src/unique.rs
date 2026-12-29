@@ -70,10 +70,8 @@ impl ObjectHost {
         let mut params = vec![text(value)];
         if let Some(owner) = &spec.unique_owner {
             let asker = crate::caller::person_or_run(call)?;
-            sql.push_str(&format!(
-                " AND {} = ?",
-                crate::host::kebab(owner).replace('-', "_")
-            ));
+            let column = crate::host::kebab(owner).replace('-', "_");
+            sql = format!("{sql} AND {column} = ?");
             params.push(text(&asker.id.canonical()));
         }
         let found = {

@@ -180,7 +180,9 @@ async fn require(c: &Conn<'_>, r: &Require<'_>) -> Result<()> {
     }
     if let Some(revision) = r.revision {
         sql.push_str(" AND o.rev = ?");
-        params.push(Value::Integer(i64::try_from(revision.number()).unwrap_or(-1)));
+        params.push(Value::Integer(
+            i64::try_from(revision.number()).unwrap_or(-1),
+        ));
     }
     if c.query(&sql, params).await?.is_empty() {
         return Err(Error::Required {
