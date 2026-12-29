@@ -9,9 +9,13 @@ use fs_objects::Store;
 use crate::support::me;
 use crate::{KindData, ObjectHost};
 
+/// Test hook: the parents whose sweep fails.
+pub(crate) static FAIL: std::sync::Mutex<Vec<fs_core_value::ObjectId>> =
+    std::sync::Mutex::new(Vec::new());
+
 const T0: i64 = 1_794_823_200_000;
 
-fn kind(name: &str, fields: Vec<FieldData>, sees: Sees) -> KindSource {
+pub(crate) fn kind(name: &str, fields: Vec<FieldData>, sees: Sees) -> KindSource {
     KindSource {
         kind: name.into(),
         key: String::new(),

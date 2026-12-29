@@ -25,20 +25,30 @@ impl ObjectHost {
         let mut skipped: Vec<ObjectId> = Vec::new();
         let mut failed = false;
         loop {
+            // The rows already skipped in this call are left out in the query itself, so a page never fills up with them.
+            let marks = vec!["?"; skipped.len()].join(", ");
+            let filter = if skipped.is_empty() {
+                String::new()
+            } else {
+                format!("WHERE id NOT IN ({marks}) ")
+            };
             let pending = {
                 let c = self.store.read().await;
-                c.query(
-                    "SELECT id, kind, owner FROM fs_tombstone_sweep ORDER BY failed, id LIMIT 64",
-                    Vec::new(),
-                )
-                .await?
+                let sql = format!(
+                    "SELECT id, kind, owner FROM fs_tombstone_sweep {filter}ORDER BY failed, id LIMIT 64"
+                );
+                c.query(&sql, skipped.iter().map(|id| id_value(*id)).collect())
+                    .await?
             };
-            let mut progressed = false;
+            if pending.is_empty() {
+                return if failed {
+                    Err(Refusal::Unavailable)
+                } else {
+                    Ok(())
+                };
+            }
             for row in &pending {
                 let parent = fs_objects::codec::get_id(row, 0)?;
-                if skipped.contains(&parent) {
-                    continue;
-                }
                 let (kind, owner) = (get_text(row, 1)?, get_text(row, 2)?);
                 // A kind that is not registered (yet): the sweep stays on record for a later call.
                 if self.kind(&kind).is_err() {
@@ -64,14 +74,6 @@ impl ObjectHost {
                     .await
                     .map(|_| ());
                 c.finish(done).await?;
-                progressed = true;
-            }
-            if !progressed {
-                return if failed {
-                    Err(Refusal::Unavailable)
-                } else {
-                    Ok(())
-                };
             }
         }
     }
@@ -98,6 +100,13 @@ impl ObjectHost {
         owner: &str,
         now: i64,
     ) -> Result<(), Refusal> {
+        #[cfg(test)]
+        if crate::purge_tests::FAIL
+            .lock()
+            .is_ok_and(|f| f.contains(&parent))
+        {
+            return Err(Refusal::Unavailable);
+        }
         let followers: Vec<std::sync::Arc<KindData>> = self
             .kinds
             .read()
