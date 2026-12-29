@@ -220,3 +220,42 @@ async fn a_kind_that_offers_only_read_is_written_by_the_words_of_its_module_and_
         .await;
     assert_eq!(r.unwrap_err().code(), "word-not-offered");
 }
+
+#[tokio::test]
+async fn the_owned_read_keeps_only_the_records_whose_field_equals_the_value() {
+    let (h, key) = setup().await;
+    let seat = call(3, Acting::Machine, None, true);
+    let g = seat.write().unwrap();
+    let made = h
+        .module_unit(&key, &[decision("a"), decision("b")], &g, T0)
+        .await
+        .unwrap();
+    let end = ModuleWrite::Update {
+        kind: "Decision".into(),
+        id: made[0].id,
+        expect: made[0].revision,
+        fields: fields(&[("ended", "5")]),
+    };
+    h.module_unit(&key, &[end], &g, T0 + 1).await.unwrap();
+    let page = |filter: Option<(&'static str, &'static str)>| {
+        let (h, key, seat) = (&h, &key, &seat);
+        async move {
+            h.module_list_owned("Decision", key, seat, filter, None, 10)
+                .await
+        }
+    };
+    assert_eq!(page(None).await.unwrap().records.len(), 2);
+    let ended = page(Some(("ended", "5"))).await.unwrap();
+    assert_eq!(ended.records.len(), 1);
+    assert_eq!(ended.records[0].id, made[0].id);
+    let by_title = page(Some(("title", "b"))).await.unwrap();
+    assert_eq!(by_title.records.len(), 1);
+    assert_eq!(
+        page(Some(("nothing", "x"))).await.unwrap_err().code(),
+        "field-unknown"
+    );
+    assert_eq!(
+        page(Some(("ended", "soon"))).await.unwrap_err().code(),
+        "value-invalid"
+    );
+}

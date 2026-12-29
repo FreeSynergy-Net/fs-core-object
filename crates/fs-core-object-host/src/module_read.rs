@@ -21,12 +21,17 @@ impl ObjectHost {
     ///
     /// # Errors
     /// `module-key-wrong` (first), `actor-not-a-person` (an AI, a person's own hand or a stamp without a person), `delegated-not-served`,
-    /// `word-not-offered` (the kind does not offer `list`).
+    /// `word-not-offered` (the kind does not offer `list`), `field-unknown` and `field-type-unsupported` (the `filter` names no top field
+    /// of the kind, or one that is not text, enum, int or bool).
+    ///
+    /// `filter` is `Some((field, value))`: only the records whose field equals the value (one equality, nothing else), the order and the
+    /// cursor stay.
     pub async fn module_list_owned(
         &self,
         kind: &str,
         key: &ModuleKey,
         call: &Verified,
+        filter: Option<(&str, &str)>,
         after: Option<&Cursor>,
         limit: usize,
     ) -> Result<RecordsPage, Refusal> {
@@ -36,7 +41,12 @@ impl ObjectHost {
         }
         let (owner, _via) = caller::module_seat(call)?;
         spec.offers("list")?;
-        let seen = crate::sight::Seen::own(&owner).clause();
+        let mut seen = crate::sight::Seen::own(&owner).clause();
+        if let Some((field, value)) = filter {
+            let (clause, param) = filter_clause(&spec, field, value)?;
+            seen.0.push_str(&clause);
+            seen.1.push(param);
+        }
         self.list_page(&spec, &owner, seen, after, limit).await
     }
 
@@ -71,4 +81,26 @@ impl ObjectHost {
             next: page.next,
         })
     }
+}
+
+/// The `AND ...` part that keeps the records whose top field `field` equals `value`, and its value (typed by the column).
+fn filter_clause(
+    spec: &KindData,
+    field: &str,
+    value: &str,
+) -> Result<(String, turso::Value), Refusal> {
+    use fs_objects::spec::Logical::{Bool, Enum, Int, Text};
+    let col =
+        parts::column(spec.table, field).ok_or_else(|| Refusal::UnknownField(field.to_owned()))?;
+    if !matches!(col.logical, Text | Enum(_) | Int | Bool) {
+        return Err(Refusal::FieldTypeUnsupported(field.to_owned()));
+    }
+    let (typed, _) = crate::fields::read(col, value)?;
+    Ok((
+        format!(
+            " AND o.id IN (SELECT object FROM {} WHERE {} = ?)",
+            spec.table.name, col.name
+        ),
+        typed,
+    ))
 }

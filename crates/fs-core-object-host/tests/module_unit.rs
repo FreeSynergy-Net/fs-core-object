@@ -72,7 +72,7 @@ async fn an_update_and_a_create_commit_together_and_a_stale_revision_refuses_bot
         .unwrap();
     assert_eq!(ok.len(), 2);
     let page = h
-        .module_list_owned("Decision", &key, &seat, None, 10)
+        .module_list_owned("Decision", &key, &seat, None, None, 10)
         .await
         .unwrap();
     assert_eq!(page.records.len(), 1);
@@ -140,7 +140,7 @@ async fn the_owned_read_shows_only_the_principals_records_also_of_a_shared_kind(
         .await
         .unwrap();
     let page = h
-        .module_list_owned("Notice", &key, &mine, None, 10)
+        .module_list_owned("Notice", &key, &mine, None, None, 10)
         .await
         .unwrap();
     assert_eq!(page.records.len(), 1);
@@ -166,6 +166,8 @@ async fn the_owned_read_shows_only_the_principals_records_also_of_a_shared_kind(
         )
         .await
         .unwrap();
-    let r = h.module_list_owned("Notice", &wrong, &mine, None, 10).await;
+    let r = h
+        .module_list_owned("Notice", &wrong, &mine, None, None, 10)
+        .await;
     assert_eq!(r.unwrap_err().code(), "module-key-wrong");
 }
