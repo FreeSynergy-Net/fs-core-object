@@ -4,59 +4,65 @@
 //! Pattern: Work list on record (the pending rows), an idempotent sweep (one unit per follower).
 
 use fs_core_value::ObjectId;
-use fs_objects::codec::{get_text, id_value, text};
+use fs_objects::codec::{get_text, id_value, int, text};
 
 use crate::kind_data::KindData;
 use crate::{ObjectHost, Refusal};
 
-/// The most rows one call of `resume_sweeps` skips (the query leaves them out by id); past it the call stops and the rest waits for the next
-/// call, so the list of skipped ids stays bounded.
-const MAX_SKIPPED: usize = 512;
-
 impl ObjectHost {
     /// Finishes every sweep on record: the followers owned by the purged record's owner are purged, each in a unit of its own (which records
-    /// its own sweep), and the record of the sweep is removed when none is left. The pending rows are taken in order of their failures, then
-    /// of their id; a row that fails is counted and SKIPPED for the rest of the call, so one stuck row never blocks the others. A follower that
-    /// is gone (or already purged by a racing resume) is done, so a repeat does nothing.
+    /// its own sweep), and the record of the sweep is removed when none is left. The pending rows are read page by page in the order of their
+    /// failures, then of their id, with a keyset cursor taken from the values READ (never from a row after its failure was counted); a row
+    /// that fails is counted and not tried again in this call, so one stuck row never blocks the others. A follower that is gone (or already
+    /// purged by a racing resume) is done, so a repeat does nothing.
     ///
-    /// Call it when the host starts, AFTER every kind of every module is registered (a sweep that runs before its follower kinds exist finds
-    /// no follower and removes the record of the sweep), and after a failed sweep; a purge calls it itself.
+    /// Call it when the host starts, AFTER every kind of every module is registered, and after a failed sweep; a purge calls it itself. A row
+    /// whose own kind is not registered stays on record (it is counted in the answer, never failed).
+    ///
+    /// Answers how many rows are LEFT on record because their kind is not registered yet.
     ///
     /// # Errors
     /// [`Refusal::Unavailable`] when the store refuses or a row kept failing; what is left stays on record for the next call.
-    pub async fn resume_sweeps(&self, now: i64) -> Result<(), Refusal> {
+    pub async fn resume_sweeps(&self, now: i64) -> Result<usize, Refusal> {
         self.tombstone_tables(now).await?;
-        let mut skipped: Vec<ObjectId> = Vec::new();
-        let mut failed = false;
+        let mut failed_ids: Vec<ObjectId> = Vec::new();
+        let mut cursor: Option<(i64, String)> = None;
+        let mut left = 0;
         loop {
-            // The rows already skipped in this call are left out in the query itself, so a page never fills up with them.
-            let marks = vec!["?"; skipped.len()].join(", ");
-            let filter = if skipped.is_empty() {
-                String::new()
-            } else {
-                format!("WHERE id NOT IN ({marks}) ")
+            let (filter, params) = match &cursor {
+                None => (String::new(), Vec::new()),
+                Some((level, id)) => (
+                    "WHERE (failed > ? OR (failed = ? AND id > ?)) ".to_owned(),
+                    vec![int(*level), int(*level), text(id)],
+                ),
             };
             let pending = {
                 let c = self.store.read().await;
                 let sql = format!(
-                    "SELECT id, kind, owner FROM fs_tombstone_sweep {filter}ORDER BY failed, id LIMIT 64"
+                    "SELECT id, kind, owner, failed FROM fs_tombstone_sweep {filter}ORDER BY failed, id LIMIT 64"
                 );
-                c.query(&sql, skipped.iter().map(|id| id_value(*id)).collect())
-                    .await?
+                c.query(&sql, params).await?
             };
-            if pending.is_empty() || skipped.len() >= MAX_SKIPPED {
-                return if failed {
-                    Err(Refusal::Unavailable)
+            let Some(last) = pending.last() else {
+                return if failed_ids.is_empty() {
+                    Ok(left)
                 } else {
-                    Ok(())
+                    Err(Refusal::Unavailable)
                 };
-            }
+            };
+            cursor = Some((
+                fs_objects::codec::get_int(last, 3)?,
+                fs_objects::codec::get_text(last, 0)?,
+            ));
             for row in &pending {
                 let parent = fs_objects::codec::get_id(row, 0)?;
+                if failed_ids.contains(&parent) {
+                    continue;
+                }
                 let (kind, owner) = (get_text(row, 1)?, get_text(row, 2)?);
                 // A kind that is not registered (yet): the sweep stays on record for a later call.
                 if self.kind(&kind).is_err() {
-                    skipped.push(parent);
+                    left += 1;
                     continue;
                 }
                 if self
@@ -64,8 +70,7 @@ impl ObjectHost {
                     .await
                     .is_err()
                 {
-                    skipped.push(parent);
-                    failed = true;
+                    failed_ids.push(parent);
                     self.count_failure(parent).await?;
                     continue;
                 }

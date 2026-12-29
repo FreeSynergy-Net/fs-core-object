@@ -90,7 +90,8 @@ async fn a_row_of_a_kind_not_registered_yet_stays_until_the_kind_is() {
     let h = host().await;
     let one = ids(1)[0];
     pending(&h, one, "Later").await;
-    h.resume_sweeps(T0 + 10).await.unwrap();
+    // The row stays on record and the answer says one row is left.
+    assert_eq!(h.resume_sweeps(T0 + 10).await.unwrap(), 1);
     assert_eq!(left(&h).await, vec![(one, 0)]);
     let later = kind(
         "Later",
@@ -105,15 +106,16 @@ async fn a_row_of_a_kind_not_registered_yet_stays_until_the_kind_is() {
 }
 
 #[tokio::test]
-async fn more_skipped_rows_than_a_page_do_not_hide_the_rows_behind_them() {
+async fn more_rows_of_an_unregistered_kind_than_any_cap_do_not_hide_the_row_behind_them() {
     let h = host().await;
-    let all = ids(71);
-    for id in &all[..70] {
+    let all = ids(601);
+    for id in &all[..600] {
         pending(&h, *id, "Never").await;
     }
-    pending(&h, all[70], "Group").await;
-    h.resume_sweeps(T0 + 100).await.unwrap();
+    pending(&h, all[600], "Group").await;
+    // The answer says 600 rows are left; the sweepable row behind them is done.
+    assert_eq!(h.resume_sweeps(T0 + 1000).await.unwrap(), 600);
     let rest = left(&h).await;
-    assert_eq!(rest.len(), 70);
-    assert!(rest.iter().all(|(id, _)| *id != all[70]));
+    assert_eq!(rest.len(), 600);
+    assert!(rest.iter().all(|(id, _)| *id != all[600]));
 }
