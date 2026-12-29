@@ -130,3 +130,41 @@ fn the_kit_row_passes_a_package_sheet_and_names_the_drift_of_a_repeated_key() {
         Err(ArchiveFault::EntryNotMember("ZipEntry".into()))
     );
 }
+
+#[test]
+fn the_kit_row_names_a_parent_field_a_name_that_is_not_unique_and_a_compare_key_that_is_not_exact()
+{
+    let mut open_parent = entry_kind();
+    open_parent.read_only.clear();
+    assert_eq!(
+        check_archive_package(&[archive_kind(), open_parent]),
+        Err(ArchiveFault::ParentField("ZipEntry".into()))
+    );
+    let mut wrong_target = entry_kind();
+    wrong_target.refs = vec![("archive".into(), "Elsewhere".into())];
+    assert_eq!(
+        check_archive_package(&[archive_kind(), wrong_target]),
+        Err(ArchiveFault::ParentField("ZipEntry".into()))
+    );
+    let mut optional_parent = entry_kind();
+    optional_parent.fields.retain(|f| f.name != "archive");
+    optional_parent
+        .fields
+        .push(FieldData::optional("archive", FieldType::Ref));
+    assert_eq!(
+        check_archive_package(&[archive_kind(), optional_parent]),
+        Err(ArchiveFault::ParentField("ZipEntry".into()))
+    );
+    let mut repeated = entry_kind();
+    repeated.member.as_mut().unwrap().unique_in_parent.clear();
+    assert_eq!(
+        check_archive_package(&[archive_kind(), repeated]),
+        Err(ArchiveFault::NameNotUnique("ZipEntry".into()))
+    );
+    let mut folded = entry_kind();
+    folded.member.as_mut().unwrap().compare_key = CompareKey::Case;
+    assert_eq!(
+        check_archive_package(&[archive_kind(), folded]),
+        Err(ArchiveFault::CompareKey("ZipEntry".into()))
+    );
+}
