@@ -166,6 +166,7 @@ async fn a_kind_that_offers_only_read_is_written_by_the_words_of_its_module_and_
         ],
     );
     key_kind.sets = vec![WordSet::Read];
+    key_kind.read_only = vec!["ended".into()];
     key_kind.word_written = vec!["ended".into()];
     let key = h
         .register_module("guarding", &[key_kind], &[], &[], 0)

@@ -46,6 +46,7 @@ pub fn guard_kinds() -> Vec<KindSource> {
             FieldData::optional("ended", FieldType::Int),
         ],
     );
+    decision.read_only = vec!["ended".into()];
     decision.word_written = vec!["ended".into()];
     let mut challenge = kind(
         "Challenge",
