@@ -127,3 +127,67 @@ async fn b5_stored_bytes_are_pinned_until_a_record_holds_them() {
     assert!(!h.release_content(&digest).await.unwrap());
     assert_eq!(h.content_references(&digest).await.unwrap(), 2);
 }
+
+#[tokio::test]
+async fn b6_the_purge_of_the_last_holder_removes_the_bytes_and_the_purge_of_one_of_two_keeps_them()
+{
+    let (host, memory) = file_host().await;
+    let h = &host;
+    let (first, digest) = make_file(h, 1, b"two holders").await;
+    let (second, _) = make_file(h, 1, b"two holders").await;
+    let v = me(1);
+    let g = v.write().unwrap();
+    for (record, bytes_left) in [(&first, 1_usize), (&second, 0)] {
+        let trashed = h
+            .delete("File", record.id, record.revision, &g, T0 + 1)
+            .await
+            .unwrap();
+        h.purge("File", record.id, trashed.revision, &g, T0 + 2)
+            .await
+            .unwrap();
+        assert_eq!(memory.0.lock().unwrap().len(), bytes_left);
+    }
+    assert_eq!(h.content_references(&digest).await.unwrap(), 0);
+}
+
+#[tokio::test]
+async fn b7_a_purge_while_a_store_of_the_same_bytes_is_on_its_way_to_a_record_keeps_the_bytes() {
+    let (host, memory) = file_host().await;
+    let h = &host;
+    let (first, digest) = make_file(h, 1, b"on its way").await;
+    let v = me(1);
+    let g = v.write().unwrap();
+    let measured = h
+        .store_content(&g, Cursor::new(b"on its way".to_vec()))
+        .await
+        .unwrap();
+    assert_eq!(measured.digest(), &digest);
+    let trashed = h
+        .delete("File", first.id, first.revision, &g, T0 + 1)
+        .await
+        .unwrap();
+    h.purge("File", first.id, trashed.revision, &g, T0 + 2)
+        .await
+        .unwrap();
+    // the pin of the new store keeps the bytes; the record that takes the store binds them
+    assert_eq!(memory.0.lock().unwrap().len(), 1);
+    h.create_with_content(
+        "File",
+        &[("title".to_owned(), "g".to_owned())],
+        &measured,
+        &g,
+        T0 + 3,
+    )
+    .await
+    .unwrap();
+    let sink = Shared::default();
+    h.content(
+        "File",
+        h.list("File", &v, None, 10).await.unwrap().records[0].id,
+        &v,
+        sink.clone(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(*sink.0.lock().unwrap(), b"on its way");
+}

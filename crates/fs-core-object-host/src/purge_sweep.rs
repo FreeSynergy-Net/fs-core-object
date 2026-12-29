@@ -130,8 +130,13 @@ impl ObjectHost {
             for row in &found {
                 let child = fs_objects::codec::get_id(row, 0)?;
                 match self.purge_unit(&follower, child, None, now).await {
+                    Ok(held) => {
+                        if let Some(digest) = held {
+                            let _ = self.release_content(&digest).await;
+                        }
+                    }
                     // Gone already (a racing resume purged it): done.
-                    Ok(_) | Err(Refusal::RecordUnseen) => {}
+                    Err(Refusal::RecordUnseen) => {}
                     Err(other) => return Err(other),
                 }
             }

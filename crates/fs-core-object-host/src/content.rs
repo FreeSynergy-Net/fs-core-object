@@ -37,10 +37,12 @@ pub(crate) struct Wired {
     /// cannot take them before the record that will hold them exists.
     pub(crate) pending:
         Arc<std::sync::Mutex<std::collections::HashMap<[u8; DIGEST_LEN], std::time::Instant>>>,
+    /// The one gate between a store that pins and seals bytes and a release that checks the pin and the references and then deletes: the two
+    /// never run at once, so a release cannot delete bytes that a store sealed after the release looked.
+    pub(crate) gate: Arc<tokio::sync::Mutex<()>>,
 }
 
 /// How long stored bytes stay pinned while no record holds them yet.
-#[cfg(test)]
 const PIN: std::time::Duration = std::time::Duration::from_secs(3600);
 
 impl ObjectHost {
@@ -58,6 +60,7 @@ impl ObjectHost {
             finder,
             ceiling: ceiling.clamp(CEILING_FLOOR, CEILING_TOP),
             pending: Arc::default(),
+            gate: Arc::default(),
         });
         self
     }
@@ -135,7 +138,6 @@ impl ObjectHost {
     }
 
     /// How many records (live or in the trash) of the kinds with content fields hold `digest`.
-    #[cfg(test)]
     pub(crate) async fn content_references(&self, digest: &Digest) -> Result<usize, Refusal> {
         let kinds: Vec<_> = self
             .kinds
@@ -186,10 +188,11 @@ impl ObjectHost {
     }
 
     /// Removes the bytes of `digest` from the store when no record refers to it any more (live or in the trash: the trash keeps the bytes).
-    /// The host decides, never a caller. The purge of a record calls it after the record row is gone.
-    #[cfg(test)]
+    /// The host decides, never a caller. The purge of a record calls it after the record row is gone. The pin check, the count and the
+    /// delete run under the gate that a store takes to pin and seal, so they are one step against a store of the same bytes.
     pub(crate) async fn release_content(&self, digest: &Digest) -> Result<bool, Refusal> {
         let wired = self.wired()?;
+        let _gate = wired.gate.lock().await;
         let pinned = wired
             .pending
             .lock()

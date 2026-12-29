@@ -82,7 +82,9 @@ pub(crate) fn stream_in<R: Read>(wired: &Wired, mut source: R) -> Result<Measure
     }
     let bytes: [u8; DIGEST_LEN] = hasher.finalize().into();
     let digest = Digest::from_bytes(bytes);
-    // pinned BEFORE the bytes are sealed: a release that counts no record while this store seals must find the pin
+    // pinned BEFORE the bytes are sealed, and both under the gate of the release: a release that counts no record while this store seals
+    // either runs before the pin (and the seal then writes the bytes again) or finds the pin
+    let _gate = wired.gate.blocking_lock();
     wired
         .pending
         .lock()
