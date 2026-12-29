@@ -13,6 +13,9 @@ fs-os-unix-peer = { git = "https://github.com/FreeSynergy-Net/fs-os-unix", rev =
 fs-packages-install-plan = { git = "https://github.com/FreeSynergy-Net/fs-module-packages", rev = "0b0f6eb8e50c24ce0db0e3f3e3a567bf981d9d6c" }
 # waits: stamp word, rows, landing + tag by C1
 fs-door-client = { git = "https://github.com/FreeSynergy-Net/fs-module-door", rev = "56340e890d7072c189615d0ed784e9cda5286294" }
+# waits: the registry index entry of the released v0.1.0 (tags exist, the Repository index has no row yet); drop when it is indexed
+fs-format-toml = { git = "https://github.com/FreeSynergy-Net/fs-format-toml", rev = "96e52608aed4545a5e0c278c0b758d295df6c769" }
+fs-object-shortcut = { git = "https://github.com/FreeSynergy-Net/fs-object-shortcut", rev = "c5ac1e7a73f57e9b2d65fe47eb2a9711e33b1bc0" }
 # waits: C8 landing + tag
 fs-object-language-tag = { git = "https://github.com/FreeSynergy-Net/fs-object-language-tag", rev = "2cc85c6bb946c27a2e6cbf3b6485195e7a1d4946" }
 
