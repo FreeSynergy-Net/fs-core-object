@@ -7,7 +7,7 @@
 //!
 //! Pattern: Specification as a query (the precedence is a condition of the SQL), with Keyset paging on (sort key, id).
 
-use fs_core_door_client::Verified;
+use fs_door_client::Verified;
 use fs_core_value::{ObjectId, PersonRef};
 use fs_objects::codec::{get_id, get_int, get_text, id_text, id_value, text};
 use fs_objects::read::Cursor;

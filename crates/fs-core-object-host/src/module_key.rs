@@ -9,7 +9,7 @@
 
 use std::fmt;
 
-use fs_core_door_client::WriteGrant;
+use fs_door_client::WriteGrant;
 use fs_core_value::ObjectId;
 
 use crate::item_batch_ops::{Apply, ItemOp};

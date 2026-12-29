@@ -4,7 +4,7 @@ mod extends_fixture;
 mod support;
 
 use extends_fixture::{given, kind};
-use fs_core_contract::Acting;
+use fs_connection_local_contract::Acting;
 use fs_core_object_host::{KindData, ObjectHost};
 use fs_objects::Store;
 use support::{As, call, me, run_call};

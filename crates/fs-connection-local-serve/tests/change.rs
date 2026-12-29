@@ -6,9 +6,9 @@ mod tasks;
 
 use capnp::message::ReaderOptions;
 use capnp::serialize;
-use fs_core_connector::{Answer, Handler};
-use fs_core_contract::Acting;
-use fs_core_contract::records_capnp::{page, write_result};
+use fs_connection_local::{Answer, Handler};
+use fs_connection_local_contract::Acting;
+use fs_connection_local_contract::records_capnp::{page, write_result};
 use support::call as caller;
 use tasks::{body, refused, serving, word};
 use tokio::runtime::Runtime;

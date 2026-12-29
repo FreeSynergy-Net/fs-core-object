@@ -2,7 +2,7 @@
 //!
 //! Pattern: Read through the one sight renderer ([`crate::sight::Seen`]).
 
-use fs_core_door_client::Verified;
+use fs_door_client::Verified;
 use fs_core_value::ObjectId;
 use fs_objects::codec::id_value;
 

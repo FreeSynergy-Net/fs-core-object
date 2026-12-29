@@ -63,7 +63,7 @@ const T0: i64 = 1_794_823_200_000;
 
 async fn made(
     h: &ObjectHost,
-    v: &fs_core_door_client::Verified,
+    v: &fs_door_client::Verified,
 ) -> (fs_core_object_host::Created, Vec<u8>) {
     let grant = v.write().unwrap();
     let bytes = png_bytes();

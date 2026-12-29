@@ -3,8 +3,8 @@
 //! Pattern: Adapter - a module word of the contract is dispatched to the host and the answer goes back.
 
 use fs_core_command::{Command, Mode, Target, decode};
-use fs_core_connector::{Answer, Handler};
-use fs_core_door_client::Verified;
+use fs_connection_local::{Answer, Handler};
+use fs_door_client::Verified;
 use fs_core_object_host::{ObjectHost, Refusal};
 use fs_objects::read::{Cursor, MAX_PAGE};
 use tokio::runtime::Handle;

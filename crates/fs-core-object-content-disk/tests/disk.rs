@@ -25,7 +25,7 @@ fn root() -> tempfile::TempDir {
 }
 
 fn open(dir: &tempfile::TempDir) -> DiskContent {
-    DiskContent::open(dir.path(), fs_core_os::this_node()).unwrap()
+    DiskContent::open(dir.path(), fs_os_unix_peer::this_node()).unwrap()
 }
 
 fn sha(bytes: &[u8]) -> Digest {
@@ -132,12 +132,12 @@ fn d6_a_root_that_is_no_private_folder_is_refused() {
     let file = dir.path().join("plain-file");
     std::fs::File::create(&file).unwrap();
     assert!(matches!(
-        DiskContent::open(&file, fs_core_os::this_node()),
+        DiskContent::open(&file, fs_os_unix_peer::this_node()),
         Err(OpenRefusal::Root(_))
     ));
     let gone = dir.path().join("not-made");
     assert!(matches!(
-        DiskContent::open(&gone, fs_core_os::this_node()),
+        DiskContent::open(&gone, fs_os_unix_peer::this_node()),
         Err(OpenRefusal::Root(_))
     ));
 }
@@ -182,7 +182,7 @@ fn d8_a_private_root_below_a_folder_others_can_write_is_refused() {
         assert!(status.success());
     }
     assert!(matches!(
-        DiskContent::open(&root, fs_core_os::this_node()),
+        DiskContent::open(&root, fs_os_unix_peer::this_node()),
         Err(OpenRefusal::Root(_))
     ));
 }

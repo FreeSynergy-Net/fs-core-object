@@ -12,7 +12,7 @@ use crate::group_tests::consent;
 use crate::module_unit_types::ModuleWrite;
 use crate::support::{call, me, person};
 use crate::{ModuleKey, ObjectHost};
-use fs_core_contract::Acting;
+use fs_connection_local_contract::Acting;
 use fs_core_value::ObjectId;
 use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, Sees, WordSet};
 use fs_objects::log::Kind;

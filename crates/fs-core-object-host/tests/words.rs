@@ -210,7 +210,7 @@ async fn a_derived_column_given_by_the_caller_is_refused_and_nothing_is_stored()
 #[tokio::test]
 // A run that a person started writes as its principal (tests/caller_run.rs); a run that an AI or a machine started is refused there.
 async fn the_host_itself_refuses_a_delegated_or_non_person_call() {
-    use fs_core_contract::Acting;
+    use fs_connection_local_contract::Acting;
     let h = host().await;
     let given = fields(&[("title", "x"), ("done", "0")]);
     for (acting, delegated, code) in [

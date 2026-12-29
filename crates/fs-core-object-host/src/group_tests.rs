@@ -7,7 +7,7 @@
 
 use crate::support::{call, me, person};
 use crate::{GroupSpec, KindData, ObjectHost};
-use fs_core_contract::Acting;
+use fs_connection_local_contract::Acting;
 use fs_core_value::{ObjectId, Reference};
 use fs_objects::codec::id_value;
 use fs_objects::spec::Logical::{Enum, Ref, Text};

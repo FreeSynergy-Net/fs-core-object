@@ -6,7 +6,7 @@
 mod items_fixture;
 mod support;
 
-use fs_core_contract::Acting;
+use fs_connection_local_contract::Acting;
 use fs_core_object_host::ObjectHost;
 use items_fixture::{T0, given, host};
 use support::{As, call, me, run_call};

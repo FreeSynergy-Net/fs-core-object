@@ -8,7 +8,7 @@
 use crate::group_managers_fixture::{T0, host, join, join_by, make, may, set, trash};
 use crate::support::{call, me};
 use crate::{GroupAt, ObjectHost};
-use fs_core_contract::Acting;
+use fs_connection_local_contract::Acting;
 use fs_core_value::ObjectId;
 
 async fn clear(h: &ObjectHost, n: u8, group: ObjectId) -> Result<u64, String> {

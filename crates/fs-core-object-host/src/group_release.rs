@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use fs_core_door_client::WriteGrant;
+use fs_door_client::WriteGrant;
 use fs_core_value::{BasicValue, ObjectId, PersonRef};
 use fs_objects::codec::{get_id, id_value};
 use fs_objects::log::FieldChange;

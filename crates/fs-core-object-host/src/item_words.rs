@@ -6,7 +6,7 @@
 //!
 //! Pattern: Unit of work over the store (the same spine as `update`); one small plan per word.
 
-use fs_core_door_client::WriteGrant;
+use fs_door_client::WriteGrant;
 use fs_core_value::{ObjectId, PersonRef};
 use fs_object::{OrderKey, Place};
 use fs_objects::log::Kind;

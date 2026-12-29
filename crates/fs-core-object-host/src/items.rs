@@ -13,7 +13,7 @@
 //!
 //! Pattern: Unit of work over the store (the same spine as `update`), keyset paging by (order key, id).
 
-use fs_core_door_client::Verified;
+use fs_door_client::Verified;
 use fs_core_value::{ObjectId, Revision};
 use fs_object::{OrderKey, Page, PageCursor, PageLimit};
 use fs_objects::codec::{get_int, id_value, text};

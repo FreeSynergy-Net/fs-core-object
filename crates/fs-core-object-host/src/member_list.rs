@@ -3,7 +3,7 @@
 //! Pattern: Keyset paging over (compare key, id); the folder is checked by the same walk as every write (a trashed or foreign folder is
 //! `record-unseen`, so everything below a trashed folder is hidden with it).
 
-use fs_core_door_client::Verified;
+use fs_door_client::Verified;
 use fs_core_value::{BasicValue, ObjectId};
 use fs_objects::codec::{get_id, get_int, get_text, id_value, text};
 use fs_objects::read::Cursor;

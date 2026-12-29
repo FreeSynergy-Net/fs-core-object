@@ -10,7 +10,7 @@
 //!
 //! Pattern: Capability (`ModuleKey`) over the one create path and the one update path (`create_trusted`, `update_trusted`).
 
-use fs_core_door_client::{Verified, WriteGrant};
+use fs_door_client::{Verified, WriteGrant};
 use fs_core_value::{ObjectId, PersonRef, Revision};
 use fs_objects::log::Kind;
 use fs_objects::{Need, Put};

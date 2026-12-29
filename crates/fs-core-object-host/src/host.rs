@@ -14,7 +14,7 @@ use crate::create_prepared::{Prepared, create_refusal};
 use crate::kind_data::KindData;
 use crate::parts::{self};
 use crate::{Refusal, caller};
-use fs_core_door_client::{Verified, WriteGrant};
+use fs_door_client::{Verified, WriteGrant};
 
 pub use crate::host_rows::{Created, RecordRow, RecordsPage};
 

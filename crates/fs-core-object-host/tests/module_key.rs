@@ -222,7 +222,7 @@ async fn a_kind_described_in_code_has_no_module_and_the_log_name_is_reserved() {
 #[tokio::test]
 async fn module_apply_is_a_persons_own_hand_a_run_is_refused_even_with_the_right_key() {
     let (h, key, d) = setup().await;
-    let run = support::run_call(3, fs_core_contract::Acting::Person, 1);
+    let run = support::run_call(3, fs_connection_local_contract::Acting::Person, 1);
     let r = h
         .module_apply(
             "Document",

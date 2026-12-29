@@ -2,7 +2,7 @@
 //!
 //! Pattern: Test over the real store with a kind that is a module's own.
 
-use fs_core_contract::Acting;
+use fs_connection_local_contract::Acting;
 use fs_objects::Store;
 
 use crate::module_key::ModuleKey;

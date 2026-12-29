@@ -7,7 +7,7 @@
 //!
 //! Pattern: Specification (the store's unique index decides, never read-then-write), Finder over the one sight rule of `get`.
 
-use fs_core_door_client::Verified;
+use fs_door_client::Verified;
 use fs_objects::codec::{get_id, text};
 
 use crate::kind_data::KindData;

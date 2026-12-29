@@ -3,7 +3,7 @@
 //!
 //! Pattern: Test over the real store with a kind that is a module's own (the sheet key for the computed column comes with the format).
 
-use fs_core_contract::Acting;
+use fs_connection_local_contract::Acting;
 use fs_objects::spec::Logical::{Ref, Text};
 use fs_objects::{Col, Domain, Step, Store, Table};
 

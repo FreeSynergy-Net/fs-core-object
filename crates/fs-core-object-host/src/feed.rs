@@ -15,7 +15,7 @@
 //!
 //! Pattern: Keyset paging over the activity id; sight as a condition of the query (never a filter after it).
 
-use fs_core_door_client::Verified;
+use fs_door_client::Verified;
 use fs_core_value::ObjectId;
 use fs_objects::codec::{get_id, get_int, get_opt_int, get_text, id_value, parse_id, text};
 use fs_objects::log::{FieldChange, changes_of};

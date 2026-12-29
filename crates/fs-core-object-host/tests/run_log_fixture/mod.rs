@@ -10,7 +10,7 @@
 
 use crate::items_fixture::{T0, given};
 use crate::support::{person, run_call, run_call_as};
-use fs_core_contract::Acting;
+use fs_connection_local_contract::Acting;
 use fs_core_object_host::{KindData, ModuleKey, ObjectHost, Refusal, RunLogSpec, StepRow};
 use fs_core_value::ObjectId;
 use fs_core_value::Reference;
@@ -157,7 +157,7 @@ pub async fn attempt(
     h: &ObjectHost,
     run: ObjectId,
     row: &StepRow,
-    who: fs_core_door_client::Verified,
+    who: fs_door_client::Verified,
     key: &ModuleKey,
 ) -> Result<(), String> {
     h.run_step_done(

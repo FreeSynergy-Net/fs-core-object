@@ -3,7 +3,7 @@
 //!
 //! Pattern: Batch of independent words (each name goes through `member_create`; the answer is one line per name, in the order given).
 
-use fs_core_door_client::WriteGrant;
+use fs_door_client::WriteGrant;
 use fs_core_value::ObjectId;
 use fs_objects::codec::{get_text, id_value, text};
 

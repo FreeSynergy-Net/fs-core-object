@@ -3,7 +3,7 @@
 //!
 //! Pattern: Unit of work on the listing group (the owner's act), the same spine as the person words.
 
-use fs_core_door_client::WriteGrant;
+use fs_door_client::WriteGrant;
 use fs_core_value::{BasicValue, ObjectId, Revision};
 use fs_objects::codec::{get_id, id_value};
 use fs_objects::log::{FieldChange, Kind};

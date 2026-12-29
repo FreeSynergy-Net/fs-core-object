@@ -10,7 +10,7 @@
 
 use std::collections::HashMap;
 
-use fs_core_door_client::WriteGrant;
+use fs_door_client::WriteGrant;
 
 use crate::module_key::ModuleKey;
 use crate::{Created, ObjectHost, Refusal, caller};

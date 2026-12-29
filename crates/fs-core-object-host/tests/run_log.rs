@@ -5,7 +5,7 @@ mod items_fixture;
 mod run_log_fixture;
 mod support;
 
-use fs_core_contract::Acting;
+use fs_connection_local_contract::Acting;
 use run_log_fixture::{attempt, begin, done, run_reference, runs, setup, step};
 use support::{call, me, run_call, run_call_as};
 

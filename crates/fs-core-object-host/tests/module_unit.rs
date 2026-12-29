@@ -3,7 +3,7 @@
 mod support;
 mod unit_fixture;
 
-use fs_core_contract::Acting;
+use fs_connection_local_contract::Acting;
 use fs_core_object_host::ModuleWrite;
 use fs_format_fsp::{FieldData, FieldType};
 use support::{As, call};

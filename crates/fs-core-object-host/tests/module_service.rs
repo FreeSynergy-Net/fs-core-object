@@ -6,7 +6,7 @@ mod items_fixture;
 mod run_log_fixture;
 mod support;
 
-use fs_core_contract::Acting;
+use fs_connection_local_contract::Acting;
 use fs_core_object_host::{KindData, Limits, ModuleKey, ObjectHost};
 use fs_format_fsp::{FieldData, FieldType, KindSource};
 use fs_objects::Store;

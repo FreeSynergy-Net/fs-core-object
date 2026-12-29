@@ -7,7 +7,7 @@
 //!
 //! Pattern: Unit of work (read, decide, write under the revision read, retry a bounded number of times).
 
-use fs_core_door_client::{Verified, WriteGrant};
+use fs_door_client::{Verified, WriteGrant};
 use fs_core_value::{ObjectId, PersonRef, Reference, Revision};
 use fs_objects::codec::{get_text, id_value, text};
 use fs_objects::log::{FieldChange, Kind};

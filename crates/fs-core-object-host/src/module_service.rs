@@ -9,7 +9,7 @@
 //!
 //! Pattern: Capability (`ModuleKey`) over the one create path (`prepare_create`) and the one update path (`update_trusted`).
 
-use fs_core_door_client::WriteGrant;
+use fs_door_client::WriteGrant;
 use fs_core_value::ObjectId;
 use fs_objects::log::FieldChange;
 use fs_objects::log_codec::LogValue;

@@ -5,7 +5,7 @@
 //!
 //! Pattern: Optimistic concurrency - read, decide, write under the value read, retry a bounded number of times.
 
-use fs_core_door_client::{Verified, WriteGrant};
+use fs_door_client::{Verified, WriteGrant};
 use fs_core_value::{BasicValue, ObjectId, PersonRef};
 
 use crate::extra::Extra;

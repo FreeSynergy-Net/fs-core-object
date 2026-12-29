@@ -2,7 +2,7 @@
 
 mod support;
 
-use fs_core_contract::Acting;
+use fs_connection_local_contract::Acting;
 use fs_core_object_host::{KindData, ObjectHost};
 use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, Sees, WordSet};
 use fs_objects::Store;

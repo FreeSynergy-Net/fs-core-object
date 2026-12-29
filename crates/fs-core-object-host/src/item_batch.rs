@@ -14,7 +14,7 @@
 //!
 //! Pattern: Unit of work over the store, as the single item words; Composite - a batch is a list of the same small plans.
 
-use fs_core_door_client::WriteGrant;
+use fs_door_client::WriteGrant;
 use fs_core_value::ObjectId;
 use fs_objects::log::{FieldChange, Kind};
 use fs_objects::{Need, Put, Require, Unit, put_and_log};

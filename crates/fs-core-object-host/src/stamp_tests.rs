@@ -3,7 +3,7 @@
 //!
 //! Pattern: Test over the real activity table.
 
-use fs_core_contract::Acting;
+use fs_connection_local_contract::Acting;
 use fs_objects::spec::Logical::{Ref, Text};
 use fs_objects::{Col, Domain, Step, Store, Table};
 
@@ -158,7 +158,7 @@ async fn the_module_create_log_names_the_module_the_seat_and_the_origin() {
 
 #[test]
 fn a_seat_that_is_its_own_principal_is_refused_by_the_host_itself() {
-    use fs_core_contract::{Stamp, StampParts};
+    use fs_connection_local_contract::{Stamp, StampParts};
     let who = |n: u8| {
         fs_core_value::Reference::parse(&format!("urn:uuid:01927f00-0000-7000-8000-0000000000a{n}"))
             .unwrap()

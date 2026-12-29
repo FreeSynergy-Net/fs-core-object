@@ -14,7 +14,7 @@
 
 use std::collections::BTreeSet;
 
-use fs_core_door_client::WriteGrant;
+use fs_door_client::WriteGrant;
 use fs_core_value::{BasicValue, ObjectId, PersonRef, Revision};
 use fs_objects::log::{FieldChange, Kind};
 use fs_objects::log_codec::LogValue;

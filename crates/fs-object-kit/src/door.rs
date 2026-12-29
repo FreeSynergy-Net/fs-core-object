@@ -6,11 +6,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ed25519_dalek::{Signer, SigningKey};
-use fs_core_connector::{ConnectionFacts, Signed};
-use fs_core_contract::canonical::{DOMAIN_TAG, encode};
-use fs_core_contract::names::HostName;
-use fs_core_contract::{Acting, ConnectionId, PeerFacts, Stamp, StampParts};
-use fs_core_door_client::{DoorClient, EPOCH_DOMAIN_TAG, SignedEpoch, Verified, epoch_bytes};
+use fs_connection_local::{ConnectionFacts, Signed};
+use fs_connection_local_contract::canonical::{DOMAIN_TAG, encode};
+use fs_connection_local_contract::names::HostName;
+use fs_connection_local_contract::{Acting, ConnectionId, PeerFacts, Stamp, StampParts};
+use fs_door_client::{DoorClient, EPOCH_DOMAIN_TAG, SignedEpoch, Verified, epoch_bytes};
 use fs_core_time::{BootId, Ticks, TicksSource};
 use fs_core_value::{CheckedName, Reference};
 

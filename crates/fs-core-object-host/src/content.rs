@@ -10,7 +10,7 @@
 use std::io::{Read, Write};
 use std::sync::Arc;
 
-use fs_core_door_client::WriteGrant;
+use fs_door_client::WriteGrant;
 use fs_core_value::{DIGEST_LEN, Digest};
 
 use crate::content_measure::{stream_in, stream_out};
@@ -93,7 +93,7 @@ impl ObjectHost {
         &self,
         kind: &str,
         id: fs_core_value::ObjectId,
-        call: &fs_core_door_client::Verified,
+        call: &fs_door_client::Verified,
         sink: W,
     ) -> Result<u64, Refusal> {
         let spec = self.kind(kind)?;
