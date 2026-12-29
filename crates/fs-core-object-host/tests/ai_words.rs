@@ -1,4 +1,4 @@
-//! The AI ceiling on the part words and the content words: items, the item words, the item batch, create_with_content and replace_content, per
+//! The AI ceiling on the part words and the content words: items, the item words, the item batch, `create_with_content` and `replace_content`, per
 //! ceiling (`No`, `Read`, `Write`), as the principal person of the AI seat.
 
 mod content_fixture;

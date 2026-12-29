@@ -13,10 +13,17 @@ use support::{call, me, run_call};
 
 const T0: i64 = 1_794_823_200_000;
 
-fn ceiling_kind(name: &str, ceiling: AiAccess) -> fs_format_fsp::KindSource {
-    let mut k = kind(name, &[], &[]);
+/// A kind that shares its records and holds a unique `email`: the unique key exists only on a shared kind.
+fn finder_kind(name: &str, ceiling: AiAccess) -> fs_format_fsp::KindSource {
+    let mut k = ceiling_kind(name, ceiling);
     k.fields.push(FieldData::optional("email", FieldType::Text));
     k.unique = vec!["email".into()];
+    k.sees = fs_format_fsp::Sees::Shared;
+    k
+}
+
+fn ceiling_kind(name: &str, ceiling: AiAccess) -> fs_format_fsp::KindSource {
+    let mut k = kind(name, &[], &[]);
     k.sets = vec![WordSet::Records, WordSet::Trash, WordSet::Read];
     k.ai_access = ceiling;
     k
@@ -32,6 +39,8 @@ async fn host() -> ObjectHost {
         ceiling_kind("Closed", AiAccess::No),
         ceiling_kind("Looking", AiAccess::Read),
         ceiling_kind("Working", AiAccess::Write),
+        finder_kind("Finder", AiAccess::No),
+        finder_kind("FinderRead", AiAccess::Read),
     ];
     h.register_module("ceilings", &kinds, &[], &[], T0)
         .await
@@ -48,7 +57,7 @@ async fn principal_record(h: &ObjectHost, kind: &str) -> fs_core_value::ObjectId
     let owner = me(8);
     h.create(
         kind,
-        &given(&[("title", "mine"), ("email", "a@b")]),
+        &given(&[("title", "mine")]),
         &owner.write().unwrap(),
         T0 + 1,
     )
@@ -78,13 +87,6 @@ async fn a_kind_without_a_ceiling_answers_an_ai_read_like_a_record_that_is_absen
         h.list("Closed", &ai, None, 10).await.unwrap_err().code(),
         "record-unseen"
     );
-    assert_eq!(
-        h.find_unique("Closed", "email", "a@b", &ai)
-            .await
-            .unwrap_err()
-            .code(),
-        "record-unseen"
-    );
     let grant = ai.write().unwrap();
     let made = h
         .create("Closed", &given(&[("title", "x")]), &grant, T0 + 2)
@@ -110,18 +112,12 @@ async fn a_read_ceiling_lets_an_ai_read_what_its_principal_sees_and_refuses_ever
             .len(),
         1
     );
-    assert!(
-        h.find_unique("Looking", "email", "a@b", &ai)
-            .await
-            .unwrap()
-            .is_some()
-    );
     // Another person's record stays unseen: the ceiling never widens the sight of the principal.
     let other = me(7);
     let foreign = h
         .create(
             "Looking",
-            &given(&[("title", "theirs"), ("email", "c@d")]),
+            &given(&[("title", "theirs")]),
             &other.write().unwrap(),
             T0 + 2,
         )
@@ -241,4 +237,40 @@ async fn a_run_that_an_ai_started_is_held_to_the_ceiling_and_a_run_of_a_person_i
     );
     let person_run = run_call(3, Acting::Person, 8);
     assert!(h.get("Closed", closed, &person_run).await.is_ok());
+}
+
+#[tokio::test]
+async fn find_unique_answers_a_barred_ai_like_a_value_nobody_holds_and_a_reading_ai_what_its_principal_sees()
+ {
+    let h = host().await;
+    for kind in ["Finder", "FinderRead"] {
+        let owner = me(8);
+        h.create(
+            kind,
+            &given(&[("title", "mine"), ("email", "a@b")]),
+            &owner.write().unwrap(),
+            T0 + 1,
+        )
+        .await
+        .unwrap();
+    }
+    let ai = ai();
+    assert!(
+        h.find_unique("Finder", "email", "a@b", &ai)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        h.find_unique("Finder", "email", "x@y", &ai)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        h.find_unique("FinderRead", "email", "a@b", &ai)
+            .await
+            .unwrap()
+            .is_some()
+    );
 }
