@@ -80,15 +80,19 @@ async fn only_a_persons_own_hand_exports_and_a_kind_without_a_list_is_refused() 
     let ai = call(3, Acting::Ai, None, true);
     let machine = call(3, Acting::Machine, None, true);
     let delegated = call(3, Acting::Ai, Some(8), true);
-    let run = run_call(3, Acting::Person, 8);
+    let ai_run = run_call(3, Acting::Ai, 8);
     for (who, code) in [
         (&ai, "actor-not-a-person"),
         (&machine, "actor-not-a-person"),
         (&delegated, "delegated-not-served"),
-        (&run, "actor-not-a-person"),
+        (&ai_run, "actor-not-a-person"),
     ] {
         let r = h.list_owned("Shared", who, None, 10).await;
         assert_eq!(r.unwrap_err().code(), code);
     }
     assert!(h.list_owned("Mute", &me(8), None, 10).await.is_err());
+    // A run that a person started reads the principal's own records (the export is a workflow).
+    let person_run = run_call(3, Acting::Person, 8);
+    let page = h.list_owned("Shared", &person_run, None, 10).await.unwrap();
+    assert_eq!(page.records.len(), 1);
 }

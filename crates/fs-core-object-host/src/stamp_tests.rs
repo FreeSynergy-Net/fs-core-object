@@ -229,3 +229,28 @@ async fn the_log_of_an_ai_write_names_the_ai_and_its_way() {
         "{logged:?}"
     );
 }
+
+#[tokio::test]
+async fn the_log_of_a_run_that_an_ai_started_names_the_ai_and_the_run() {
+    let store = Store::open(":memory:", 0).await.unwrap();
+    store.register_domain(&DOMAIN, 0).await.unwrap();
+    let mut note = KindData::new("Note", &NOTE, "title");
+    note.ai_access = fs_format_fsp::AiAccess::Write;
+    let h = ObjectHost::new(store, vec![note]).unwrap();
+    let run = run_call(3, Acting::Ai, 8);
+    h.create(
+        "Note",
+        &[("title".to_owned(), "by an ai run".to_owned())],
+        &run.write().unwrap(),
+        T0,
+    )
+    .await
+    .unwrap();
+    let logged = contexts(&h).await;
+    assert_eq!(logged.len(), 1);
+    let context = logged[0].as_deref().unwrap_or_default();
+    assert!(
+        context.starts_with("ai:") && context.contains(" run:"),
+        "{logged:?}"
+    );
+}
