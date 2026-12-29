@@ -39,6 +39,11 @@ impl ObjectHost {
                     continue;
                 }
                 let (kind, owner) = (get_text(row, 1)?, get_text(row, 2)?);
+                // A kind that is not registered (yet): the sweep stays on record for a later call.
+                if self.kind(&kind).is_err() {
+                    skipped.push(parent);
+                    continue;
+                }
                 if self
                     .sweep_followers(&kind, parent, &owner, now)
                     .await
@@ -60,11 +65,7 @@ impl ObjectHost {
                 progressed = true;
             }
             if !progressed {
-                return if skipped.is_empty() {
-                    Ok(())
-                } else {
-                    Err(Refusal::Unavailable)
-                };
+                return Ok(());
             }
         }
     }
