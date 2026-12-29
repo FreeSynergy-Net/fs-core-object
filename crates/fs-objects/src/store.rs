@@ -76,7 +76,9 @@ impl Store {
         self.commits.subscribe()
     }
 
-    pub(super) fn committed(&self) {
+    /// Tells the subscribers that a transaction opened with [`Store::begin`] was committed (a caller that writes through its own
+    /// transaction calls it after a successful `finish`).
+    pub fn committed(&self) {
         self.commits.send_modify(|n| *n += 1);
     }
 
