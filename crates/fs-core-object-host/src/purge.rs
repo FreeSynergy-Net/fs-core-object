@@ -42,6 +42,7 @@ const SWEEP: Table = Table {
         Col::req("id", Ref),
         Col::req("kind", Text),
         Col::req("owner", Text),
+        Col::opt("failed", Int),
     ],
     constraints: &["PRIMARY KEY (id)"],
     indexes: &[],
@@ -88,12 +89,10 @@ impl ObjectHost {
         }
         let actor = caller::person(grant.call())?;
         self.tombstone_tables(now).await?;
-        let owner = actor.id.canonical();
         // The bytes of a content record are NOT released here: a release needs one lock per digest shared with the stores that seal the
         // same bytes (a card); until then the blob stays.
         self.purge_unit(&spec, id, Some((expect, &actor)), now)
             .await?;
-        let _ = owner;
         // The purge is committed: a failing sweep never turns it into an error. The pending record stays and the next sweep finishes it.
         let _ = self.resume_sweeps(now).await;
         Ok(())
@@ -178,7 +177,7 @@ impl ObjectHost {
             )
             .await?;
             c.exec(
-                "INSERT INTO fs_tombstone_sweep (id, kind, owner) VALUES (?, ?, ?) ON CONFLICT (id) DO NOTHING",
+                "INSERT INTO fs_tombstone_sweep (id, kind, owner, failed) VALUES (?, ?, ?, 0) ON CONFLICT (id) DO NOTHING",
                 vec![id_value(id), text(&spec.kind), text(&owner)],
             )
             .await?;

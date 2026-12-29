@@ -11,41 +11,76 @@ use crate::{ObjectHost, Refusal};
 
 impl ObjectHost {
     /// Finishes every sweep on record: the followers owned by the purged record's owner are purged, each in a unit of its own (which records
-    /// its own sweep), and the record of the sweep is removed when none is left. Call it when the host starts, and after a failed sweep; a
-    /// purge calls it itself. A follower that is gone is not found, so a repeat does nothing.
+    /// its own sweep), and the record of the sweep is removed when none is left. The pending rows are taken in order of their failures, then
+    /// of their id; a row that fails is counted and SKIPPED for the rest of the call, so one stuck row never blocks the others. A follower that
+    /// is gone (or already purged by a racing resume) is done, so a repeat does nothing.
+    ///
+    /// Call it when the host starts, AFTER every kind of every module is registered (a sweep that runs before its follower kinds exist finds
+    /// no follower and removes the record of the sweep), and after a failed sweep; a purge calls it itself.
     ///
     /// # Errors
-    /// [`Refusal::Unavailable`] when the store refuses; what is left stays on record for the next call.
+    /// [`Refusal::Unavailable`] when the store refuses or a row kept failing; what is left stays on record for the next call.
     pub async fn resume_sweeps(&self, now: i64) -> Result<(), Refusal> {
         self.tombstone_tables(now).await?;
+        let mut skipped: Vec<ObjectId> = Vec::new();
         loop {
             let pending = {
                 let c = self.store.read().await;
                 c.query(
-                    "SELECT id, kind, owner FROM fs_tombstone_sweep LIMIT 1",
+                    "SELECT id, kind, owner FROM fs_tombstone_sweep ORDER BY failed, id LIMIT 64",
                     Vec::new(),
                 )
                 .await?
             };
-            let Some(row) = pending.first() else {
-                return Ok(());
-            };
-            let (parent, kind, owner) = (
-                fs_objects::codec::get_id(row, 0)?,
-                get_text(row, 1)?,
-                get_text(row, 2)?,
-            );
-            self.sweep_followers(&kind, parent, &owner, now).await?;
-            let c = self.store.begin().await?;
-            let done = c
-                .exec(
-                    "DELETE FROM fs_tombstone_sweep WHERE id = ?",
-                    vec![id_value(parent)],
-                )
-                .await
-                .map(|_| ());
-            c.finish(done).await?;
+            let mut progressed = false;
+            for row in &pending {
+                let parent = fs_objects::codec::get_id(row, 0)?;
+                if skipped.contains(&parent) {
+                    continue;
+                }
+                let (kind, owner) = (get_text(row, 1)?, get_text(row, 2)?);
+                if self
+                    .sweep_followers(&kind, parent, &owner, now)
+                    .await
+                    .is_err()
+                {
+                    skipped.push(parent);
+                    self.count_failure(parent).await?;
+                    continue;
+                }
+                let c = self.store.begin().await?;
+                let done = c
+                    .exec(
+                        "DELETE FROM fs_tombstone_sweep WHERE id = ?",
+                        vec![id_value(parent)],
+                    )
+                    .await
+                    .map(|_| ());
+                c.finish(done).await?;
+                progressed = true;
+            }
+            if !progressed {
+                return if skipped.is_empty() {
+                    Ok(())
+                } else {
+                    Err(Refusal::Unavailable)
+                };
+            }
         }
+    }
+
+    /// Counts one failure on the pending row of `parent` (the rows that failed least come first next time).
+    async fn count_failure(&self, parent: ObjectId) -> Result<(), Refusal> {
+        let c = self.store.begin().await?;
+        let counted = c
+            .exec(
+                "UPDATE fs_tombstone_sweep SET failed = failed + 1 WHERE id = ?",
+                vec![id_value(parent)],
+            )
+            .await
+            .map(|_| ());
+        c.finish(counted).await?;
+        Ok(())
     }
 
     /// Purges the followers of `parent` (a purged object of kind `kind`) that `owner` owns, each in a unit of its own.
@@ -78,7 +113,11 @@ impl ObjectHost {
             };
             for row in &found {
                 let child = fs_objects::codec::get_id(row, 0)?;
-                self.purge_unit(&follower, child, None, now).await?;
+                match self.purge_unit(&follower, child, None, now).await {
+                    // Gone already (a racing resume purged it): done.
+                    Ok(_) | Err(Refusal::RecordUnseen) => {}
+                    Err(other) => return Err(other),
+                }
             }
         }
         Ok(())
