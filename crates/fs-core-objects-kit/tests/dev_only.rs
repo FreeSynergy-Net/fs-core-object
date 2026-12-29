@@ -49,7 +49,10 @@ fn no_crate_lists_the_kit_outside_its_dev_dependencies() {
 
 #[test]
 fn the_check_sees_the_three_forms() {
-    assert_eq!(offences("[dependencies]\nfs-core-objects-kit = \"1\"\n").len(), 1);
+    assert_eq!(
+        offences("[dependencies]\nfs-core-objects-kit = \"1\"\n").len(),
+        1
+    );
     assert_eq!(
         offences("[dependencies.fs-core-objects-kit]\nversion = \"1\"\n").len(),
         1
