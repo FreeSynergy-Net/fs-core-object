@@ -174,7 +174,7 @@ async fn require(c: &Conn<'_>, r: &Require<'_>) -> Result<()> {
                 field: r.field.clone(),
             });
         }
-        sql.push_str(&format!(" AND ({})", alternatives.join(" OR ")));
+        sql = format!("{sql} AND ({})", alternatives.join(" OR "));
     }
     if c.query(&sql, params).await?.is_empty() {
         return Err(Error::Required {
