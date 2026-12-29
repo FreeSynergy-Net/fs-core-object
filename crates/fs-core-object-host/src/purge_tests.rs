@@ -1,0 +1,96 @@
+//! The follower sweep of a purge is on record and resumes: a purge that is committed but whose sweep did not run leaves the followers
+//! swept by the next `resume_sweeps`, and a second resume finds nothing.
+
+use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, Sees, WordSet};
+use fs_objects::Store;
+
+use crate::support::me;
+use crate::{KindData, ObjectHost};
+
+const T0: i64 = 1_794_823_200_000;
+
+fn kind(name: &str, fields: Vec<FieldData>, sees: Sees) -> KindSource {
+    KindSource {
+        kind: name.into(),
+        key: String::new(),
+        version: 1,
+        title: "title".into(),
+        label: None,
+        fields,
+        parts: vec![],
+        refs: vec![],
+        read_only: vec![],
+        sees,
+        sets: vec![WordSet::Records, WordSet::Trash, WordSet::Read],
+        ai_access: AiAccess::No,
+        extends: vec![],
+        forms: vec![],
+        member: None,
+        ordered_in: None,
+        word_written: vec![],
+        computed: vec![],
+        one_per_owner: false,
+        on_gone: vec![],
+        follows: None,
+        unique: Vec::new(),
+    }
+}
+
+fn row(title: &str) -> Vec<(String, String)> {
+    vec![("title".to_owned(), title.to_owned())]
+}
+
+#[tokio::test]
+async fn a_sweep_left_on_record_by_a_committed_purge_is_finished_by_the_next_resume() {
+    let h = ObjectHost::new(
+        Store::open(":memory:", 0).await.unwrap(),
+        Vec::<KindData>::new(),
+    )
+    .unwrap();
+    let group = kind(
+        "Group",
+        vec![FieldData::required("title", FieldType::Text)],
+        Sees::Shared,
+    );
+    let mut member = kind(
+        "Membership",
+        vec![
+            FieldData::required("title", FieldType::Text),
+            FieldData::required("parent", FieldType::Ref),
+        ],
+        Sees::Owner,
+    );
+    member.refs = vec![("parent".into(), "Group".into())];
+    member.read_only = vec!["parent".into()];
+    member.word_written = vec!["parent".into()];
+    member.follows = Some("parent".into());
+    let key = h
+        .register_module("groups", &[group, member], &[], &[], 0)
+        .await
+        .unwrap();
+    let mine = me(1);
+    let g = mine.write().unwrap();
+    let made = h.create("Group", &row("g"), &g, T0).await.unwrap();
+    let mut given = row("m");
+    given.push(("parent".to_owned(), made.id.to_string()));
+    let follower = h
+        .module_write_create("Membership", &key, &given, &g, T0 + 1)
+        .await
+        .unwrap();
+    let trashed = h
+        .delete("Group", made.id, made.revision, &g, T0 + 2)
+        .await
+        .unwrap();
+    // The purge commits; the process "dies" before the sweep: only the unit runs.
+    h.tombstone_tables(T0 + 3).await.unwrap();
+    let spec = h.kind("Group").unwrap();
+    let actor = crate::caller::person(&mine).unwrap();
+    h.purge_unit(&spec, made.id, Some((trashed.revision, &actor)), T0 + 3)
+        .await
+        .unwrap();
+    assert!(h.purged(follower.id).await.unwrap().is_none());
+    // The next start finishes it, and a second resume finds nothing to do.
+    h.resume_sweeps(T0 + 4).await.unwrap();
+    assert!(h.purged(follower.id).await.unwrap().is_some());
+    h.resume_sweeps(T0 + 5).await.unwrap();
+}

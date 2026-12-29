@@ -87,6 +87,9 @@ mod part_append;
 mod part_rules;
 mod parts;
 mod purge;
+mod purge_sweep;
+#[cfg(test)]
+mod purge_tests;
 mod rank;
 mod record_by_name;
 mod record_get;

@@ -34,11 +34,24 @@ const TOMBSTONE: Table = Table {
     indexes: &[],
 };
 
+/// The sweeps still to run: one row per purged object whose followers are not all purged yet, written IN the unit of the purge, so a crash
+/// after the commit leaves the work on record.
+const SWEEP: Table = Table {
+    name: "fs_tombstone_sweep",
+    cols: &[
+        Col::req("id", Ref),
+        Col::req("kind", Text),
+        Col::req("owner", Text),
+    ],
+    constraints: &["PRIMARY KEY (id)"],
+    indexes: &[],
+};
+
 static DOMAIN: Domain = Domain::new(
     "fs_tombstone",
-    "the ids of purged objects: kind, time and owner only",
-    &[TOMBSTONE],
-    &[Step::Create(&[TOMBSTONE])],
+    "the ids of purged objects (kind, time, owner) and the sweeps of their followers still to run",
+    &[TOMBSTONE, SWEEP],
+    &[Step::Create(&[TOMBSTONE, SWEEP])],
 );
 
 /// What a tombstone says of a purged object.
@@ -80,7 +93,9 @@ impl ObjectHost {
         // same bytes (a card); until then the blob stays.
         self.purge_unit(&spec, id, Some((expect, &actor)), now)
             .await?;
-        self.purge_followers(&spec, id, &owner, now).await?;
+        let _ = owner;
+        // The purge is committed: a failing sweep never turns it into an error. The pending record stays and the next sweep finishes it.
+        let _ = self.resume_sweeps(now).await;
         Ok(())
     }
 
@@ -109,7 +124,7 @@ impl ObjectHost {
             .map_err(|_: fs_objects::Error| Refusal::Unavailable)
     }
 
-    async fn tombstone_tables(&self, now: i64) -> Result<(), Refusal> {
+    pub(crate) async fn tombstone_tables(&self, now: i64) -> Result<(), Refusal> {
         self.tombstone_tables
             .get_or_try_init(|| async {
                 self.store
@@ -123,7 +138,7 @@ impl ObjectHost {
 
     /// The one transaction of a purge. `check` = the revision and the owner the caller named (a follower of a purged record is swept without
     /// them). Answers the digest of the content the record held, if any (not released yet, see `purge`).
-    async fn purge_unit(
+    pub(crate) async fn purge_unit(
         &self,
         spec: &KindData,
         id: ObjectId,
@@ -160,6 +175,11 @@ impl ObjectHost {
                 "INSERT INTO fs_tombstone_object (id, kind, purged, owner) VALUES (?, ?, ?, ?) \
                  ON CONFLICT (id) DO NOTHING",
                 vec![id_value(id), text(&spec.kind), int(now), text(&owner)],
+            )
+            .await?;
+            c.exec(
+                "INSERT INTO fs_tombstone_sweep (id, kind, owner) VALUES (?, ?, ?) ON CONFLICT (id) DO NOTHING",
+                vec![id_value(id), text(&spec.kind), text(&owner)],
             )
             .await?;
             fs_objects::log::purge_log(&c, id).await?;
@@ -206,43 +226,5 @@ impl ObjectHost {
             .first()
             .and_then(|r| get_text(r, 0).ok())
             .and_then(|t| Digest::parse(&t).ok()))
-    }
-
-    /// Purges every record that follows `parent` (of `spec`), each in a unit of its own, then theirs. A follower that is gone is not found,
-    /// so a repeat does nothing.
-    async fn purge_followers(
-        &self,
-        spec: &KindData,
-        parent: ObjectId,
-        owner: &str,
-        now: i64,
-    ) -> Result<(), Refusal> {
-        let followers: Vec<std::sync::Arc<KindData>> = self
-            .kinds
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .iter()
-            .filter(|k| k.follows.as_ref().is_some_and(|f| f.parent == spec.kind))
-            .cloned()
-            .collect();
-        for follower in followers {
-            let Some(rule) = &follower.follows else {
-                continue;
-            };
-            let sql = format!(
-                "SELECT f.object FROM {} f JOIN objects o ON o.id = f.object WHERE f.{} = ? AND o.attributed_to_id = ?",
-                follower.table.name, rule.column
-            );
-            let found = {
-                let c = self.store.read().await;
-                c.query(&sql, vec![id_value(parent), text(owner)]).await?
-            };
-            for row in &found {
-                let child = fs_objects::codec::get_id(row, 0)?;
-                Box::pin(self.purge_unit(&follower, child, None, now)).await?;
-                Box::pin(self.purge_followers(&follower, child, owner, now)).await?;
-            }
-        }
-        Ok(())
     }
 }
