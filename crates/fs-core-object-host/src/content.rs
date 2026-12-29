@@ -221,8 +221,8 @@ impl ObjectHost {
         grant: &WriteGrant<'_>,
         now: i64,
     ) -> Result<crate::Created, Refusal> {
-        let actor = caller::person_or_run(grant.call())?;
         let spec = self.kind(kind)?;
+        let actor = spec.writer(grant.call())?;
         let names = spec
             .content_fields
             .clone()
