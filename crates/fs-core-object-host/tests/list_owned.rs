@@ -74,7 +74,7 @@ async fn list_owned_pages_in_name_order_and_an_empty_kind_answers_an_empty_page(
 }
 
 #[tokio::test]
-async fn only_a_persons_own_hand_exports_and_a_kind_without_a_list_is_refused() {
+async fn only_a_persons_own_hand_exports_and_a_kind_without_a_list_is_exported_all_the_same() {
     let h = host().await;
     make(&h, "Shared", 8, "mine", T0 + 1).await;
     let ai = call(3, Acting::Ai, None, true);
@@ -90,7 +90,9 @@ async fn only_a_persons_own_hand_exports_and_a_kind_without_a_list_is_refused() 
         let r = h.list_owned("Shared", who, None, 10).await;
         assert_eq!(r.unwrap_err().code(), code);
     }
-    assert!(h.list_owned("Mute", &me(8), None, 10).await.is_err());
+    // The export is the person's own right: a kind that offers no word at all lists their own records for them.
+    let mute = h.list_owned("Mute", &me(8), None, 10).await.unwrap();
+    assert_eq!(mute.records.len(), 0);
     // A run that a person started reads the principal's own records (the export is a workflow).
     let person_run = run_call(3, Acting::Person, 8);
     let page = h.list_owned("Shared", &person_run, None, 10).await.unwrap();
