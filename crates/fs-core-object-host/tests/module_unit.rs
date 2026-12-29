@@ -263,3 +263,49 @@ async fn the_owned_read_shows_only_the_principals_records_also_of_a_shared_kind(
     let r = h.module_list_owned("Notice", &wrong, &mine, None, 10).await;
     assert_eq!(r.unwrap_err().code(), "module-key-wrong");
 }
+
+#[tokio::test]
+async fn a_read_guard_refuses_the_whole_unit_when_the_record_moved_or_is_gone() {
+    let (h, key) = setup().await;
+    let seat = call(3, Acting::Machine, None, true);
+    let g = seat.write().unwrap();
+    let stay = h
+        .module_unit(&key, &[decision("stay")], &g, T0)
+        .await
+        .unwrap();
+    let guard = |expect: u64| ModuleWrite::Guard {
+        kind: "Decision".into(),
+        id: stay[0].id,
+        expect,
+    };
+    // The guard holds: the other write is stored.
+    h.module_unit(
+        &key,
+        &[guard(stay[0].revision), decision("sent")],
+        &g,
+        T0 + 1,
+    )
+    .await
+    .unwrap();
+    // The stay is closed (moves its revision): the same decision is refused, nothing is stored.
+    let end = ModuleWrite::Update {
+        kind: "Decision".into(),
+        id: stay[0].id,
+        expect: stay[0].revision,
+        fields: fields(&[("ended", "9")]),
+    };
+    h.module_unit(&key, &[end], &g, T0 + 2).await.unwrap();
+    let r = h
+        .module_unit(
+            &key,
+            &[guard(stay[0].revision), decision("late")],
+            &g,
+            T0 + 3,
+        )
+        .await;
+    assert_eq!(r.unwrap_err().code(), "guard-failed");
+    assert_eq!(count(&h, "Decision").await, 2);
+    // A guard alone writes nothing and is refused as an empty unit.
+    let r = h.module_unit(&key, &[guard(1)], &g, T0 + 4).await;
+    assert_eq!(r.unwrap_err().code(), "unit-too-big");
+}

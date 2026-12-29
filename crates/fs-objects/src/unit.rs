@@ -90,6 +90,8 @@ pub struct Require<'a> {
     /// A reference to an abstract base accepts several kinds: when this is not empty the object must be of ONE of these kinds (and `kind`
     /// is not asked); each entry says whether `owner` must own an object of that kind (`true`) or anyone may refer to it (`false`).
     pub any_of: Vec<(String, bool)>,
+    /// When set, the object must still be at exactly this revision (a read-guard: the record the caller decided on has not moved since).
+    pub revision: Option<Revision>,
 }
 
 /// A value the unit read earlier and still relies on, checked INSIDE the transaction before anything is written: the integer `column`
@@ -175,6 +177,10 @@ async fn require(c: &Conn<'_>, r: &Require<'_>) -> Result<()> {
             });
         }
         sql = format!("{sql} AND ({})", alternatives.join(" OR "));
+    }
+    if let Some(revision) = r.revision {
+        sql.push_str(" AND o.rev = ?");
+        params.push(Value::Integer(i64::try_from(revision.number()).unwrap_or(-1)));
     }
     if c.query(&sql, params).await?.is_empty() {
         return Err(Error::Required {

@@ -122,6 +122,7 @@ pub(crate) async fn join_by(
             need: Need::Live,
             owner: None,
             any_of: Vec::new(),
+            revision: None,
         }],
         readings: Vec::new(),
         removes: Vec::new(),

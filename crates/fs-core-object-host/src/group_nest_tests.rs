@@ -130,6 +130,7 @@ pub(crate) async fn approve_as(
             need: Need::Live,
             owner: None,
             any_of: Vec::new(),
+            revision: None,
         }],
         readings: Vec::new(),
         removes: Vec::new(),

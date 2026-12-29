@@ -66,6 +66,9 @@ pub enum Refusal {
     ValueTaken(String),
     /// A bulk create carries no row, too many rows or too many bytes.
     CreateManyTooBig,
+    /// A read-guard of a `module_unit` failed: the record is not live, not the principal's, of another kind or has moved since it was read
+    /// (one code for all of them: no oracle).
+    GuardFailed,
     /// A `module_unit` carries no write or more writes than `Limits::max_unit_writes`.
     UnitTooBig,
     /// Writers kept taking the same place in one container, more often than the retry bound allows.

@@ -108,6 +108,7 @@ impl ObjectHost {
                 need: Need::Live,
                 owner: Some(&actor),
                 any_of: Vec::new(),
+                revision: None,
             }];
             if let Some((m, _)) = set {
                 requires.push(Require {
@@ -117,6 +118,7 @@ impl ObjectHost {
                     need: Need::Live,
                     owner: None,
                     any_of: Vec::new(),
+                    revision: None,
                 });
             }
             let unit = Unit {

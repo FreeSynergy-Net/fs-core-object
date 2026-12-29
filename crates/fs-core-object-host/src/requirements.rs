@@ -62,6 +62,7 @@ impl ObjectHost {
                 kind: &declared.target,
                 owner: (!shared && !copy_base).then_some(actor),
                 any_of,
+                revision: None,
             });
         }
         Ok(out)

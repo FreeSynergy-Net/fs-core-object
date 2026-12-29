@@ -64,6 +64,7 @@ fn want<'a>(
         kind,
         owner,
         any_of: Vec::new(),
+        revision: None,
     }
 }
 

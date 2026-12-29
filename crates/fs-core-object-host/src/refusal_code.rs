@@ -44,6 +44,7 @@ impl Refusal {
             Self::ModuleKeyWrong => "module-key-wrong",
             Self::ModuleCreateCeiling => "module-create-ceiling",
             Self::CreateManyTooBig => "create-many-too-big",
+            Self::GuardFailed => "guard-failed",
             Self::UnitTooBig => "unit-too-big",
             Self::ValueTaken(_) => "value-taken",
             Self::UniqueNotShared(_) => "unique-not-shared",

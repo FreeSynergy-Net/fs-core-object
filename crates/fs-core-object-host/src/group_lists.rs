@@ -109,6 +109,7 @@ impl ObjectHost {
                     need: Need::Live,
                     owner: Some(&actor),
                     any_of: Vec::new(),
+                    revision: None,
                 }],
                 readings: Vec::new(),
                 removes,

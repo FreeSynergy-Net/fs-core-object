@@ -99,6 +99,7 @@ impl ObjectHost {
                 need: Need::Live,
                 owner: owned,
                 any_of: Vec::new(),
+                revision: None,
             }],
             readings,
             removes,
