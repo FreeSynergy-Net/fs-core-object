@@ -24,7 +24,7 @@ use crate::change_rows::{all_columns, rank_of};
 use crate::host::kebab;
 use crate::kind_data::KindData;
 use crate::parts::PartSpec;
-use crate::{ObjectHost, Refusal, caller, fields};
+use crate::{ObjectHost, Refusal, fields};
 
 /// One part of a container as the words show it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -222,7 +222,7 @@ impl ObjectHost {
     ) -> Result<Page<Item>, Refusal> {
         let spec = self.kind(kind)?;
         spec.offers("items")?;
-        let who = caller::person_or_run(call)?;
+        let who = spec.reader(call)?;
         let part = part_of(&spec, part)?;
         if after.is_some_and(|a| a.container() != container) {
             return Err(fs_object::ContainerError::BadCursor.into());
