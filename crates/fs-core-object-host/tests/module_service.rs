@@ -11,7 +11,7 @@ use fs_core_object_host::{KindData, Limits, ModuleKey, ObjectHost};
 use fs_format_fsp::{FieldData, FieldType, KindSource};
 use fs_objects::Store;
 use items_fixture::{T0, document, given};
-use support::{As, call, me, run_call};
+use support::{call, me, run_call};
 
 fn notes() -> KindSource {
     let mut k = document(10);
