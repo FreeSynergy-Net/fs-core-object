@@ -63,10 +63,10 @@ impl ObjectHost {
     /// The live records of `kind` that the person of `call` owns, in name order, `limit` at most, after `after`: a kind that shares its
     /// records lists only the caller's own here (what others made and the caller may see is not theirs to export). A person or a run that a
     /// person started (the export is a workflow of the person's own, reading only their own data): an AI seat, a run an AI or a machine
-    /// started, a machine and a delegated stamp are refused, whatever the ceiling of the kind. The kind must offer `list`.
+    /// started, a machine and a delegated stamp are refused, whatever the ceiling of the kind.  Every kind whose records carry an owner is exportable by its owner: the export is the person's own right, so it does not hang on the word sets of the kind.
     ///
     /// # Errors
-    /// [`Refusal::UnknownKind`], the refusals of `list` for a kind that offers no list, and [`Refusal::ActorNotPerson`] /
+    /// [`Refusal::UnknownKind`], and [`Refusal::ActorNotPerson`] /
     /// [`Refusal::DelegatedNotServed`] for a call that is not a person's own hand.
     pub async fn list_owned(
         &self,
@@ -76,7 +76,6 @@ impl ObjectHost {
         limit: usize,
     ) -> Result<RecordsPage, Refusal> {
         let spec = self.kind(kind)?;
-        spec.offers("list")?;
         let person = caller::person_or_run(call)?;
         let seen = crate::sight::Seen::own(&person).clause();
         self.page_of(&spec, &person, seen, after, limit).await
