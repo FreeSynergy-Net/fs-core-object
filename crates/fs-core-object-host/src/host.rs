@@ -164,7 +164,29 @@ impl ObjectHost {
     ) -> Result<Created, Refusal> {
         let spec = self.kind(kind)?;
         spec.offers("create")?;
-        let mut sorted = parts::sort_trusted(&spec, given, trusted)?;
+        let prepared = self.prepare_create(&spec, given, actor, now, trusted, extra)?;
+        let unit = prepared.unit(actor, now);
+        let revision = put_and_log(&self.store, &unit)
+            .await
+            .map_err(|e| create_refusal(e, &spec))?;
+        Ok(Created {
+            id: prepared.object,
+            revision: revision.number(),
+        })
+    }
+
+    /// Everything one create writes, checked and built but not yet written (`create_trusted` writes one, `module_create_many` writes many in
+    /// one transaction).
+    pub(crate) fn prepare_create<'a>(
+        &self,
+        spec: &'a KindData,
+        given: &[(String, String)],
+        actor: &'a PersonRef,
+        now: i64,
+        trusted: &[String],
+        extra: crate::extra::Extra<'a>,
+    ) -> Result<Prepared<'a>, Refusal> {
+        let mut sorted = parts::sort_trusted(spec, given, trusted)?;
         if let Some(column) = &spec.one_per_owner {
             sorted.top.extend(
                 parts::column(spec.table, &kebab(column))
@@ -178,7 +200,7 @@ impl ObjectHost {
                 }
             }
         }
-        let requires = self.requirements(&spec, &sorted, actor)?;
+        let requires = self.requirements(spec, &sorted, actor)?;
         let object = match extra.object {
             Some(preset) => preset,
             None => new_id(now)?,
@@ -219,32 +241,17 @@ impl ObjectHost {
                 values,
             });
         }
-        crate::part_rules::verify(&spec, Vec::new(), &rows, &[])?;
+        crate::part_rules::verify(spec, Vec::new(), &rows, &[])?;
         rows.extend(extra.rows);
-        let unit = Unit {
+        Ok(Prepared {
             object,
-            put: Put::Create {
-                kind: &spec.kind,
-                name: &name,
-            },
-            activity: Kind::Create,
-            actor,
-            now,
+            name,
+            kind: &spec.kind,
             rows,
             changes,
             stamp: extra.stamp,
             requires,
             readings: extra.readings,
-            removes: Vec::new(),
-        };
-        let revision = put_and_log(&self.store, &unit).await.map_err(|e| match e {
-            // Create only (an update would need its own mapping): a reference is checked inside the write: absent, trashed, another kind and not seen answer the same.
-            fs_objects::Error::Required { field } => Refusal::ReferenceUnseen(field),
-            other => crate::one_per_owner::taken(other.into(), &spec),
-        })?;
-        Ok(Created {
-            id: object,
-            revision: revision.number(),
         })
     }
 
@@ -287,4 +294,48 @@ impl ObjectHost {
 /// A column name as the wire spells it: lower-case words joined by `-`.
 pub(crate) fn kebab(column: &str) -> String {
     column.replace('_', "-")
+}
+
+/// One create, built and checked, not written yet.
+pub(crate) struct Prepared<'a> {
+    /// The id of the new object.
+    pub(crate) object: fs_core_value::ObjectId,
+    name: String,
+    kind: &'a str,
+    rows: Vec<RowWrite<'a>>,
+    changes: Vec<fs_objects::log::FieldChange>,
+    stamp: fs_objects::Stamp,
+    requires: Vec<fs_objects::Require<'a>>,
+    readings: Vec<fs_objects::Reading<'a>>,
+}
+
+impl<'a> Prepared<'a> {
+    /// The unit that writes it.
+    pub(crate) fn unit(&'a self, actor: &'a PersonRef, now: i64) -> Unit<'a> {
+        Unit {
+            object: self.object,
+            put: Put::Create {
+                kind: self.kind,
+                name: &self.name,
+            },
+            activity: Kind::Create,
+            actor,
+            now,
+            rows: self.rows.clone(),
+            changes: self.changes.clone(),
+            stamp: self.stamp.clone(),
+            requires: self.requires.clone(),
+            readings: self.readings.clone(),
+            removes: Vec::new(),
+        }
+    }
+}
+
+/// The refusal a failed create write answers: a reference is checked inside the write (absent, trashed, another kind and not seen answer the
+/// same); a taken one-per-owner column is `taken`.
+pub(crate) fn create_refusal(e: fs_objects::Error, spec: &KindData) -> Refusal {
+    match e {
+        fs_objects::Error::Required { field } => Refusal::ReferenceUnseen(field),
+        other => crate::one_per_owner::taken(other.into(), spec),
+    }
 }

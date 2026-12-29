@@ -72,6 +72,7 @@ mod module;
 mod module_add;
 mod module_build;
 mod module_create;
+mod module_service;
 mod module_hist;
 mod module_key;
 mod module_plan;

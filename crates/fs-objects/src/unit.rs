@@ -261,3 +261,32 @@ pub async fn put_and_log(store: &Store, unit: &Unit<'_>) -> Result<Revision> {
     }
     out
 }
+
+/// Writes several units in ONE transaction: all of them or none (a unit that is refused writes nothing of any unit). The revisions come back in
+/// the order of the units. Each unit is checked and logged exactly as by [`put_and_log`]; the units must be about different objects.
+///
+/// # Errors
+/// The error of the first unit that fails; nothing is written then.
+pub async fn put_many_and_log(store: &Store, units: &[Unit<'_>]) -> Result<Vec<Revision>> {
+    let c = store.begin().await?;
+    let mut out = Vec::with_capacity(units.len());
+    let mut failed = None;
+    for unit in units {
+        match apply(&c, unit).await {
+            Ok(revision) => out.push(revision),
+            Err(e) => {
+                failed = Some(e);
+                break;
+            }
+        }
+    }
+    let result = match failed {
+        Some(e) => Err(e),
+        None => Ok(out),
+    };
+    let out = c.finish(result).await;
+    if out.is_ok() {
+        store.committed();
+    }
+    out
+}

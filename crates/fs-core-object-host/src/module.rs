@@ -214,6 +214,11 @@ impl ObjectHost {
             max_module_creates_per_hour: limits
                 .max_module_creates_per_hour
                 .min(top.max_module_creates_per_hour),
+            max_create_many_rows: limits.max_create_many_rows.min(top.max_create_many_rows),
+            max_create_many_bytes: limits.max_create_many_bytes.min(top.max_create_many_bytes),
+            max_create_many_per_hour: limits
+                .max_create_many_per_hour
+                .min(top.max_create_many_per_hour),
             max_key_len: limits.max_key_len.min(top.max_key_len),
             max_page: limits.max_page.min(top.max_page),
             max_part_rows: limits.max_part_rows.min(top.max_part_rows),

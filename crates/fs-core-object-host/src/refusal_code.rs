@@ -43,6 +43,7 @@ impl Refusal {
             Self::OrderRaced => "order-raced",
             Self::ModuleKeyWrong => "module-key-wrong",
             Self::ModuleCreateCeiling => "module-create-ceiling",
+            Self::CreateManyTooBig => "create-many-too-big",
             Self::PrincipalNotPerson => "principal-not-person",
             Self::WordWrittenInvalid(_) => "word-written-invalid",
             Self::TableShared(_) => "table-shared",
