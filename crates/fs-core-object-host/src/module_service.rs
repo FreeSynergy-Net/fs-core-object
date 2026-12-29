@@ -22,7 +22,7 @@ use crate::{Created, ObjectHost, Refusal, caller};
 /// The stamp and the log line of a seat's write: the module, the seat and the origin.
 pub(crate) fn extra_of<'a>(
     key: &ModuleKey,
-    grant: &WriteGrant<'_>,
+    grant: WriteGrant<'_>,
     via: &str,
 ) -> crate::extra::Extra<'a> {
     let mut stamp = caller::stamp_of(grant.call());
@@ -83,7 +83,7 @@ impl ObjectHost {
             return Err(Refusal::ComputedColumnSet(name.clone()));
         }
         self.layer_guard(&spec, id, &owner).await?;
-        let extra = extra_of(key, grant, &via);
+        let extra = extra_of(key, *grant, &via);
         self.update_trusted(
             kind,
             id,
@@ -134,7 +134,7 @@ impl ObjectHost {
         // Everything is checked and built first; nothing is written until every row passed.
         let mut prepared = Vec::with_capacity(rows.len());
         for given in rows {
-            let extra = extra_of(key, grant, &via);
+            let extra = extra_of(key, *grant, &via);
             prepared.push(self.prepare_create(
                 &spec,
                 given,

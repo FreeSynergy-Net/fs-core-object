@@ -197,6 +197,7 @@ async fn a_computed_column_is_refused_for_the_seat_update() {
     k.fields
         .push(FieldData::optional("creator", FieldType::Ref));
     k.refs = vec![("creator".into(), "Document".into())];
+    k.read_only.push("creator".into());
     k.computed = vec![("creator".into(), fs_format_fsp::ComputedWord::Actor)];
     k.word_written = vec!["sequence".into(), "creator".into()];
     let key = h

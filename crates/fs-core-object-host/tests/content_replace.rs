@@ -61,7 +61,10 @@ fn given(list: &[(&str, &str)]) -> Vec<(String, String)> {
 
 const T0: i64 = 1_794_823_200_000;
 
-async fn made(h: &ObjectHost, v: &fs_core_door_client::Verified) -> (fs_core_object_host::Created, Vec<u8>) {
+async fn made(
+    h: &ObjectHost,
+    v: &fs_core_door_client::Verified,
+) -> (fs_core_object_host::Created, Vec<u8>) {
     let grant = v.write().unwrap();
     let bytes = png_bytes();
     let measured = h

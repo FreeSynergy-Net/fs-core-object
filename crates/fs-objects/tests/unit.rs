@@ -52,6 +52,17 @@ fn unit<'a>(
     }
 }
 
+fn want<'a>(object: ObjectId, kind: &'a str, owner: Option<&'a PersonRef>) -> Require<'a> {
+    Require {
+        field: "link".into(),
+        need: Need::Live,
+        object,
+        kind,
+        owner,
+        any_of: Vec::new(),
+    }
+}
+
 #[tokio::test]
 async fn a_create_writes_the_envelope_the_row_and_the_activity_together() {
     let s = store(&[]).await;
@@ -213,16 +224,6 @@ async fn a_requirement_that_does_not_hold_stops_the_whole_unit() {
         id: Reference::parse("urn:uuid:01927f00-0000-7000-8000-0000000000b2").unwrap(),
         ..a.clone()
     };
-    fn want<'a>(object: ObjectId, kind: &'a str, owner: Option<&'a PersonRef>) -> Require<'a> {
-        Require {
-            field: "link".into(),
-            need: Need::Live,
-            object,
-            kind,
-            owner,
-            any_of: Vec::new(),
-        }
-    }
     let cases = [
         (want(target, "Note", Some(&a)), true),
         (want(target, "Note", None), true),

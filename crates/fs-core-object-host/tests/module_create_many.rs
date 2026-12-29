@@ -136,8 +136,8 @@ async fn a_row_refused_inside_the_transaction_leaves_no_record_of_the_batch() {
         .unwrap();
     let nowhere = fs_objects::new_id(T0 + 5).unwrap();
     let batch = vec![
-        given(&[("title", "a"), ("to", &target.id.to_string())]),
-        given(&[("title", "b"), ("to", &nowhere.to_string())]),
+        given(&[("title", "a"), ("aimed", &target.id.to_string())]),
+        given(&[("title", "b"), ("aimed", &nowhere.to_string())]),
     ];
     let r = h
         .module_create_many("Pointer", &key, &batch, &g, T0 + 1)
@@ -148,7 +148,7 @@ async fn a_row_refused_inside_the_transaction_leaves_no_record_of_the_batch() {
     // The same batch with a good second row writes both.
     let ok = vec![
         batch[0].clone(),
-        given(&[("title", "c"), ("to", &target.id.to_string())]),
+        given(&[("title", "c"), ("aimed", &target.id.to_string())]),
     ];
     h.module_create_many("Pointer", &key, &ok, &g, T0 + 2)
         .await
@@ -195,7 +195,7 @@ fn pointer_module() -> Vec<KindSource> {
     pointer.kind = "Pointer".into();
     pointer
         .fields
-        .push(FieldData::optional("to", FieldType::Ref));
-    pointer.refs = vec![("to".into(), "Target".into())];
+        .push(FieldData::optional("aimed", FieldType::Ref));
+    pointer.refs = vec![("aimed".into(), "Target".into())];
     vec![target, pointer]
 }
