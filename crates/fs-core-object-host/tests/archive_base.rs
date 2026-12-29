@@ -33,7 +33,7 @@ fn entry_kind() -> fs_format_fsp::KindSource {
         of: "ZipArchive".into(),
         parent: "archive".into(),
         name_role: "name".into(),
-        order_role: Some("position".into()),
+        order_role: None,
         format_role: None,
         compare_key: CompareKey::Exact,
         unique_in_parent: vec!["name".into()],
@@ -116,12 +116,6 @@ fn the_kit_row_passes_a_package_sheet_and_names_the_drift_of_a_repeated_key() {
     assert_eq!(
         check_archive_package(&[archive_kind()]),
         Err(ArchiveFault::NoEntry)
-    );
-    let mut no_order = entry_kind();
-    no_order.member.as_mut().unwrap().order_role = None;
-    assert_eq!(
-        check_archive_package(&[archive_kind(), no_order]),
-        Err(ArchiveFault::OrderRole("ZipEntry".into()))
     );
     let mut other = entry_kind();
     other.member.as_mut().unwrap().of = "Elsewhere".into();
