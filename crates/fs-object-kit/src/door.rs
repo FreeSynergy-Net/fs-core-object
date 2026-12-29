@@ -162,13 +162,13 @@ pub fn bot(n: u8, for_person: u8) -> Verified {
     call(n, Acting::Ai, Some(for_person), true)
 }
 
-/// An AI seat of person `n`, writes open: the door sets another person as the accountable principal. Needs no contract type of the caller.
+/// An AI seat of person `n`, writes open. The stamp holds `Acting::Ai`, caller `n`, and as principal another person (person 8, or 9 when `n` is 8; the kit sets it, no person is delegated). Needs no contract type of the caller.
 #[must_use]
 pub fn ai_call(n: u8) -> Verified {
     call(n, Acting::Ai, None, true)
 }
 
-/// A machine of person `n`, writes open: the door sets another person as the accountable principal. Needs no contract type of the caller.
+/// A machine of person `n`, writes open. The stamp holds `Acting::Machine`, caller `n`, and as principal another person (person 8, or 9 when `n` is 8; the kit sets it, no person is delegated). Needs no contract type of the caller.
 #[must_use]
 pub fn machine_call(n: u8) -> Verified {
     call(n, Acting::Machine, None, true)

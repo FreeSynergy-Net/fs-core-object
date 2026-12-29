@@ -5,17 +5,14 @@
 # waits: C8 landing + tag, stamp word
 fs-connection-local = { git = "https://github.com/FreeSynergy-Net/fs-connection-local", rev = "60895be74b96b728b1ce46c27df7dd5731e7c828" }
 fs-connection-local-contract = { git = "https://github.com/FreeSynergy-Net/fs-connection-local", rev = "60895be74b96b728b1ce46c27df7dd5731e7c828" }
-# waits: fs-core-os tag (C8; repo fs-os-root until the GitHub rename)
-fs-core-os = { git = "https://github.com/FreeSynergy-Net/fs-os-root", rev = "0625693613ad67fd8a416515570df125bea55cf9" }
+# waits: fs-core-os tag (C8)
+fs-core-os = { git = "https://github.com/FreeSynergy-Net/fs-core-os", rev = "0625693613ad67fd8a416515570df125bea55cf9" }
 # waits: C8 move onto fs-os-root, then tag
 fs-os-unix-peer = { git = "https://github.com/FreeSynergy-Net/fs-os-unix", rev = "b036a0083c38b144ddb363a9d5f7e78fe716b47a" }
 # waits: fs-os-root + fs-format-toml tags, C3 landing
 fs-packages-install-plan = { git = "https://github.com/FreeSynergy-Net/fs-module-packages", rev = "0b0f6eb8e50c24ce0db0e3f3e3a567bf981d9d6c" }
 # waits: stamp word, rows, landing + tag by C1
 fs-door-client = { git = "https://github.com/FreeSynergy-Net/fs-module-door", rev = "56340e890d7072c189615d0ed784e9cda5286294" }
-# waits: C10 landing + tag
-fs-format-toml = { git = "https://github.com/FreeSynergy-Net/fs-format-toml", rev = "96e52608aed4545a5e0c278c0b758d295df6c769" }
-fs-object-shortcut = { git = "https://github.com/FreeSynergy-Net/fs-object-shortcut", rev = "c5ac1e7a73f57e9b2d65fe47eb2a9711e33b1bc0" }
 # waits: C8 landing + tag
 fs-object-language-tag = { git = "https://github.com/FreeSynergy-Net/fs-object-language-tag", rev = "2cc85c6bb946c27a2e6cbf3b6485195e7a1d4946" }
 
