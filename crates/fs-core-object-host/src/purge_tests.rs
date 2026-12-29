@@ -101,3 +101,62 @@ async fn a_sweep_left_on_record_by_a_committed_purge_is_finished_by_the_next_res
     assert!(h.purged(follower.id).await.unwrap().is_some());
     h.resume_sweeps(T0 + 5).await.unwrap();
 }
+
+#[tokio::test]
+async fn two_resumes_at_once_both_finish_and_the_follower_is_swept_once() {
+    let h = ObjectHost::new(
+        Store::open(":memory:", 0).await.unwrap(),
+        Vec::<KindData>::new(),
+    )
+    .unwrap();
+    let group = kind(
+        "Group",
+        vec![FieldData::required("title", FieldType::Text)],
+        Sees::Shared,
+    );
+    let mut member = kind(
+        "Membership",
+        vec![
+            FieldData::required("title", FieldType::Text),
+            FieldData::required("parent", FieldType::Ref),
+        ],
+        Sees::Owner,
+    );
+    member.refs = vec![("parent".into(), "Group".into())];
+    member.read_only = vec!["parent".into()];
+    member.word_written = vec!["parent".into()];
+    member.follows = Some("parent".into());
+    let key = h
+        .register_module("groups", &[group, member], &[], &[], 0)
+        .await
+        .unwrap();
+    let mine = me(1);
+    let g = mine.write().unwrap();
+    let made = h.create("Group", &row("g"), &g, T0).await.unwrap();
+    let mut followers = Vec::new();
+    for n in 0..5 {
+        let mut given = row(&format!("m{n}"));
+        given.push(("parent".to_owned(), made.id.to_string()));
+        let f = h
+            .module_write_create("Membership", &key, &given, &g, T0 + 1 + n)
+            .await
+            .unwrap();
+        followers.push(f.id);
+    }
+    let trashed = h
+        .delete("Group", made.id, made.revision, &g, T0 + 10)
+        .await
+        .unwrap();
+    h.tombstone_tables(T0 + 11).await.unwrap();
+    let spec = h.kind("Group").unwrap();
+    let actor = crate::caller::person(&mine).unwrap();
+    h.purge_unit(&spec, made.id, Some((trashed.revision, &actor)), T0 + 11)
+        .await
+        .unwrap();
+    // Two resumes race over the same follower rows: the loser finds a follower gone, which counts as done.
+    let (a, b) = tokio::join!(h.resume_sweeps(T0 + 12), h.resume_sweeps(T0 + 12));
+    assert!(a.is_ok() && b.is_ok());
+    for id in followers {
+        assert!(h.purged(id).await.unwrap().is_some());
+    }
+}
