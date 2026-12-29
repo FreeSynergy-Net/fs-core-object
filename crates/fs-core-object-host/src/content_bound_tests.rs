@@ -191,3 +191,54 @@ async fn b7_a_purge_while_a_store_of_the_same_bytes_is_on_its_way_to_a_record_ke
     .unwrap();
     assert_eq!(*sink.0.lock().unwrap(), b"on its way");
 }
+
+#[tokio::test]
+async fn b8_bytes_stay_when_the_store_holds_a_record_of_a_kind_that_is_not_registered_here() {
+    let (host, memory) = file_host().await;
+    let h = &host;
+    let (first, _) = make_file(h, 1, b"maybe held elsewhere").await;
+    let (second, _) = make_file(h, 1, b"maybe held elsewhere").await;
+    // The second record becomes one of a kind that this run does not know (its module is not loaded): it may still hold the digest.
+    {
+        let c = h.store.begin().await.unwrap();
+        c.exec(
+            "UPDATE objects SET type = 'Ghost' WHERE id = ?",
+            vec![fs_objects::codec::id_value(second.id)],
+        )
+        .await
+        .unwrap();
+        c.finish(Ok(())).await.unwrap();
+    }
+    let v = me(1);
+    let g = v.write().unwrap();
+    let trashed = h
+        .delete("File", first.id, first.revision, &g, T0 + 1)
+        .await
+        .unwrap();
+    h.purge("File", first.id, trashed.revision, &g, T0 + 2)
+        .await
+        .unwrap();
+    assert_eq!(memory.0.lock().unwrap().len(), 1, "the bytes are kept");
+}
+
+#[tokio::test]
+async fn b9_a_replace_releases_the_old_bytes_when_no_record_holds_them_any_more() {
+    let (host, memory) = file_host().await;
+    let h = &host;
+    let (made, digest) = make_file(h, 1, b"old bytes").await;
+    let v = me(1);
+    let g = v.write().unwrap();
+    h.replace_content(
+        "File",
+        made.id,
+        made.revision,
+        &digest,
+        Cursor::new(b"new bytes".to_vec()),
+        &g,
+        T0 + 1,
+    )
+    .await
+    .unwrap();
+    let held: Vec<Vec<u8>> = memory.0.lock().unwrap().values().cloned().collect();
+    assert_eq!(held, vec![b"new bytes".to_vec()]);
+}

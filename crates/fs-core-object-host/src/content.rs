@@ -38,7 +38,8 @@ pub(crate) struct Wired {
     pub(crate) pending:
         Arc<std::sync::Mutex<std::collections::HashMap<[u8; DIGEST_LEN], std::time::Instant>>>,
     /// The one gate between a store that pins and seals bytes and a release that checks the pin and the references and then deletes: the two
-    /// never run at once, so a release cannot delete bytes that a store sealed after the release looked.
+    /// never run at once, so a release cannot delete bytes that a store sealed after the release looked. The gate lives in this process: ONE
+    /// content store per host process (two processes over one store would need a lock of the store itself).
     pub(crate) gate: Arc<tokio::sync::Mutex<()>>,
 }
 
@@ -137,6 +138,25 @@ impl ObjectHost {
         self.read_verified(digest, sink).await
     }
 
+    /// Whether every kind of record that the store holds is registered in this host run (a release counts only registered kinds).
+    async fn every_kind_is_registered(&self) -> Result<bool, Refusal> {
+        let known: Vec<String> = self
+            .kinds
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+            .map(|k| k.kind.clone())
+            .collect();
+        let c = self.store.read().await;
+        let rows = c.query("SELECT DISTINCT type FROM objects", vec![]).await?;
+        for row in &rows {
+            if !known.contains(&fs_objects::codec::get_text(row, 0)?) {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
     /// How many records (live or in the trash) of the kinds with content fields hold `digest`.
     pub(crate) async fn content_references(&self, digest: &Digest) -> Result<usize, Refusal> {
         let kinds: Vec<_> = self
@@ -199,7 +219,12 @@ impl ObjectHost {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(digest.as_bytes())
             .is_some_and(|since| since.elapsed() < PIN);
-        if pinned || self.content_references(digest).await? > 0 {
+        // The store is shared by every kind, but the count sees only the kinds registered in this run: when the store holds a record of a kind
+        // that is not registered here (its module is not loaded), that record may hold the digest, and bytes cannot be taken back. Keep them.
+        if pinned
+            || !self.every_kind_is_registered().await?
+            || self.content_references(digest).await? > 0
+        {
             return Ok(false);
         }
         let digest = *digest;
