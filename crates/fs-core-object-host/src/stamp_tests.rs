@@ -205,3 +205,27 @@ async fn a_run_create_of_a_layered_kind_carries_the_run_and_a_persons_own_create
     assert!(logged[0].as_deref().is_some_and(|c| c.starts_with("run:")));
     assert_eq!(logged[1], None);
 }
+
+#[tokio::test]
+async fn the_log_of_an_ai_write_names_the_ai_and_its_way() {
+    let store = Store::open(":memory:", 0).await.unwrap();
+    store.register_domain(&DOMAIN, 0).await.unwrap();
+    let mut note = KindData::new("Note", &NOTE, "title");
+    note.ai_access = fs_format_fsp::AiAccess::Write;
+    let h = ObjectHost::new(store, vec![note]).unwrap();
+    let ai = crate::support::call(3, Acting::Ai, None, true);
+    h.create(
+        "Note",
+        &[("title".to_owned(), "by an ai".to_owned())],
+        &ai.write().unwrap(),
+        T0,
+    )
+    .await
+    .unwrap();
+    let logged = contexts(&h).await;
+    assert_eq!(logged.len(), 1);
+    assert!(
+        logged[0].as_deref().is_some_and(|c| c.starts_with("ai:")),
+        "{logged:?}"
+    );
+}

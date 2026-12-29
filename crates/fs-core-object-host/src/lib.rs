@@ -15,6 +15,7 @@
 #![allow(clippy::missing_errors_doc, clippy::must_use_candidate)]
 
 mod absent;
+mod ai_gate;
 mod caller;
 mod change_rows;
 mod column_history;

@@ -223,7 +223,13 @@ async fn the_host_itself_refuses_a_delegated_or_non_person_call() {
         let r = h.create("Task", &given, &grant, T0).await;
         assert_eq!(r.unwrap_err().code(), code);
         let listed = h.list("Task", &verified, None, 10).await;
-        assert_eq!(listed.unwrap_err().code(), code);
+        // A read an AI ceiling refuses answers like an absent record; a machine is no person.
+        let read_code = if matches!(acting, Acting::Ai) && delegated.is_none() {
+            "record-unseen"
+        } else {
+            code
+        };
+        assert_eq!(listed.unwrap_err().code(), read_code);
     }
     assert_eq!(
         h.list_as("Task", 1, None, 10).await.unwrap().records.len(),
