@@ -19,8 +19,6 @@ pub enum ArchiveFault {
     EntryOfNoArchive(String),
     /// An entry kind names its members by another field than `name`.
     NameRole(String),
-    /// An entry kind has no `order-role = "position"`.
-    OrderRole(String),
     /// The host's base sheet does not read.
     BaseUnreadable,
 }
@@ -48,9 +46,6 @@ pub fn check_archive_package(kinds: &[KindSource]) -> Result<(), ArchiveFault> {
         }
         if member.name_role != "name" {
             return Err(ArchiveFault::NameRole(kind.kind.clone()));
-        }
-        if member.order_role.as_deref() != Some("position") {
-            return Err(ArchiveFault::OrderRole(kind.kind.clone()));
         }
     }
     Ok(())
