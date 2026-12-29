@@ -3,6 +3,7 @@
 #![allow(clippy::many_single_char_names)]
 
 mod items_fixture;
+mod run_log_fixture;
 mod support;
 
 use fs_core_contract::Acting;
@@ -260,4 +261,125 @@ async fn the_bulk_ceiling_counts_every_row_and_is_apart_from_the_single_create_c
     h.module_create("Document", &key, &given(&[("title", "one")]), &g, T0 + 2)
         .await
         .unwrap();
+}
+
+#[tokio::test]
+async fn a_computed_column_is_refused_for_the_seat_update() {
+    let h = ObjectHost::new(
+        Store::open(":memory:", 0).await.unwrap(),
+        Vec::<KindData>::new(),
+    )
+    .unwrap();
+    let mut k = notes();
+    k.fields
+        .push(FieldData::optional("creator", FieldType::Ref));
+    k.refs = vec![("creator".into(), "Document".into())];
+    k.computed = vec![("creator".into(), fs_format_fsp::ComputedWord::Actor)];
+    k.word_written = vec!["sequence".into(), "creator".into()];
+    let key = h
+        .register_module("writing", &[k], &[], &[], 0)
+        .await
+        .unwrap();
+    let mine = me(1);
+    let made = h
+        .create(
+            "Document",
+            &given(&[("title", "t")]),
+            &mine.write().unwrap(),
+            T0,
+        )
+        .await
+        .unwrap();
+    let seat = run_call(3, Acting::Person, 1);
+    let r = h
+        .module_update(
+            "Document",
+            made.id,
+            &key,
+            made.revision,
+            &given(&[("creator", &made.id.to_string())]),
+            &seat.write().unwrap(),
+            T0 + 1,
+        )
+        .await;
+    assert_eq!(r.unwrap_err().code(), "computed-column-set");
+}
+
+#[tokio::test]
+async fn a_run_log_kind_is_not_updated_by_a_seat_even_when_its_state_is_word_written() {
+    let (h, key) = run_log_fixture::setup(5).await;
+    let run = run_log_fixture::begin(&h, &key).await;
+    let seat = run_call(4, Acting::Person, 1);
+    let r = h
+        .module_update(
+            "WorkflowRun",
+            run,
+            &key,
+            1,
+            &given(&[("state", "running")]),
+            &seat.write().unwrap(),
+            T0 + 1,
+        )
+        .await;
+    assert_eq!(r.unwrap_err().code(), "word-not-offered");
+}
+
+/// `Target` and `Pointer`: a pointer names a target, checked INSIDE the write.
+fn pointer_module() -> Vec<KindSource> {
+    let mut target = document(3);
+    target.kind = "Target".into();
+    let mut pointer = document(3);
+    pointer.kind = "Pointer".into();
+    pointer
+        .fields
+        .push(FieldData::optional("to", FieldType::Ref));
+    pointer.refs = vec![("to".into(), "Target".into())];
+    vec![target, pointer]
+}
+
+#[tokio::test]
+async fn a_row_refused_inside_the_transaction_leaves_no_record_of_the_batch() {
+    let h = ObjectHost::new(
+        Store::open(":memory:", 0).await.unwrap(),
+        Vec::<KindData>::new(),
+    )
+    .unwrap();
+    let key = h
+        .register_module("pointing", &pointer_module(), &[], &[], 0)
+        .await
+        .unwrap();
+    let seat = call(3, Acting::Machine, None, true);
+    let g = seat.write().unwrap();
+    // A target of the principal (person 8) exists; the second row names an id that does not.
+    let target = h
+        .module_create("Target", &key, &given(&[("title", "t")]), &g, T0)
+        .await
+        .unwrap();
+    let nowhere = fs_objects::new_id(T0 + 5).unwrap();
+    let batch = vec![
+        given(&[("title", "a"), ("to", &target.id.to_string())]),
+        given(&[("title", "b"), ("to", &nowhere.to_string())]),
+    ];
+    let r = h
+        .module_create_many("Pointer", &key, &batch, &g, T0 + 1)
+        .await;
+    assert_eq!(r.unwrap_err().code(), "reference-unseen");
+    let left = h.list_as("Pointer", 8, None, 50).await.unwrap();
+    assert!(left.records.is_empty());
+    // The same batch with a good second row writes both.
+    let ok = vec![
+        batch[0].clone(),
+        given(&[("title", "c"), ("to", &target.id.to_string())]),
+    ];
+    h.module_create_many("Pointer", &key, &ok, &g, T0 + 2)
+        .await
+        .unwrap();
+    assert_eq!(
+        h.list_as("Pointer", 8, None, 50)
+            .await
+            .unwrap()
+            .records
+            .len(),
+        2
+    );
 }

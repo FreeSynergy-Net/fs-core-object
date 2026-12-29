@@ -20,7 +20,11 @@ use crate::module_key::ModuleKey;
 use crate::{Created, ObjectHost, Refusal, caller};
 
 /// The stamp and the log line of a seat's write: the module, the seat and the origin.
-fn extra_of<'a>(key: &ModuleKey, grant: &WriteGrant<'_>, via: &str) -> crate::extra::Extra<'a> {
+pub(crate) fn extra_of<'a>(
+    key: &ModuleKey,
+    grant: &WriteGrant<'_>,
+    via: &str,
+) -> crate::extra::Extra<'a> {
     let mut stamp = caller::stamp_of(grant.call());
     stamp.context = Some(format!("module:{} {via}", key.prefix()));
     crate::extra::Extra {
@@ -150,7 +154,11 @@ impl ObjectHost {
     }
 }
 
-/// Whether the kind has words of its own that are the only way to write it (people of a group, layers of a shelf, a tree of members).
+/// Whether the kind has words of its own that are the only way to write it (people of a group, layers of a shelf, a tree of members, the
+/// steps and the state of a run: a seat never sets a run's state directly).
 fn own_words(spec: &KindData) -> bool {
-    spec.group.is_some() || spec.layered.is_some() || spec.members.is_some()
+    spec.group.is_some()
+        || spec.layered.is_some()
+        || spec.members.is_some()
+        || spec.run_log.is_some()
 }

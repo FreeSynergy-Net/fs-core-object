@@ -11,8 +11,6 @@
 use std::collections::HashMap;
 
 use fs_core_door_client::WriteGrant;
-use fs_objects::log::FieldChange;
-use fs_objects::log_codec::LogValue;
 
 use crate::module_key::ModuleKey;
 use crate::{Created, ObjectHost, Refusal, caller};
@@ -44,18 +42,7 @@ impl ObjectHost {
         }
         let (owner, via) = caller::module_seat(grant.call())?;
         self.module_create_slots(&owner.id.canonical(), &spec.kind, now, 1, false)?;
-        let mut stamp = caller::stamp_of(grant.call());
-        stamp.context = Some(format!("module:{} {via}", key.prefix()));
-        let extra = crate::extra::Extra {
-            stamp,
-            changes: vec![FieldChange {
-                field: "module-word".to_owned(),
-                row_key: None,
-                old: None,
-                new: Some(LogValue::Text(key.prefix().to_owned())),
-            }],
-            ..crate::extra::Extra::default()
-        };
+        let extra = crate::module_service::extra_of(key, grant, &via);
         self.create_trusted(kind, given, &owner, now, &spec.word_written, extra)
             .await
     }
