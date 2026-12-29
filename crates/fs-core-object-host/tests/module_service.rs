@@ -383,3 +383,21 @@ async fn a_row_refused_inside_the_transaction_leaves_no_record_of_the_batch() {
         2
     );
 }
+
+#[tokio::test]
+async fn a_bulk_create_of_a_run_log_kind_is_refused_and_writes_nothing() {
+    let (h, key) = run_log_fixture::setup(5).await;
+    let seat = run_call(4, Acting::Person, 1);
+    let rows = vec![given(&[("workflow", "w"), ("state", "done")])];
+    let r = h
+        .module_create_many("WorkflowRun", &key, &rows, &seat.write().unwrap(), T0)
+        .await;
+    assert_eq!(r.unwrap_err().code(), "word-not-offered");
+    assert!(
+        h.list_as("WorkflowRun", 1, None, 10)
+            .await
+            .unwrap()
+            .records
+            .is_empty()
+    );
+}

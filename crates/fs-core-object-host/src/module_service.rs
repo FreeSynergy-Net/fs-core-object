@@ -114,6 +114,12 @@ impl ObjectHost {
         let spec = self.seat_kind(kind, key)?;
         let (owner, via) = caller::module_seat(grant.call())?;
         spec.offers("create")?;
+        if own_words(&spec) {
+            return Err(Refusal::WordNotOffered(format!(
+                "{}.module-create-many",
+                spec.kind
+            )));
+        }
         let bytes: usize = rows
             .iter()
             .flat_map(|r| r.iter())
