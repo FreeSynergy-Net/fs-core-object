@@ -23,6 +23,7 @@ impl ObjectHost {
     pub async fn resume_sweeps(&self, now: i64) -> Result<(), Refusal> {
         self.tombstone_tables(now).await?;
         let mut skipped: Vec<ObjectId> = Vec::new();
+        let mut failed = false;
         loop {
             let pending = {
                 let c = self.store.read().await;
@@ -50,6 +51,7 @@ impl ObjectHost {
                     .is_err()
                 {
                     skipped.push(parent);
+                    failed = true;
                     self.count_failure(parent).await?;
                     continue;
                 }
@@ -65,7 +67,11 @@ impl ObjectHost {
                 progressed = true;
             }
             if !progressed {
-                return Ok(());
+                return if failed {
+                    Err(Refusal::Unavailable)
+                } else {
+                    Ok(())
+                };
             }
         }
     }
