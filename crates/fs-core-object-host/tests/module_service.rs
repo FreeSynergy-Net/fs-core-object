@@ -37,14 +37,6 @@ async fn setup(limits: Limits) -> (ObjectHost, ModuleKey) {
     (h, key)
 }
 
-async fn count_for(h: &ObjectHost, who: u8) -> usize {
-    h.list_as("Document", who, None, 50)
-        .await
-        .unwrap()
-        .records
-        .len()
-}
-
 #[tokio::test]
 async fn a_seat_changes_its_principals_record_in_the_listed_column_only() {
     let (h, key) = setup(Limits::default()).await;

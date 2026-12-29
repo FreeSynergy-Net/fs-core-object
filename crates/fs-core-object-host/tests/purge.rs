@@ -58,7 +58,8 @@ async fn setup() -> (ObjectHost, fs_core_object_host::ModuleKey) {
         Vec::<KindData>::new(),
     )
     .unwrap();
-    let group = kind("Group", vec![FieldData::required("title", FieldType::Text)]);
+    let mut group = kind("Group", vec![FieldData::required("title", FieldType::Text)]);
+    group.sees = Sees::Shared;
     let key = h
         .register_module("groups", &[group, membership()], &[], &[], 0)
         .await
@@ -153,4 +154,29 @@ async fn the_followers_of_a_purged_record_are_purged_with_it() {
         .unwrap();
     let gone = h.purged(member.id).await.unwrap().unwrap();
     assert_eq!(gone.kind, "Membership");
+}
+
+#[tokio::test]
+async fn a_follower_of_another_person_stays_when_the_parent_is_purged() {
+    let (h, key) = setup().await;
+    let (first, second) = (me(1), me(2));
+    let (g1, g2) = (first.write().unwrap(), second.write().unwrap());
+    let group = h.create("Group", &row("g"), &g1, T0).await.unwrap();
+    let mut given = row("m");
+    given.push(("parent".to_owned(), group.id.to_string()));
+    let theirs = h
+        .module_write_create("Membership", &key, &given, &g2, T0 + 1)
+        .await
+        .unwrap();
+    let trashed = h
+        .delete("Group", group.id, group.revision, &g1, T0 + 2)
+        .await
+        .unwrap();
+    h.purge("Group", group.id, trashed.revision, &g1, T0 + 3)
+        .await
+        .unwrap();
+    // The other person's record is not swept; it reads absent (its parent is gone).
+    assert!(h.purged(theirs.id).await.unwrap().is_none());
+    let got = h.get("Membership", theirs.id, &second).await;
+    assert_eq!(got.unwrap_err().code(), "record-unseen");
 }
