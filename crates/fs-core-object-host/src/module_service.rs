@@ -28,6 +28,7 @@ pub(crate) fn extra_of<'a>(
     let mut stamp = caller::stamp_of(grant.call());
     stamp.context = Some(format!("module:{} {via}", key.prefix()));
     crate::extra::Extra {
+        native: true,
         stamp,
         changes: vec![FieldChange {
             field: "module-word".to_owned(),
@@ -117,7 +118,6 @@ impl ObjectHost {
     ) -> Result<Vec<Created>, Refusal> {
         let spec = self.seat_kind(kind, key)?;
         let (owner, via) = caller::module_seat(grant.call())?;
-        spec.offers("create")?;
         if own_words(&spec) {
             return Err(Refusal::WordNotOffered(format!(
                 "{}.module-create-many",

@@ -179,7 +179,6 @@ impl ObjectHost {
             }
             match w {
                 ModuleWrite::Create { kind, .. } => {
-                    spec.offers("create")?;
                     match creates.iter_mut().find(|(k, _)| k == kind) {
                         Some((_, n)) => *n += 1,
                         None => creates.push((kind, 1)),

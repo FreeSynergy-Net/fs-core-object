@@ -40,6 +40,7 @@ impl ObjectHost {
             return Err(Refusal::ComputedColumnGiven(name.clone()));
         }
         let extra = crate::extra::Extra {
+            native: true,
             stamp: stamp_of(key, &spec, grant.call()),
             computed_by: Some(hand.id.canonical()),
             ..crate::extra::Extra::default()
@@ -69,6 +70,7 @@ impl ObjectHost {
         }
         self.layer_guard(&spec, id, &hand).await?;
         let extra = crate::extra::Extra {
+            native: true,
             stamp: stamp_of(key, &spec, grant.call()),
             ..crate::extra::Extra::default()
         };

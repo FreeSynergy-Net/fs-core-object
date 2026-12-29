@@ -21,4 +21,7 @@ pub(crate) struct Extra<'a> {
     pub(crate) computed_by: Option<String>,
     /// More log lines of the unit (the way a write came).
     pub(crate) changes: Vec<fs_objects::log::FieldChange>,
+    /// The write is a word of a MODULE (its key held): the generic `create` and `update` sets of the kind need not be offered, the key is the
+    /// capability. The generic words of a person never set it.
+    pub(crate) native: bool,
 }

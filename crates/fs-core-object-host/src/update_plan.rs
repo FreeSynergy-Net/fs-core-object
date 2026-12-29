@@ -62,7 +62,9 @@ impl ObjectHost {
         trusted: &[String],
         extra: crate::extra::Extra<'a>,
     ) -> Result<UpdatePlan<'a>, Refusal> {
-        spec.offers("update")?;
+        if !extra.native {
+            spec.offers("update")?;
+        }
         let expect = Revision::from_number(expect).ok_or(Refusal::Changed)?;
         let (removes, rest) = split_removes(spec, given);
         if let Some((part, _)) = removes.iter().find(|(p, _)| p.native_only) {
