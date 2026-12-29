@@ -43,7 +43,7 @@ impl ObjectHost {
             return Err(Refusal::ModuleKeyWrong);
         }
         let (owner, via) = caller::module_seat(grant.call())?;
-        self.module_create_slot(&owner.id.canonical(), &spec.kind, now)?;
+        self.module_create_slots(&owner.id.canonical(), &spec.kind, now, 1, false)?;
         let mut stamp = caller::stamp_of(grant.call());
         stamp.context = Some(format!("module:{} {via}", key.prefix()));
         let extra = crate::extra::Extra {
@@ -60,23 +60,35 @@ impl ObjectHost {
             .await
     }
 
-    /// Takes one place of the hourly ceiling of `principal` for `kind`, or refuses.
-    fn module_create_slot(&self, principal: &str, kind: &str, now: i64) -> Result<(), Refusal> {
+    /// Takes `rows` places of the hourly ceiling of `principal` for `kind`, or refuses.
+    pub(crate) fn module_create_slots(
+        &self,
+        principal: &str,
+        kind: &str,
+        now: i64,
+        rows: usize,
+        many: bool,
+    ) -> Result<(), Refusal> {
+        let (ceiling, kind) = if many {
+            (self.limits.max_create_many_per_hour, format!("{kind}#many"))
+        } else {
+            (self.limits.max_module_creates_per_hour, kind.to_owned())
+        };
         let mut counts = self
             .module_creates
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         counts.retain(|_, (start, _)| now.saturating_sub(*start) < WINDOW_MILLIS);
         let entry = counts
-            .entry((principal.to_owned(), kind.to_owned()))
+            .entry((principal.to_owned(), kind))
             .or_insert((now, 0));
         if now.saturating_sub(entry.0) >= WINDOW_MILLIS {
             *entry = (now, 0);
         }
-        if entry.1 >= self.limits.max_module_creates_per_hour {
+        if entry.1.saturating_add(rows) > ceiling {
             return Err(Refusal::ModuleCreateCeiling);
         }
-        entry.1 += 1;
+        entry.1 += rows;
         Ok(())
     }
 }

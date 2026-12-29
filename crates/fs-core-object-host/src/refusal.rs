@@ -60,6 +60,8 @@ pub enum Refusal {
     PrincipalNotPerson,
     /// A machine seat made too many records of this kind for one person in this hour.
     ModuleCreateCeiling,
+    /// A bulk create carries no row, too many rows or too many bytes.
+    CreateManyTooBig,
     /// Writers kept taking the same place in one container, more often than the retry bound allows.
     OrderRaced,
     /// Two kinds (or a kind and one of its parts) write the same table: their rows would mix.
