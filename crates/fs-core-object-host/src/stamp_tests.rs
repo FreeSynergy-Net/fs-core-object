@@ -254,3 +254,21 @@ async fn the_log_of_a_run_that_an_ai_started_names_the_ai_and_the_run() {
         "{logged:?}"
     );
 }
+
+#[test]
+fn a_person_stamp_whose_origin_is_an_ai_or_a_machine_is_no_person_for_the_host_itself() {
+    use fs_core_contract::{Stamp, StampParts};
+    let mut parts: StampParts = me(1).stamp().parts().clone();
+    assert!(crate::caller::person_of(&Stamp::from_parts(parts.clone())).is_ok());
+    // The door client never lets this through (origin must equal acting for a call that is no run); the host answers the same.
+    for origin in [Acting::Ai, Acting::Machine, Acting::Run] {
+        parts.origin_acting = origin;
+        assert_eq!(
+            crate::caller::person_of(&Stamp::from_parts(parts.clone()))
+                .unwrap_err()
+                .code(),
+            "actor-not-a-person",
+            "{origin:?}"
+        );
+    }
+}

@@ -12,7 +12,12 @@ use crate::Refusal;
 /// layer writes): a person only. A delegated stamp is refused (until the intersection of both rights exists), and so is every way of
 /// acting but a person, a RUN included (no guess: an AI stays an AI, a workflow step never trashes or shares).
 pub(crate) fn person(call: &Verified) -> Result<PersonRef, Refusal> {
-    let stamp = call.stamp();
+    person_of(call.stamp())
+}
+
+/// The decision of [`person`] on a bare stamp, as [`seat_of`] is for a seat: the host does not rely on the door client alone to keep the
+/// origin of a call that is not a run equal to its acting (a stamp of a person whose origin is an AI is refused here too).
+pub(crate) fn person_of(stamp: &fs_core_contract::Stamp) -> Result<PersonRef, Refusal> {
     if stamp.delegated().is_some() {
         return Err(Refusal::DelegatedNotServed);
     }
