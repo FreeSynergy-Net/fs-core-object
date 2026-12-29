@@ -1,8 +1,8 @@
 error[E0624]: associated function `new` is private
- --> tests/ui/module_key_new.rs:2:48
+ --> tests/ui/module_key_new.rs:2:49
   |
 2 |     let _key = fs_core_objects_host::ModuleKey::new("notes");
-  |                                                ^^^ private associated function
+  |                                                 ^^^ private associated function
   |
  ::: src/module_key.rs
   |

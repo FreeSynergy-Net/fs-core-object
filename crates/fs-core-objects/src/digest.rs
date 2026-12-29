@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 /// The domain tag: the digest of a block can never equal a SHA-256 made for another purpose.
-const TAG: &[u8] = b"fs-core-objects/block-digest/v1\0";
+const TAG: &[u8] = b"fs-object/block-digest/v1\0";
 
 /// The digest of a block (32 bytes; the text form is 64 lower-case hex digits).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -133,7 +133,7 @@ fn field(hasher: &mut Sha256, bytes: &[u8]) {
     hasher.update(bytes);
 }
 
-/// The digest of a block. The encoding (version 1): the tag `fs-core-objects/block-digest/v1` and a 0 byte; then `id`, `kind` and `text`,
+/// The digest of a block. The encoding (version 1): the tag `fs-object/block-digest/v1` (a frozen wire string, kept through the crate rename) and a 0 byte; then `id`, `kind` and `text`,
 /// each as a little-endian u64 length and the bytes; then the number of attributes as a u64; then every attribute sorted by name
 /// as the length-prefixed name and the length-prefixed value.
 pub fn block_digest(parts: &BlockParts<'_>) -> Result<BlockDigest, BlockDigestError> {

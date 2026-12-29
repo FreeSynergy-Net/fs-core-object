@@ -1,5 +1,5 @@
 error[E0451]: field `prefix` of struct `ModuleKey` is private
- --> tests/ui/module_key_literal.rs:3:49
+ --> tests/ui/module_key_literal.rs:3:50
   |
 3 |     let _key = fs_core_objects_host::ModuleKey { prefix: String::from("notes") };
-  |                                                 ^^^^^^ private field
+  |                                                  ^^^^^^ private field
