@@ -78,8 +78,8 @@ enum Plan<'a> {
     Update(UpdatePlan<'a>),
 }
 
-impl Plan<'_> {
-    fn requires_mut(&mut self) -> &mut Vec<Require<'_>> {
+impl<'a> Plan<'a> {
+    fn requires_mut(&mut self) -> &mut Vec<Require<'a>> {
         match self {
             Self::Create(c) => &mut c.requires,
             Self::Update(u) => &mut u.requires,
