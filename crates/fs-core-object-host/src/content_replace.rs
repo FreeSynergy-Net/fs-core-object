@@ -88,6 +88,8 @@ impl ObjectHost {
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .remove(measured.digest().as_bytes());
         }
+        // The old bytes go when no record holds them any more (the replaced revision is a record row no more).
+        let _ = self.release_content(expect_digest).await;
         Ok(made)
     }
 }
