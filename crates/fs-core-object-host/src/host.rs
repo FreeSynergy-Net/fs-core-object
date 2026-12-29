@@ -4,7 +4,6 @@
 
 use fs_core_value::PersonRef;
 use fs_objects::codec::{id_value, text};
-use fs_objects::read::Cursor;
 use fs_objects::{RowWrite, Store, new_id, put_and_log};
 use std::sync::{Arc, PoisonError, RwLock};
 
@@ -14,7 +13,7 @@ use crate::create_prepared::{Prepared, create_refusal};
 use crate::kind_data::KindData;
 use crate::parts::{self};
 use crate::{Refusal, caller};
-use fs_core_door_client::{Verified, WriteGrant};
+use fs_core_door_client::WriteGrant;
 
 pub use crate::host_rows::{Created, RecordRow, RecordsPage};
 
@@ -254,41 +253,6 @@ impl ObjectHost {
             stamp: extra.stamp,
             requires,
             readings: extra.readings,
-        })
-    }
-
-    /// The live records of `kind` that the person of `call` owns, in name order, `limit` at most, after `after`.
-    pub async fn list(
-        &self,
-        kind: &str,
-        call: &Verified,
-        after: Option<&Cursor>,
-        limit: usize,
-    ) -> Result<RecordsPage, Refusal> {
-        let spec = self.kind(kind)?;
-        spec.offers("list")?;
-        let person = spec.reader(call)?;
-        let seen = crate::sight::Seen::of_kind(&spec, &person).clause();
-        let c = self.store.read().await;
-        let page = fs_objects::read::list_where(&c, &spec.kind, seen, after, limit).await?;
-        let mut records = Vec::with_capacity(page.items.len());
-        for item in page.items {
-            let mut values = parts::shown(&c, spec.table, "", &item.id).await?;
-            for part in &spec.parts {
-                let rows = parts::shown_parts(&c, part, &item.id).await?;
-                values.extend(rows);
-            }
-            self.resolve_links(&c, &spec, &person, &mut values).await?;
-            records.push(RecordRow {
-                id: item.id,
-                name: item.name,
-                revision: item.revision,
-                values,
-            });
-        }
-        Ok(RecordsPage {
-            records,
-            next: page.next,
         })
     }
 }
