@@ -154,6 +154,7 @@ impl ObjectHost {
             crate::kind_checks::run_log_ok(d)?;
             crate::kind_checks::computed_ok(d)?;
             crate::one_per_owner::check(std::slice::from_ref(d))?;
+            crate::members::check(std::slice::from_ref(d))?;
             crate::follows::check(std::slice::from_ref(d))?;
         }
         crate::absent::apply(&mut data, absent)?;

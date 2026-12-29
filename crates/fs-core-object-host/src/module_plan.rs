@@ -70,6 +70,8 @@ pub(crate) struct Plan {
     pub(crate) hist: Vec<Hist>,
     /// The kind keeps one record per owner: the table holds the host's column `owner` (an IRI, required) and a UNIQUE index over it.
     pub(crate) owner_slot: bool,
+    /// The kind is a member of a tree: the three columns the member words write (parent, compare key of the name, format), as table names.
+    pub(crate) member: Option<(String, String, String)>,
 }
 
 pub(crate) fn plan_table(
@@ -141,6 +143,7 @@ pub(crate) fn plan_table(
         fields: out,
         hist,
         owner_slot: false,
+        member: None,
     })
 }
 
