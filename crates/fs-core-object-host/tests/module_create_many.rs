@@ -144,7 +144,7 @@ async fn a_row_refused_inside_the_transaction_leaves_no_record_of_the_batch() {
         .await;
     assert_eq!(r.unwrap_err().code(), "reference-unseen");
     let left = h.list_as("Pointer", 8, None, 50).await.unwrap();
-    assert!(left.records.is_empty());
+    assert_eq!(left.records.len(), 0);
     // The same batch with a good second row writes both.
     let ok = vec![
         batch[0].clone(),
@@ -172,13 +172,8 @@ async fn a_bulk_create_of_a_run_log_kind_is_refused_and_writes_nothing() {
         .module_create_many("WorkflowRun", &key, &rows, &seat.write().unwrap(), T0)
         .await;
     assert_eq!(r.unwrap_err().code(), "word-not-offered");
-    assert!(
-        h.list_as("WorkflowRun", 1, None, 10)
-            .await
-            .unwrap()
-            .records
-            .is_empty()
-    );
+    let runs = h.list_as("WorkflowRun", 1, None, 10).await.unwrap();
+    assert_eq!(runs.records.len(), 0);
 }
 
 fn rows(n: usize) -> Vec<Vec<(String, String)>> {
