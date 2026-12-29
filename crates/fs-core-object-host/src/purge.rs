@@ -89,10 +89,14 @@ impl ObjectHost {
         }
         let actor = caller::person(grant.call())?;
         self.tombstone_tables(now).await?;
-        // The bytes of a content record are NOT released here: a release needs one lock per digest shared with the stores that seal the
-        // same bytes (a card); until then the blob stays.
-        self.purge_unit(&spec, id, Some((expect, &actor)), now)
+        let held = self
+            .purge_unit(&spec, id, Some((expect, &actor)), now)
             .await?;
+        // The bytes go when no record (live or in the trash) holds the digest any more and no store of them is on its way to a record: the
+        // release runs under the gate of the stores. A failing release never turns the committed purge into an error; the blob stays.
+        if let Some(digest) = held {
+            let _ = self.release_content(&digest).await;
+        }
         // The purge is committed: a failing sweep never turns it into an error. The pending record stays and the next sweep finishes it.
         let _ = self.resume_sweeps(now).await;
         Ok(())
