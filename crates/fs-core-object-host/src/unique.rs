@@ -65,10 +65,20 @@ impl ObjectHost {
         if !spec.unique.contains(&column) {
             return Err(Refusal::FieldTypeUnsupported(field.to_owned()));
         }
-        let sql = format!("SELECT object FROM {} WHERE {column} = ?", spec.table.name);
+        // A kind whose unique values are per owner: several people may hold the value, so the lookup is the asker's own.
+        let mut sql = format!("SELECT object FROM {} WHERE {column} = ?", spec.table.name);
+        let mut params = vec![text(value)];
+        if let Some(owner) = &spec.unique_owner {
+            let asker = crate::caller::person_or_run(call)?;
+            sql.push_str(&format!(
+                " AND {} = ?",
+                crate::host::kebab(owner).replace('-', "_")
+            ));
+            params.push(text(&asker.id.canonical()));
+        }
         let found = {
             let c = self.store.read().await;
-            c.query(&sql, vec![text(value)]).await?
+            c.query(&sql, params).await?
         };
         let Some(row) = found.first() else {
             return Ok(None);

@@ -47,6 +47,19 @@ impl ObjectHost {
             .await
     }
 
+    /// Gives back the places `taken` (kind, rows) of a unit that was refused (the single-create count of `principal`).
+    pub(crate) fn module_refund_slots(&self, principal: &str, taken: &[(&str, usize)]) {
+        let mut counts = self
+            .module_creates
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for (kind, rows) in taken {
+            if let Some(entry) = counts.get_mut(&(principal.to_owned(), (*kind).to_owned())) {
+                entry.1 = entry.1.saturating_sub(*rows);
+            }
+        }
+    }
+
     /// Takes `rows` places of the hourly ceiling of `principal` for `kind`, or refuses.
     pub(crate) fn module_create_slots(
         &self,

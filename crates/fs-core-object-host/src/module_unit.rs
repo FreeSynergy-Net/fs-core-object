@@ -16,7 +16,7 @@ use fs_core_door_client::WriteGrant;
 use fs_core_value::{ObjectId, Revision};
 use fs_objects::{Need, Require, put_many_and_log};
 
-use crate::create_prepared::{Prepared, create_refusal};
+use crate::create_prepared::Prepared;
 use crate::kind_data::KindData;
 use crate::module_key::ModuleKey;
 use crate::module_service::{extra_of, own_words};
@@ -111,7 +111,11 @@ impl ObjectHost {
         let work: Vec<ModuleWrite> = work.into_iter().cloned().collect();
         let writes = &work[..];
         if writes.is_empty() {
-            return Err(Refusal::UnitTooBig);
+            return Err(if guards.is_empty() {
+                Refusal::UnitTooBig
+            } else {
+                Refusal::UnitNoWrite
+            });
         }
         let mut guard_specs = Vec::with_capacity(guards.len());
         for g in &guards {
@@ -122,9 +126,75 @@ impl ObjectHost {
             specs.push(self.seat_kind(w.kind(), key)?);
         }
         let (owner, via) = caller::module_seat(grant.call())?;
+        let creates = self.check_unit(writes, &specs, &owner).await?;
+        let mut plans = self
+            .prepare_unit(key, writes, &specs, &owner, &via, *grant, now)
+            .await?;
+        // The read-guards are checked inside the transaction, before the first write.
+        for (g, spec) in guards.iter().zip(&guard_specs) {
+            let ModuleWrite::Guard { id, expect, .. } = g else {
+                continue;
+            };
+            let revision = Revision::from_number(*expect).ok_or(Refusal::GuardFailed)?;
+            plans[0].requires_mut().push(Require {
+                field: GUARD.to_owned(),
+                object: *id,
+                kind: &spec.kind,
+                need: Need::Live,
+                // A shared kind is seen by everyone, so a guard on it needs no owner; any other kind must be the principal's own.
+                owner: (!spec.is_shared()).then_some(&owner),
+                any_of: Vec::new(),
+                revision: Some(revision),
+            });
+        }
+        let principal = owner.id.canonical();
+        let mut taken_slots: Vec<(&str, usize)> = Vec::new();
+        for (kind, n) in creates {
+            if let Err(e) = self.module_create_slots(&principal, kind, now, n, false) {
+                self.module_refund_slots(&principal, &taken_slots);
+                return Err(e);
+            }
+            taken_slots.push((kind, n));
+        }
+        let units: Vec<_> = plans
+            .iter()
+            .map(|p| match p {
+                Plan::Create(c) => c.unit(&owner, now),
+                Plan::Update(u) => u.unit(&owner, now),
+            })
+            .collect();
+        let written = put_many_and_log(&self.store, &units).await;
+        let revisions = match written {
+            Ok(r) => r,
+            Err(e) => {
+                // A refused unit uses no slot of the ceiling.
+                self.module_refund_slots(&principal, &taken_slots);
+                return Err(unit_refusal(e, &specs));
+            }
+        };
+        Ok(units
+            .iter()
+            .zip(revisions)
+            .map(|(u, r)| Created {
+                id: u.object,
+                revision: r.number(),
+            })
+            .collect())
+    }
+}
+
+impl ObjectHost {
+    /// The checks of every write of a unit that need no read of the unit (own words, offered create, computed columns, a record named
+    /// once, the layer guard); answers the creates per kind.
+    async fn check_unit<'w>(
+        &self,
+        writes: &'w [ModuleWrite],
+        specs: &[Arc<KindData>],
+        owner: &fs_core_value::PersonRef,
+    ) -> Result<Vec<(&'w str, usize)>, Refusal> {
         let mut named = BTreeSet::new();
         let mut creates: Vec<(&str, usize)> = Vec::new();
-        for (w, spec) in writes.iter().zip(&specs) {
+        for (w, spec) in writes.iter().zip(specs) {
             if own_words(spec) {
                 return Err(Refusal::WordNotOffered(format!(
                     "{}.module-unit",
@@ -151,57 +221,11 @@ impl ObjectHost {
                     if !named.insert(*id) {
                         return Err(Refusal::RecordUnseen);
                     }
-                    self.layer_guard(spec, *id, &owner).await?;
+                    self.layer_guard(spec, *id, owner).await?;
                 }
             }
         }
-        let mut plans = self
-            .prepare_unit(key, writes, &specs, &owner, &via, *grant, now)
-            .await?;
-        // The read-guards are checked inside the transaction, before the first write.
-        for (g, spec) in guards.iter().zip(&guard_specs) {
-            let ModuleWrite::Guard { id, expect, .. } = g else {
-                continue;
-            };
-            let revision = Revision::from_number(*expect).ok_or(Refusal::GuardFailed)?;
-            plans[0].requires_mut().push(Require {
-                field: GUARD.to_owned(),
-                object: *id,
-                kind: &spec.kind,
-                need: Need::Live,
-                // A shared kind is seen by everyone, so a guard on it needs no owner; any other kind must be the principal's own.
-                owner: (!spec.is_shared()).then_some(&owner),
-                any_of: Vec::new(),
-                revision: Some(revision),
-            });
-        }
-        for (kind, n) in creates {
-            self.module_create_slots(&owner.id.canonical(), kind, now, n, false)?;
-        }
-        let units: Vec<_> = plans
-            .iter()
-            .map(|p| match p {
-                Plan::Create(c) => c.unit(&owner, now),
-                Plan::Update(u) => u.unit(&owner, now),
-            })
-            .collect();
-        let revisions = put_many_and_log(&self.store, &units).await.map_err(|e| {
-            if matches!(&e, fs_objects::Error::Required { field } if field == GUARD) {
-                return Refusal::GuardFailed;
-            }
-            let refusal = create_refusal(e, &specs[0]);
-            specs
-                .iter()
-                .fold(refusal, |r, s| crate::unique::taken(r, s))
-        })?;
-        Ok(units
-            .iter()
-            .zip(revisions)
-            .map(|(u, r)| Created {
-                id: u.object,
-                revision: r.number(),
-            })
-            .collect())
+        Ok(creates)
     }
 }
 
@@ -250,4 +274,19 @@ impl ObjectHost {
         }
         Ok(plans)
     }
+}
+
+/// The refusal of a failed unit write: the store does not say which write failed, so every kind of the unit may claim a unique violation
+/// of its own columns (the one-per-owner slot and a unique value name their table and column, so no other kind matches).
+fn unit_refusal(e: fs_objects::Error, specs: &[Arc<KindData>]) -> Refusal {
+    if matches!(&e, fs_objects::Error::Required { field } if field == GUARD) {
+        return Refusal::GuardFailed;
+    }
+    let first = match e {
+        fs_objects::Error::Required { field } => Refusal::ReferenceUnseen(field),
+        other => other.into(),
+    };
+    specs.iter().fold(first, |r, s| {
+        crate::unique::taken(crate::one_per_owner::taken(r, s), s)
+    })
 }

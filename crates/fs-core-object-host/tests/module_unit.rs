@@ -307,7 +307,7 @@ async fn a_read_guard_refuses_the_whole_unit_when_the_record_moved_or_is_gone() 
     assert_eq!(count(&h, "Decision").await, 2);
     // A guard alone writes nothing and is refused as an empty unit.
     let r = h.module_unit(&key, &[guard(1)], &g, T0 + 4).await;
-    assert_eq!(r.unwrap_err().code(), "unit-too-big");
+    assert_eq!(r.unwrap_err().code(), "unit-no-write");
 }
 
 #[tokio::test]
@@ -350,4 +350,56 @@ async fn a_guard_on_a_shared_kind_holds_for_a_record_of_another_person() {
         .module_unit(&key, &[own_only, decision("f")], &g, T0 + 4)
         .await;
     assert_eq!(r.unwrap_err().code(), "guard-failed");
+}
+
+#[tokio::test]
+async fn a_refused_unit_uses_no_create_slot_and_a_unique_lookup_is_the_askers_own() {
+    let mut limits = fs_core_object_host::Limits::default();
+    limits.max_module_creates_per_hour = 2;
+    let h = ObjectHost::new(
+        Store::open(":memory:", 0).await.unwrap(),
+        Vec::<KindData>::new(),
+    )
+    .unwrap()
+    .with_limits(limits);
+    let key = h
+        .register_module("guarding", &guard_kinds(), &[], &[], 0)
+        .await
+        .unwrap();
+    let seat = call(3, Acting::Machine, None, true);
+    let g = seat.write().unwrap();
+    h.module_unit(&key, &[challenge("t")], &g, T0)
+        .await
+        .unwrap();
+    // A refused unit (the token is taken) gives its create slot back: the next unit still fits under the ceiling of two.
+    let r = h.module_unit(&key, &[challenge("t")], &g, T0 + 1).await;
+    assert_eq!(r.unwrap_err().code(), "value-taken");
+    h.module_unit(&key, &[challenge("u")], &g, T0 + 2)
+        .await
+        .unwrap();
+    // Two people hold one value of a per-owner unique field: each finds their own record.
+    h.create_as(
+        "Challenge",
+        &fields(&[("title", "c"), ("token", "x")]),
+        9,
+        T0 + 2,
+    )
+    .await
+    .unwrap();
+    h.create_as(
+        "Challenge",
+        &fields(&[("title", "c"), ("token", "x")]),
+        10,
+        T0 + 3,
+    )
+    .await
+    .unwrap();
+    for n in [9, 10] {
+        let who = support::me(n);
+        let found = h
+            .find_unique("Challenge", "token", "x", &who)
+            .await
+            .unwrap();
+        assert!(found.is_some());
+    }
 }
