@@ -98,6 +98,9 @@ mod rank;
 mod record_by_name;
 mod record_get;
 mod run_log;
+mod tombstone_scrub;
+#[cfg(test)]
+mod tombstone_scrub_tests;
 mod unique;
 #[cfg(test)]
 extern crate self as fs_core_object_host;
@@ -189,6 +192,7 @@ pub use refusal::Refusal;
 pub use run_log::{MAX_OUTCOME_BYTES, RunLogSpec, StepDone, StepRow};
 #[cfg(feature = "samples")]
 pub use samples::{SAMPLE_PERSON, SampleProblem, SampleSet};
+pub use tombstone_scrub::Scrubbed;
 
 /// Whether this build carries the sample start (feature `samples`): a normal build does not.
 pub const HAS_SAMPLES: bool = cfg!(feature = "samples");
