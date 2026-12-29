@@ -147,6 +147,13 @@ pub(crate) fn build_module(
         if kind.one_per_owner {
             d = d.one_per_owner(crate::module_sheet_keys::OWNER_COLUMN);
         }
+        if let (Some((parent, key, format)), Some(member)) = (&top.member, &kind.member) {
+            let mut spec = crate::members::MemberSpec::new(parent, key, format);
+            if let Some(space) = &member.name_space {
+                spec = spec.with_space(space);
+            }
+            d = d.members(spec);
+        }
         // A computed column was checked against the closed set of words before anything was built.
         d.computed_actor
             .extend(kind.computed.iter().map(|(name, _)| name.clone()));

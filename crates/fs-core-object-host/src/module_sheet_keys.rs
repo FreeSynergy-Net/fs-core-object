@@ -13,6 +13,9 @@ pub(crate) fn check(kind: &KindSource, top: &mut Plan) -> Result<(), Refusal> {
     if kind.one_per_owner {
         add_owner_slot(kind, top)?;
     }
+    if let Some(member) = &kind.member {
+        add_member_columns(kind, member, top)?;
+    }
     check_computed(kind)?;
     check_on_gone(kind)
 }
@@ -61,4 +64,79 @@ fn check_on_gone(kind: &KindSource) -> Result<(), Refusal> {
         }
     }
     Ok(())
+}
+
+/// The compare key of a member's name: the host's column, written by the member words only.
+pub(crate) const MEMBER_KEY_COLUMN: &str = "name_key";
+
+/// The format column of a member kind whose sheet names no `format-role` field: the host's own column.
+pub(crate) const MEMBER_FORMAT_COLUMN: &str = "member_format";
+
+/// A kind that is a member of a tree (the sheet keys `member-of`, `parent`, `name-role`, ...): the host turns them into its `MemberSpec` columns.
+/// The parent column is optional in the table (a root has none, whatever the sheet says of a member), the format column is an optional text
+/// (set on a root only), and the host adds the compare key of the name. The name field must be the title of the kind. A key the host does not
+/// serve yet (`order-role`) is refused, never ignored; the compare key rule comes from the format of the tree.
+fn add_member_columns(
+    kind: &KindSource,
+    member: &fs_format_fsp::Member,
+    top: &mut Plan,
+) -> Result<(), Refusal> {
+    let bad = || Refusal::NotMembers(kind.kind.clone());
+    let snake_of = |name: &str| name.replace('-', "_");
+    if member.order_role.is_some()
+        || kind.title.replace('_', "-") != member.name_role.replace('_', "-")
+    {
+        return Err(bad());
+    }
+    let parent = snake_of(&member.parent);
+    let slot = |top: &mut Plan, name: &str, optional: bool| -> bool {
+        let found = top.fields.iter_mut().find(|(n, _, _)| n == name);
+        let found = found.map(|(_, t, required)| {
+            if optional {
+                *required = false;
+            }
+            matches!(t, FieldType::Ref | FieldType::Text | FieldType::Name)
+        });
+        if optional {
+            if let Some(h) = top.hist.iter_mut().find(|h| h.name == name) {
+                h.required = false;
+            }
+        }
+        found.unwrap_or(false)
+    };
+    if !slot(top, &parent, true) {
+        return Err(bad());
+    }
+    let format = match &member.format_role {
+        Some(field) => {
+            let name = snake_of(field);
+            if !slot(top, &name, true) {
+                return Err(bad());
+            }
+            name
+        }
+        None => {
+            add_column(top, MEMBER_FORMAT_COLUMN, false);
+            MEMBER_FORMAT_COLUMN.to_owned()
+        }
+    };
+    add_column(top, MEMBER_KEY_COLUMN, true);
+    top.member = Some((parent, MEMBER_KEY_COLUMN.to_owned(), format));
+    Ok(())
+}
+
+/// Adds a host column (text) to a plan, from the first version.
+fn add_column(top: &mut Plan, name: &str, required: bool) {
+    top.fields
+        .push((name.to_owned(), FieldType::Text, required));
+    top.hist.push(Hist {
+        kebab: name.replace('_', "-"),
+        name: name.to_owned(),
+        was: None,
+        field_type: FieldType::Text,
+        required,
+        since: 1,
+        default: None,
+        retired_in: None,
+    });
 }
