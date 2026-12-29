@@ -33,3 +33,7 @@ fs-formats-embeds      = { git = "https://github.com/FreeSynergy-Net/fs-module-f
 # The language tag crate (C8): pushed branch unreviewed/first-landing; it needs fs-object 0.9.0 (not indexed yet): this repo at the pushed head c2-pin-members-11.
 fs-object-language-tag = { git = "https://github.com/FreeSynergy-Net/fs-object-language-tag", rev = "2cc85c6bb946c27a2e6cbf3b6485195e7a1d4946" }
 fs-object = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = "c5c29d164ca7566ca5a3d8b9da15ab838b4d1bb4" }
+
+# The wire words of the not-built notice (C8; pushed branch unreviewed/c8-attach-regenerate; not indexed yet).
+fs-connection-local-contract = { git = "https://github.com/FreeSynergy-Net/fs-connection-local", rev = "759bbdf61ab636b41f329587c1b4b80707d4c92d" }
+fs-os-contract = { git = "https://github.com/FreeSynergy-Net/fs-os", rev = "f700f720604aad6d8d66ed3232e8e363d1732f7f" }

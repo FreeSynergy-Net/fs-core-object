@@ -15,6 +15,8 @@ samples = ["dep:toml"]
 [dependencies]
 fs-core-value = { version = "0.4.0", registry = "freesynergy" }
 fs-core-time = { version = "0.4.0", registry = "freesynergy" }
+# The wire words of the not-built notice (feature kind and key): used unchanged, never copied.
+fs-connection-local-contract = { version = "0.1.0", registry = "freesynergy" }
 fs-core-contract = { version = "0.1.0", registry = "freesynergy" }
 fs-core-door-client = { version = "0.1.0", registry = "freesynergy" }
 fs-format-fsp = { version = "0.1.0", registry = "freesynergy" }

@@ -81,6 +81,7 @@ mod module_service;
 mod module_sheet_keys;
 mod module_types;
 mod module_write;
+pub mod notice;
 pub mod offer;
 mod one_per_owner;
 mod part_append;
