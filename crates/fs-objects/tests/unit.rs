@@ -214,7 +214,6 @@ fn id_text_of(v: Value) -> String {
 #[tokio::test]
 async fn a_requirement_that_does_not_hold_stops_the_whole_unit() {
     use fs_core_value::{PersonRef, Reference};
-    use fs_objects::Require;
     let s = store(&[]).await;
     let (target, a) = (id(T0), actor());
     let create = Put::Create {
