@@ -60,8 +60,8 @@ async fn a_shared_kind_lists_every_record_the_caller_sees_but_list_owned_only_th
 #[tokio::test]
 async fn list_owned_pages_in_name_order_and_an_empty_kind_answers_an_empty_page() {
     let h = host().await;
-    for (i, t) in ["a", "b", "c"].iter().enumerate() {
-        make(&h, "Own", 1, t, T0 + 1 + i as i64).await;
+    for (t, now) in [("a", T0 + 1), ("b", T0 + 2), ("c", T0 + 3)] {
+        make(&h, "Own", 1, t, now).await;
     }
     let first = h.list_owned("Own", &me(1), None, 2).await.unwrap();
     assert_eq!(first.records.len(), 2);
@@ -69,13 +69,8 @@ async fn list_owned_pages_in_name_order_and_an_empty_kind_answers_an_empty_page(
     let second = h.list_owned("Own", &me(1), Some(&next), 2).await.unwrap();
     assert_eq!(second.records.len(), 1);
     assert!(second.next.is_none());
-    assert!(
-        h.list_owned("Own", &me(2), None, 2)
-            .await
-            .unwrap()
-            .records
-            .is_empty()
-    );
+    let nobody = h.list_owned("Own", &me(2), None, 2).await.unwrap();
+    assert_eq!(nobody.records.len(), 0);
 }
 
 #[tokio::test]

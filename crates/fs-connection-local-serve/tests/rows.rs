@@ -58,9 +58,15 @@ fn only_a_person_writes_or_reads_and_a_stopped_door_stops_a_write() {
             refused(&s.handle(&caller(1, acting, None, true), &create)),
             "actor-not-a-person"
         );
+        // A read the AI ceiling (`No` by default) refuses answers like an absent record; a machine is no person.
+        let read = if acting == Acting::Ai {
+            "record-unseen"
+        } else {
+            "actor-not-a-person"
+        };
         assert_eq!(
             refused(&s.handle(&caller(1, acting, None, true), &word("tasks", "list", &[]))),
-            "actor-not-a-person"
+            read
         );
     }
     let stopped = caller(1, Acting::Person, None, false);

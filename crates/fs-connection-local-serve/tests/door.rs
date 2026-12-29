@@ -129,10 +129,8 @@ fn a_delegated_or_ai_stamp_through_the_real_client_creates_and_lists_nothing() {
     );
     let ai = call(1, Acting::Ai, None, true);
     assert_eq!(code(&s.handle(&ai, &create)), "actor-not-a-person");
-    assert_eq!(
-        code(&s.handle(&ai, &word("list", &[]))),
-        "actor-not-a-person"
-    );
+    // A read the AI ceiling (`No` by default) refuses answers like an absent record.
+    assert_eq!(code(&s.handle(&ai, &word("list", &[]))), "record-unseen");
     let mine = me(1);
     assert_eq!(
         shown(s.handle(&mine, &word("list", &[]))),
