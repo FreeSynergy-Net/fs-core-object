@@ -56,7 +56,7 @@ async fn circle(h: &ObjectHost, who: u8) -> ObjectId {
 
 /// A pending consent of `p`, as the invitation flow will leave it: one unit on the group with the consent row (the row builder is the
 /// contract of that flow).
-async fn consent(h: &ObjectHost, group: ObjectId, p: &Reference) {
+pub(crate) async fn consent(h: &ObjectHost, group: ObjectId, p: &Reference) {
     consent_by(h, group, p, p, "join-request").await;
 }
 
@@ -114,7 +114,12 @@ async fn consent_by(h: &ObjectHost, group: ObjectId, p: &Reference, maker: &Refe
     put_and_log(&h.store, &unit).await.unwrap();
 }
 
-async fn add(h: &ObjectHost, who: u8, group: ObjectId, p: &Reference) -> Result<u64, String> {
+pub(crate) async fn add(
+    h: &ObjectHost,
+    who: u8,
+    group: ObjectId,
+    p: &Reference,
+) -> Result<u64, String> {
     let v = me(who);
     let g = v.write().unwrap();
     h.group_member_add("Circle", group, p, &g, T0 + 1)

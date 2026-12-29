@@ -13,62 +13,16 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use fs_core_door_client::WriteGrant;
-use fs_core_value::{ObjectId, Revision};
+use fs_core_value::Revision;
 use fs_objects::{Need, Require, put_many_and_log};
 
 use crate::create_prepared::Prepared;
 use crate::kind_data::KindData;
 use crate::module_key::ModuleKey;
 use crate::module_service::{extra_of, own_words};
+use crate::module_unit_types::{ModuleWrite, UnitDone};
 use crate::update_plan::UpdatePlan;
 use crate::{Created, ObjectHost, Refusal, caller};
-
-/// One write of a `module_unit`.
-#[derive(Debug, Clone)]
-pub enum ModuleWrite {
-    /// A new record of `kind`.
-    Create {
-        /// The kind (a kind of the module of the key).
-        kind: String,
-        /// The fields, as `module_create` takes them.
-        fields: Vec<(String, String)>,
-    },
-    /// A read-guard: the record `id` of `kind` must be live, the principal's (any person's when the kind is shared), and STILL at the revision `expect` the caller read, checked
-    /// inside the transaction before anything is written; otherwise the whole unit is refused with `guard-failed`. It writes nothing and has
-    /// no entry in the answer.
-    Guard {
-        /// The kind (a kind of the module of the key).
-        kind: String,
-        /// The record the caller decided on.
-        id: ObjectId,
-        /// The revision the caller read.
-        expect: u64,
-    },
-    /// A change of the record `id` of `kind` under the revision `expect` the caller saw.
-    Update {
-        /// The kind (a kind of the module of the key).
-        kind: String,
-        /// The record.
-        id: ObjectId,
-        /// The revision the caller saw (no retry).
-        expect: u64,
-        /// The fields, as `module_update` takes them.
-        fields: Vec<(String, String)>,
-    },
-}
-
-impl ModuleWrite {
-    fn kind(&self) -> &str {
-        match self {
-            Self::Create { kind, .. } | Self::Update { kind, .. } | Self::Guard { kind, .. } => {
-                kind
-            }
-        }
-    }
-}
-
-/// What one write of a unit has become: the record and its new revision.
-pub type UnitDone = Created;
 
 /// The name a failed read-guard carries in the store's error.
 const GUARD: &str = "guard";
@@ -79,6 +33,13 @@ enum Plan<'a> {
 }
 
 impl<'a> Plan<'a> {
+    fn readings_mut(&mut self) -> &mut Vec<fs_objects::Reading<'a>> {
+        match self {
+            Self::Create(c) => &mut c.readings,
+            Self::Update(u) => &mut u.readings,
+        }
+    }
+
     fn requires_mut(&mut self) -> &mut Vec<Require<'a>> {
         match self {
             Self::Create(c) => &mut c.requires,
@@ -105,9 +66,12 @@ impl ObjectHost {
         if writes.len() > self.limits.max_unit_writes {
             return Err(Refusal::UnitTooBig);
         }
-        let (guards, work): (Vec<&ModuleWrite>, Vec<&ModuleWrite>) = writes
-            .iter()
-            .partition(|w| matches!(w, ModuleWrite::Guard { .. }));
+        let (guards, work): (Vec<&ModuleWrite>, Vec<&ModuleWrite>) = writes.iter().partition(|w| {
+            matches!(
+                w,
+                ModuleWrite::Guard { .. } | ModuleWrite::GuardMember { .. }
+            )
+        });
         let work: Vec<ModuleWrite> = work.into_iter().cloned().collect();
         let writes = &work[..];
         if writes.is_empty() {
@@ -119,7 +83,13 @@ impl ObjectHost {
         }
         let mut guard_specs = Vec::with_capacity(guards.len());
         for g in &guards {
-            guard_specs.push(self.seat_kind(g.kind(), key)?);
+            guard_specs.push(match g {
+                // The group kind of a membership guard is any group kind: the guard asks about the principal's own membership only.
+                ModuleWrite::GuardMember { kind, .. } => {
+                    self.kind(kind).map_err(|_| Refusal::GuardFailed)?
+                }
+                other => self.seat_kind(other.kind(), key)?,
+            });
         }
         let mut specs: Vec<Arc<KindData>> = Vec::with_capacity(writes.len());
         for w in writes {
@@ -132,8 +102,14 @@ impl ObjectHost {
             .await?;
         // The read-guards are checked inside the transaction, before the first write.
         for (g, spec) in guards.iter().zip(&guard_specs) {
-            let ModuleWrite::Guard { id, expect, .. } = g else {
-                continue;
+            let (id, expect) = match g {
+                ModuleWrite::Guard { id, expect, .. } => (id, expect),
+                ModuleWrite::GuardMember { group, .. } => {
+                    let seqs = self.member_guard(spec, *group, &owner).await?;
+                    plans[0].readings_mut().extend(seqs);
+                    continue;
+                }
+                _ => continue,
             };
             let revision = Revision::from_number(*expect).ok_or(Refusal::GuardFailed)?;
             plans[0].requires_mut().push(Require {
@@ -209,7 +185,7 @@ impl ObjectHost {
                         None => creates.push((kind, 1)),
                     }
                 }
-                ModuleWrite::Guard { .. } => {}
+                ModuleWrite::Guard { .. } | ModuleWrite::GuardMember { .. } => {}
                 ModuleWrite::Update { id, fields, .. } => {
                     if let Some(name) = spec
                         .computed_actor
@@ -254,7 +230,7 @@ impl ObjectHost {
                     &spec.word_written,
                     extra,
                 )?),
-                ModuleWrite::Guard { .. } => continue,
+                ModuleWrite::Guard { .. } | ModuleWrite::GuardMember { .. } => continue,
                 ModuleWrite::Update {
                     id, expect, fields, ..
                 } => Plan::Update(
@@ -279,7 +255,9 @@ impl ObjectHost {
 /// The refusal of a failed unit write: the store does not say which write failed, so every kind of the unit may claim a unique violation
 /// of its own columns (the one-per-owner slot and a unique value name their table and column, so no other kind matches).
 fn unit_refusal(e: fs_objects::Error, specs: &[Arc<KindData>]) -> Refusal {
-    if matches!(&e, fs_objects::Error::Required { field } if field == GUARD) {
+    if matches!(&e, fs_objects::Error::Required { field } if field == GUARD)
+        || matches!(&e, fs_objects::Error::Moved { .. })
+    {
         return Refusal::GuardFailed;
     }
     let first = match e {

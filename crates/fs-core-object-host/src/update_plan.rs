@@ -23,7 +23,7 @@ pub(crate) struct UpdatePlan<'a> {
     gone: Vec<RowRemove<'a>>,
     stamp: fs_objects::Stamp,
     pub(crate) requires: Vec<fs_objects::Require<'a>>,
-    readings: Vec<fs_objects::Reading<'a>>,
+    pub(crate) readings: Vec<fs_objects::Reading<'a>>,
 }
 
 impl<'a> UpdatePlan<'a> {

@@ -28,6 +28,16 @@ impl ObjectHost {
     /// The groups `start` reaches over nest edges, trashed groups included: `down` follows holder to held (the groups whose people `start` gains), else held to
     /// holder (the groups that gain the people of `start`).
     pub(crate) async fn nest_reach(&self, start: ObjectId, down: bool) -> Result<Reach, Refusal> {
+        self.nest_reach_in(start, down, false).await
+    }
+
+    /// The walk of `nest_reach`; with `live_only` a trashed group is not entered (it conveys no people: the walk of a membership).
+    pub(crate) async fn nest_reach_in(
+        &self,
+        start: ObjectId,
+        down: bool,
+        live_only: bool,
+    ) -> Result<Reach, Refusal> {
         let (from, to) = if down {
             ("object", "held")
         } else {
@@ -41,9 +51,14 @@ impl ObjectHost {
             let mut next = BTreeSet::new();
             for chunk in frontier.chunks(CHUNK) {
                 let marks = vec!["?"; chunk.len()].join(", ");
+                let live = if live_only {
+                    " AND o.deleted IS NULL"
+                } else {
+                    ""
+                };
                 let sql = format!(
                     "SELECT n.{to} FROM fs_group_nest n JOIN objects o ON o.id = n.{to} \
-                     WHERE n.{from} IN ({marks})"
+                     WHERE n.{from} IN ({marks}){live}"
                 );
                 let rows = c
                     .query(&sql, chunk.iter().map(|i| id_value(*i)).collect())

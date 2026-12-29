@@ -74,6 +74,7 @@ mod module;
 mod module_add;
 mod module_build;
 mod module_create;
+mod module_guard_member;
 mod module_hist;
 mod module_key;
 mod module_plan;
@@ -82,6 +83,7 @@ mod module_service;
 mod module_sheet_keys;
 mod module_types;
 mod module_unit;
+mod module_unit_types;
 mod module_write;
 pub mod offer;
 mod one_per_owner;
@@ -129,6 +131,8 @@ mod layer_read_tests;
 mod layer_tests;
 #[cfg(test)]
 mod layer_write_tests;
+#[cfg(test)]
+mod module_guard_member_tests;
 #[cfg(test)]
 mod module_trash_tests;
 #[cfg(test)]
@@ -182,7 +186,7 @@ pub use member_list::{Member, MembersPage};
 pub use members::MemberSpec;
 pub use module_key::ModuleKey;
 pub use module_types::Limits;
-pub use module_unit::{ModuleWrite, UnitDone};
+pub use module_unit_types::{ModuleWrite, UnitDone};
 pub use part_rules::{NamesRule, OneOfRule, PartRules};
 pub use parts::PartSpec;
 pub use purge::Purged;
