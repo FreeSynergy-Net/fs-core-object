@@ -16,7 +16,7 @@ pub(crate) fn person(call: &Verified) -> Result<PersonRef, Refusal> {
     if stamp.delegated().is_some() {
         return Err(Refusal::DelegatedNotServed);
     }
-    if !matches!(stamp.acting(), Acting::Person) {
+    if !matches!(stamp.acting(), Acting::Person) || stamp.origin_acting() != Acting::Person {
         return Err(Refusal::ActorNotPerson);
     }
     Ok(PersonRef {
@@ -52,13 +52,15 @@ pub(crate) fn stamp_of(call: &Verified) -> fs_objects::Stamp {
     if stamp.acting() == Acting::Run {
         out.context = Some(format!("run:{}", stamp.caller().canonical()));
     }
-    // An AI (as the seat or as the origin of a run) is named in the log, so an audit tells its writes from the person's and from a person's run.
-    if stamp.acting() == Acting::Ai || stamp.origin_acting() == Acting::Ai {
-        out.context = Some(format!(
-            "ai:{} acting:{:?}",
-            stamp.caller().canonical(),
-            stamp.acting()
-        ));
+    // An AI is named in the log, so an audit tells its writes from the person's and from a person's run: the seat as `ai:<seat>`, a run that an
+    // AI started as `ai:<the seat that started the chain> run:<the run>` (a run's caller is the run, never the AI).
+    if stamp.acting() == Acting::Ai {
+        out.context = Some(format!("ai:{}", stamp.caller().canonical()));
+    } else if stamp.origin_acting() == Acting::Ai {
+        let seat = stamp
+            .origin_seat()
+            .map_or_else(|| "unknown".to_owned(), ToString::to_string);
+        out.context = Some(format!("ai:{seat} run:{}", stamp.caller().canonical()));
     }
     out
 }

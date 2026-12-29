@@ -61,7 +61,12 @@ impl ObjectHost {
         call: &Verified,
     ) -> Result<Option<RecordRow>, Refusal> {
         let spec = self.kind(kind)?;
-        spec.reader(call)?;
+        // An AI the ceiling bars finds nothing: the same answer as a value nobody holds.
+        match spec.reader(call) {
+            Ok(_) => {}
+            Err(Refusal::RecordUnseen) => return Ok(None),
+            Err(other) => return Err(other),
+        }
         let column = field.replace('-', "_");
         if !spec.unique.contains(&column) {
             return Err(Refusal::FieldTypeUnsupported(field.to_owned()));
