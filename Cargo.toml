@@ -1,12 +1,12 @@
 [workspace]
 resolver = "2"
 members = ["crates/fs-object", "crates/fs-objects"]
-# Release 1 (0.9.0) is the model and the store. The texts, the host and the serving layer stay in the tree but out of the workspace until
+# Release 0.10.0 is the model and the store. The texts, the host and the serving layer stay in the tree but out of the workspace until
 # the crates they depend on (the language tag, the connector and the door crates) are tagged and indexed; then they return.
 exclude = ["crates/fs-core-object-text", "crates/fs-core-object-text-icu", "crates/fs-core-object-host", "crates/fs-core-object-serve"]
 
 [workspace.package]
-version = "0.9.0"
+version = "0.10.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/FreeSynergy-Net/fs-core-object"

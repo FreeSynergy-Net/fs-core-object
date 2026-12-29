@@ -623,7 +623,7 @@ dependencies = [
 
 [[package]]
 name = "fs-object"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "fs-core-time",
  "fs-core-value",
@@ -636,7 +636,7 @@ dependencies = [
 
 [[package]]
 name = "fs-objects"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "base64",
  "chrono",
