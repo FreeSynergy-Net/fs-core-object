@@ -9,7 +9,7 @@ use fs_core_door_client::Verified;
 use fs_objects::codec::{get_id, text};
 
 use crate::host::RecordRow;
-use crate::{ObjectHost, Refusal, caller};
+use crate::{ObjectHost, Refusal};
 
 impl ObjectHost {
     /// The record of `kind` named `name` that the person of `call` may see.
@@ -29,7 +29,7 @@ impl ObjectHost {
             let found = self.layer_get(kind, name, call).await?;
             return self.get(kind, found.entry.id, call).await;
         }
-        let person = caller::person_or_run(call)?;
+        let person = spec.reader(call)?;
         let (clause, values) = crate::sight::Seen::of_kind(&spec, &person).clause();
         let ids = {
             let c = self.store.read().await;

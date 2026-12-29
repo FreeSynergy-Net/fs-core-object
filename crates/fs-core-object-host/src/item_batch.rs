@@ -121,7 +121,7 @@ impl ObjectHost {
         let actor = if how.by.is_some() {
             caller::person(grant.call())?
         } else {
-            caller::person_or_run(grant.call())?
+            spec.writer(grant.call())?
         };
         let mut tries = 0;
         loop {

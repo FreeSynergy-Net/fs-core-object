@@ -7,7 +7,7 @@ use fs_core_value::ObjectId;
 use fs_objects::codec::id_value;
 
 use crate::host::RecordRow;
-use crate::{ObjectHost, Refusal, caller, parts};
+use crate::{ObjectHost, Refusal, parts};
 
 impl ObjectHost {
     /// The one live record `id` of `kind` that the person of `call` may see (the sight of `list`); absent, trashed, of another kind and
@@ -20,7 +20,7 @@ impl ObjectHost {
     ) -> Result<RecordRow, Refusal> {
         let spec = self.kind(kind)?;
         spec.offers("get")?;
-        let person = caller::person_or_run(call)?;
+        let person = spec.reader(call)?;
         let (clause, values) = crate::sight::Seen::of_kind(&spec, &person).clause();
         let c = self.store.read().await;
         let sql = format!(
