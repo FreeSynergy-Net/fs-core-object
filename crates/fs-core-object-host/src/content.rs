@@ -40,7 +40,6 @@ pub(crate) struct Wired {
 }
 
 /// How long stored bytes stay pinned while no record holds them yet.
-#[cfg(test)]
 const PIN: std::time::Duration = std::time::Duration::from_secs(3600);
 
 impl ObjectHost {
@@ -134,9 +133,7 @@ impl ObjectHost {
         self.read_verified(digest, sink).await
     }
 
-    /// How many records (live or in the trash) of the kinds with content fields hold `digest`. Test-only until the purge of a record calls
-    /// `release_content` (a card).
-    #[cfg(test)]
+    /// How many records (live or in the trash) of the kinds with content fields hold `digest`.
     pub(crate) async fn content_references(&self, digest: &Digest) -> Result<usize, Refusal> {
         let kinds: Vec<_> = self
             .kinds
@@ -187,8 +184,7 @@ impl ObjectHost {
     }
 
     /// Removes the bytes of `digest` from the store when no record refers to it any more (live or in the trash: the trash keeps the bytes).
-    /// The host decides, never a caller. Meant for the purge of a record, which calls it after the record row is gone (test-only until then).
-    #[cfg(test)]
+    /// The host decides, never a caller. The purge of a record calls it after the record row is gone.
     pub(crate) async fn release_content(&self, digest: &Digest) -> Result<bool, Refusal> {
         let wired = self.wired()?;
         let pinned = wired

@@ -30,6 +30,7 @@ pub struct ObjectHost {
     pub(crate) builds: tokio::sync::Mutex<usize>,
     /// The names and the tree sequences of the member words, registered when the first member word writes.
     pub(crate) member_tables: tokio::sync::OnceCell<()>,
+    pub(crate) tombstone_tables: tokio::sync::OnceCell<()>,
     /// The people and the consents of the group words, registered when the first group word writes.
     pub(crate) group_tables: tokio::sync::OnceCell<()>,
     /// Who owns the installation layer of the shelves (a person id), until groups replace it.
@@ -67,6 +68,7 @@ impl ObjectHost {
             limits: crate::Limits::default(),
             builds: tokio::sync::Mutex::new(0),
             member_tables: tokio::sync::OnceCell::new(),
+            tombstone_tables: tokio::sync::OnceCell::new(),
             group_tables: tokio::sync::OnceCell::new(),
             installation_owner: None,
             keys_stale: std::sync::atomic::AtomicBool::new(false),
