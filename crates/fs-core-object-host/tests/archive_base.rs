@@ -33,7 +33,7 @@ fn entry_kind() -> fs_format_fsp::KindSource {
         of: "ZipArchive".into(),
         parent: "archive".into(),
         name_role: "name".into(),
-        order_role: Some("order".into()),
+        order_role: Some("position".into()),
         format_role: None,
         compare_key: CompareKey::Exact,
         unique_in_parent: vec!["name".into()],
