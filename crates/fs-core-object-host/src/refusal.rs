@@ -66,6 +66,8 @@ pub enum Refusal {
     ValueTaken(String),
     /// A bulk create carries no row, too many rows or too many bytes.
     CreateManyTooBig,
+    /// A `module_unit` carries no write or more writes than `Limits::max_unit_writes`.
+    UnitTooBig,
     /// Writers kept taking the same place in one container, more often than the retry bound allows.
     OrderRaced,
     /// Two kinds (or a kind and one of its parts) write the same table: their rows would mix.

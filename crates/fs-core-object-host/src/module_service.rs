@@ -41,7 +41,7 @@ pub(crate) fn extra_of<'a>(
 
 impl ObjectHost {
     /// The kind of the module that holds `key`; an unknown kind answers like a wrong key.
-    fn seat_kind(&self, kind: &str, key: &ModuleKey) -> Result<std::sync::Arc<KindData>, Refusal> {
+    pub(crate) fn seat_kind(&self, kind: &str, key: &ModuleKey) -> Result<std::sync::Arc<KindData>, Refusal> {
         let spec = self.kind(kind).map_err(|_| Refusal::ModuleKeyWrong)?;
         if spec.module.as_deref() != Some(key.prefix()) {
             return Err(Refusal::ModuleKeyWrong);
@@ -162,7 +162,7 @@ impl ObjectHost {
 
 /// Whether the kind has words of its own that are the only way to write it (people of a group, layers of a shelf, a tree of members, the
 /// steps and the state of a run: a seat never sets a run's state directly).
-fn own_words(spec: &KindData) -> bool {
+pub(crate) fn own_words(spec: &KindData) -> bool {
     spec.group.is_some()
         || spec.layered.is_some()
         || spec.members.is_some()

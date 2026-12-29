@@ -27,6 +27,8 @@ pub struct Limits {
     pub max_create_many_per_hour: usize,
     /// The most bytes of values one `module_create_many` call carries (more is `create-many-too-big`, nothing is written).
     pub max_create_many_bytes: usize,
+    /// The most writes one `module_unit` call carries (more, or none, is `unit-too-big`, nothing is written).
+    pub max_unit_writes: usize,
     /// The longest order key of a part row, in characters (at most [`fs_object::OrderKey::MAX_LEN`]); a longer key is `rank-too-long`.
     pub max_key_len: usize,
     /// The most items one page of `items` holds, whatever the caller asked for.
@@ -49,6 +51,7 @@ impl Default for Limits {
             max_create_many_rows: 500,
             max_create_many_bytes: 1_048_576,
             max_create_many_per_hour: 20_000,
+            max_unit_writes: 50,
             max_key_len: fs_object::OrderKey::MAX_LEN,
             max_page: 100,
             max_part_rows: fs_format_fsp::MAX_PART_ROWS as usize,

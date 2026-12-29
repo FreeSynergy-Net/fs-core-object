@@ -77,7 +77,9 @@ mod module_create;
 mod module_hist;
 mod module_key;
 mod module_plan;
+mod module_read;
 mod module_service;
+mod module_unit;
 mod module_sheet_keys;
 mod module_types;
 mod module_write;
@@ -151,6 +153,7 @@ mod stamp_tests;
 #[path = "../tests/support/mod.rs"]
 mod support;
 mod update;
+mod update_plan;
 
 pub use absent::ABSENT_FUNCTIONS;
 pub use content::{
@@ -165,6 +168,7 @@ pub use group_manage::{GroupManage, ManageDecision, ManageRights, ManagersView};
 pub use group_managers::GroupAt;
 pub use group_page::{GroupPerson, GroupPersonsPage};
 pub use group_spec::{GroupSpec, MAX_DEPTH_CEILING};
+pub use module_unit::{ModuleWrite, UnitDone};
 pub use host::{Created, ObjectHost, RecordRow, RecordsPage};
 pub use item_batch_ops::{ItemOp, MAX_BATCH};
 pub use items::Item;

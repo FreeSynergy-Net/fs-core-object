@@ -7,18 +7,12 @@
 
 use fs_core_door_client::WriteGrant;
 use fs_core_value::{ObjectId, Revision};
-use fs_objects::codec::{get_id, get_int, id_value, text};
-use fs_objects::log::{FieldChange, Kind};
-use fs_objects::log_codec::LogValue;
-use fs_objects::{Need, Put, RowRemove, RowWrite, Unit, put_and_log};
-use turso::Value;
+use fs_objects::log::Kind;
+use fs_objects::{Need, Put, Unit, put_and_log};
 
-use crate::change_rows::{
-    RECORD, all_columns, lifecycle, merged, part_row, position_of, record, split_removes,
-};
+use crate::change_rows::{RECORD, lifecycle};
 use crate::host::Created;
 use crate::kind_data::KindData;
-use crate::parts;
 use crate::{ObjectHost, Refusal, caller};
 
 impl ObjectHost {
@@ -69,105 +63,10 @@ impl ObjectHost {
         extra: crate::extra::Extra<'_>,
     ) -> Result<Created, Refusal> {
         let spec = self.kind(kind)?;
-        spec.offers("update")?;
-        let expect = Revision::from_number(expect).ok_or(Refusal::Changed)?;
-        let (removes, rest) = split_removes(&spec, given);
-        if let Some((part, _)) = removes.iter().find(|(p, _)| p.native_only) {
-            return Err(Refusal::PartNativeOnly(part.name.clone()));
-        }
-        let sorted = parts::sort_trusted(&spec, &rest, trusted)?;
-        if rest.is_empty() && removes.is_empty() {
-            return Err(Refusal::MissingField("change".to_owned()));
-        }
-        let mut requires = self.requirements(&spec, &sorted, actor)?;
-        requires.push(record(&spec, id, Need::Live, actor));
-        let c = self.store.read().await;
-        // First of all: is this a live record of this kind that the caller owns? Nothing else answers before that (no oracle for the
-        // existence or the revision of another person's record).
-        let sql = "SELECT o.rev FROM objects o WHERE o.id = ? AND o.type = ? AND o.deleted IS NULL AND o.attributed_to_id = ?";
-        let seen = c
-            .query(
-                sql,
-                vec![id_value(id), text(&spec.kind), text(&actor.id.canonical())],
-            )
+        let plan = self
+            .prepare_update(&spec, id, expect, given, actor, now, trusted, extra)
             .await?;
-        let Some(row) = seen.first() else {
-            return Err(Refusal::RecordUnseen);
-        };
-        if get_int(row, 0)? != i64::try_from(expect.number()).unwrap_or(-1) {
-            return Err(Refusal::Changed);
-        }
-        let top_sql = format!(
-            "SELECT {} FROM {} WHERE object = ?",
-            all_columns(spec.table),
-            spec.table.name
-        );
-        let top = c.query(&top_sql, vec![id_value(id)]).await?;
-        let Some(current) = top.first() else {
-            return Err(Refusal::RecordUnseen);
-        };
-        let (row, mut changes) = merged(spec.table, current, &sorted.top, "", None)?;
-        let mut rows = vec![RowWrite {
-            table: spec.table,
-            key: &["id"],
-            values: row,
-        }];
-        let mut gone = Vec::new();
-        for part in &spec.parts {
-            let psql = format!(
-                "SELECT {} FROM {} WHERE object = ? ORDER BY position",
-                all_columns(part.table),
-                part.table.name
-            );
-            let existing = c.query(&psql, vec![id_value(id)]).await?;
-            let at = |n: u32| {
-                existing.iter().find(|r| matches!(r.get(position_of(part)), Some(Value::Integer(p)) if *p == i64::from(n)))
-            };
-            for g in sorted.parts.iter().filter(|g| g.part.name == part.name) {
-                rows.push(part_row(part, g, at(g.number), id, now, &mut changes)?);
-            }
-            for (_, n) in removes.iter().filter(|(p, _)| p.name == part.name) {
-                let found = at(*n)
-                    .ok_or_else(|| Refusal::UnknownField(format!("{}-{n}-remove", part.name)))?;
-                gone.push(RowRemove {
-                    table: part.table,
-                    id: get_id(found, 0)?,
-                });
-                changes.push(FieldChange {
-                    field: part.name.clone(),
-                    row_key: Some(n.to_string()),
-                    old: Some(LogValue::Text("present".to_owned())),
-                    new: None,
-                });
-            }
-        }
-        let existing = if crate::part_rules::has_rules(&spec) {
-            crate::part_rules::load(&c, &spec, id).await?
-        } else {
-            Vec::new()
-        };
-        crate::part_rules::verify(&spec, existing, &rows, &gone)?;
-        rows.extend(extra.rows);
-        drop(c);
-        let name = sorted
-            .top
-            .iter()
-            .find(|(col, _)| *col == spec.title)
-            .map(|(_, t)| t.as_str());
-        let unit = Unit {
-            object: id,
-            put: Put::Update { expect, name },
-            activity: Kind::Update,
-            actor,
-            now,
-            rows,
-            changes,
-            stamp: extra.stamp,
-            requires,
-            readings: extra.readings,
-            removes: gone,
-        };
-        self.run_unique(&spec, &unit).await
+        self.run_unique(&spec, &plan.unit(actor, now)).await
     }
 
     /// Moves the record `id` of `kind` to the trash under the revision `expect` the caller saw.

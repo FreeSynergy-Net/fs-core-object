@@ -269,27 +269,7 @@ impl ObjectHost {
         spec.offers("list")?;
         let person = caller::person_or_run(call)?;
         let seen = crate::sight::Seen::of_kind(&spec, &person).clause();
-        let c = self.store.read().await;
-        let page = fs_objects::read::list_where(&c, &spec.kind, seen, after, limit).await?;
-        let mut records = Vec::with_capacity(page.items.len());
-        for item in page.items {
-            let mut values = parts::shown(&c, spec.table, "", &item.id).await?;
-            for part in &spec.parts {
-                let rows = parts::shown_parts(&c, part, &item.id).await?;
-                values.extend(rows);
-            }
-            self.resolve_links(&c, &spec, &person, &mut values).await?;
-            records.push(RecordRow {
-                id: item.id,
-                name: item.name,
-                revision: item.revision,
-                values,
-            });
-        }
-        Ok(RecordsPage {
-            records,
-            next: page.next,
-        })
+        self.list_page(&spec, &person, seen, after, limit).await
     }
 }
 
