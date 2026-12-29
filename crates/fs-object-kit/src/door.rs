@@ -11,9 +11,9 @@ use fs_connection_local_contract::canonical::{DOMAIN_TAG, encode};
 use fs_connection_local_contract::names::HostName;
 use fs_connection_local_contract::{Acting, ConnectionId, Stamp, StampParts};
 use fs_core_os::PeerFacts;
-use fs_door_client::{DoorClient, EPOCH_DOMAIN_TAG, SignedEpoch, Verified, epoch_bytes};
 use fs_core_time::{BootId, Ticks, TicksSource};
 use fs_core_value::{CheckedName, Reference};
+use fs_door_client::{DoorClient, EPOCH_DOMAIN_TAG, SignedEpoch, Verified, epoch_bytes};
 
 struct Clock;
 
