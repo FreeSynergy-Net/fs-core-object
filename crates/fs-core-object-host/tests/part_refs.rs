@@ -41,6 +41,7 @@ fn kind(name: &str, parts: Vec<PartSource>) -> KindSource {
         one_per_owner: false,
         on_gone: vec![],
         follows: None,
+        unique: Vec::new(),
     }
 }
 

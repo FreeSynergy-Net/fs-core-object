@@ -91,6 +91,7 @@ mod rank;
 mod record_by_name;
 mod record_get;
 mod run_log;
+mod unique;
 #[cfg(test)]
 extern crate self as fs_core_object_host;
 #[cfg(test)]

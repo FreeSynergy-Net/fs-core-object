@@ -106,6 +106,13 @@ pub(crate) fn build_table_with(plan: &Plan, fields: &[(String, FieldType, bool)]
         );
         indexes.push(leak(sql.into_boxed_str()));
     }
+    for column in &plan.unique {
+        let sql = format!(
+            "CREATE UNIQUE INDEX {0}_{column}_unique ON {0} ({column})",
+            plan.name
+        );
+        indexes.push(leak(sql.into_boxed_str()));
+    }
     Table {
         name: leak(plan.name.clone().into_boxed_str()),
         cols: leak(cols.into_boxed_slice()),
@@ -147,6 +154,7 @@ pub(crate) fn build_module(
         if kind.one_per_owner {
             d = d.one_per_owner(crate::module_sheet_keys::OWNER_COLUMN);
         }
+        d.unique.clone_from(&top.unique);
         if let (Some((parent, key, format)), Some(member)) = (&top.member, &kind.member) {
             let mut spec = crate::members::MemberSpec::new(parent, key, format);
             if let Some(space) = &member.name_space {

@@ -74,6 +74,7 @@ pub fn runs(ceiling: u32) -> KindSource {
         one_per_owner: false,
         on_gone: vec![],
         follows: None,
+        unique: Vec::new(),
     }
 }
 

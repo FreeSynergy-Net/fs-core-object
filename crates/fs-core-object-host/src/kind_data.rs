@@ -45,6 +45,8 @@ pub struct KindData {
     /// The kinds this kind extends, nearest first (recorded at registration): a reference to an abstract host base (`Actor`) accepts an
     /// object of this kind when the base is named here.
     pub(crate) ancestry: Vec<String>,
+    /// The columns (table names) of fields marked `unique = true`: a second record with the same value is `value-taken`.
+    pub(crate) unique: Vec<String>,
     /// Who sees a record beyond its owner. `Sees::Shared` (a language, a theme): every person may refer to AND read its records; every
     /// other shape is read and referred to by the owner only until the host evaluates it (`Flag`, `Via` and `Native` fail closed, never wider).
     pub sees: Sees,
@@ -96,6 +98,7 @@ impl KindData {
             links: Vec::new(),
             content_fields: None,
             ancestry: Vec::new(),
+            unique: Vec::new(),
             sees: Sees::Owner,
             sets: vec![
                 WordSet::Records,

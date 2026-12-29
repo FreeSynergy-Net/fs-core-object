@@ -1,0 +1,73 @@
+//! A field marked `unique = true`: the table holds a UNIQUE index over its column, so a second record with the same value is refused with
+//! `value-taken` (create and update), a record in the trash keeps its value until it is purged, and a lookup by value finds the record the
+//! asker sees.
+//!
+//! The lookup answers nothing for a record the asker does not see: there is no oracle for the existence of another person's value.
+//!
+//! Pattern: Specification (the store's unique index decides, never read-then-write), Finder over the one sight rule of `get`.
+
+use fs_core_door_client::Verified;
+use fs_objects::codec::{get_id, text};
+
+use crate::kind_data::KindData;
+use crate::{ObjectHost, RecordRow, Refusal};
+
+/// A refusal of the store's unique index over a unique column of `spec`'s table is `value-taken`; any other refusal stays.
+pub(crate) fn taken(e: Refusal, spec: &KindData) -> Refusal {
+    if spec.unique.is_empty() {
+        return e;
+    }
+    match e {
+        Refusal::Invalid(problems) => {
+            let hit = spec.unique.iter().find(|column| {
+                problems.iter().any(|p| {
+                    let reason = p.reason.to_lowercase();
+                    p.field == "store"
+                        && reason.contains("unique")
+                        && reason.contains(spec.table.name)
+                        && reason.contains(column.as_str())
+                })
+            });
+            match hit {
+                Some(column) => Refusal::ValueTaken(crate::host::kebab(column)),
+                None => Refusal::Invalid(problems),
+            }
+        }
+        other => other,
+    }
+}
+
+impl ObjectHost {
+    /// The record of `kind` whose unique field `field` holds `value`, when the asker sees it (the sight rule of `get`); `None` when there is
+    /// none or the asker does not see it (one answer for both).
+    ///
+    /// # Errors
+    /// `field-type-unsupported` (the field is not marked unique) and the refusals of `get` other than an unseen record.
+    pub async fn find_unique(
+        &self,
+        kind: &str,
+        field: &str,
+        value: &str,
+        call: &Verified,
+    ) -> Result<Option<RecordRow>, Refusal> {
+        let spec = self.kind(kind)?;
+        let column = field.replace('-', "_");
+        if !spec.unique.contains(&column) {
+            return Err(Refusal::FieldTypeUnsupported(field.to_owned()));
+        }
+        let sql = format!("SELECT object FROM {} WHERE {column} = ?", spec.table.name);
+        let found = {
+            let c = self.store.read().await;
+            c.query(&sql, vec![text(value)]).await?
+        };
+        let Some(row) = found.first() else {
+            return Ok(None);
+        };
+        let id = get_id(row, 0)?;
+        match self.get(kind, id, call).await {
+            Ok(record) => Ok(Some(record)),
+            Err(Refusal::RecordUnseen) => Ok(None),
+            Err(other) => Err(other),
+        }
+    }
+}

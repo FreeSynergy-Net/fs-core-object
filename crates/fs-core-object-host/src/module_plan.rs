@@ -72,6 +72,8 @@ pub(crate) struct Plan {
     pub(crate) owner_slot: bool,
     /// The kind is a member of a tree: the three columns the member words write (parent, compare key of the name, format), as table names.
     pub(crate) member: Option<(String, String, String)>,
+    /// The columns of fields marked `unique = true`: the table holds a UNIQUE index over each.
+    pub(crate) unique: Vec<String>,
 }
 
 pub(crate) fn plan_table(
@@ -144,6 +146,7 @@ pub(crate) fn plan_table(
         hist,
         owner_slot: false,
         member: None,
+        unique: Vec::new(),
     })
 }
 
