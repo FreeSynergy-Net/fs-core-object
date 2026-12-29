@@ -8,7 +8,7 @@ use fs_core_value::{ObjectId, Revision};
 use fs_objects::codec::id_value;
 use fs_objects::log::{FieldChange, Kind};
 use fs_objects::log_codec::LogValue;
-use fs_objects::{Error, Need, Put, RowWrite, Unit, put_and_log};
+use fs_objects::{Error, Need, Put, Require, RowWrite, Unit, put_and_log};
 use turso::Value;
 
 const T0: i64 = 1_794_823_200_000;
@@ -52,7 +52,11 @@ fn unit<'a>(
     }
 }
 
-fn want<'a>(object: ObjectId, kind: &'a str, owner: Option<&'a PersonRef>) -> Require<'a> {
+fn want<'a>(
+    object: ObjectId,
+    kind: &'a str,
+    owner: Option<&'a fs_core_value::PersonRef>,
+) -> Require<'a> {
     Require {
         field: "link".into(),
         need: Need::Live,
