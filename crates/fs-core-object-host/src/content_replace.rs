@@ -5,7 +5,8 @@
 //! update path: the revision the caller saw is the compare of that write, so any change between the check of the digest and the write (another
 //! replace, a rename, a trash) moves the revision and the write is refused with `changed`, nothing changed. The three measured fields
 //! (size, digest, media type) are written by the host from the measurement; a caller never names them. One change in the feed of the record, a
-//! new revision: a person can revert it and a watcher sees it. A replace of a record that is in the trash is refused (`record-unseen`).
+//! new revision that a watcher sees. The replace is FINAL for the old bytes: once no record holds the old digest they are released, so no word may
+//! restore the old digest (no revert word of content exists; one that is built later must answer `content-missing` for bytes that are gone). A replace of a record that is in the trash is refused (`record-unseen`).
 //!
 //! Pattern: Compare-and-set over the one update path (`update_trusted`), content addressed bytes behind the content port.
 
