@@ -21,7 +21,7 @@ pub struct Served {
     pub kind: &'static str,
 }
 
-/// The call-level decision "may this caller use this word on this kind at all" (A4 rights 1.2). The door owns it; until the door client
+/// The call-level decision "may this caller use this word on this kind at all" (rights rule 1.2). The door owns it; until the door client
 /// carries it, the one who builds the serving layer supplies it. A missing answer is a refusal: nothing is allowed by default.
 pub trait Decide: Send + Sync {
     /// `true` only when `actor` may use `word` of `module` on records of `kind`.
