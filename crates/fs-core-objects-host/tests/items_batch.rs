@@ -101,13 +101,11 @@ fn workflow() -> KindSource {
         unique: Vec::new(),
     }
 }
-
 fn given(list: &[(&str, &str)]) -> Vec<(String, String)> {
     list.iter()
         .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
         .collect()
 }
-
 async fn host() -> ObjectHost {
     let h = ObjectHost::new(
         Store::open(":memory:", 0).await.unwrap(),

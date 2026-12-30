@@ -1,7 +1,5 @@
 //! Card 22b: a module's kinds from its SHEET alone: tables built from the field lists at run time, no constant, no change of the core.
-
 mod support;
-
 use fs_core_objects_host::{KindData, ObjectHost};
 use fs_core_objects_store::Store;
 use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, PartSource, Sees, WordSet};
