@@ -1,0 +1,157 @@
+//! The fixture of the run-log rows: a run kind with a steps part, the spec, a host with the module registered, a started run, and the helpers that write a step.
+
+#![allow(dead_code)]
+
+use crate::items_fixture::{T0, given};
+use crate::support::run_call;
+use fs_core_contract::Acting;
+use fs_core_object_host::{KindData, ModuleKey, ObjectHost, Refusal, RunLogSpec, StepRow};
+use fs_core_value::ObjectId;
+use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, PartSource, Sees, WordSet};
+use fs_objects::Store;
+
+pub fn runs(ceiling: u32) -> KindSource {
+    let text = |n: &str| FieldData::optional(n, FieldType::Text);
+    KindSource {
+        kind: "WorkflowRun".into(),
+        key: String::new(),
+        version: 1,
+        title: "workflow".into(),
+        label: None,
+        fields: vec![
+            FieldData::required("workflow", FieldType::Text),
+            FieldData::optional(
+                "state",
+                FieldType::Enum(vec![
+                    "running".into(),
+                    "waiting".into(),
+                    "done".into(),
+                    "refused".into(),
+                ]),
+            ),
+        ],
+        parts: vec![PartSource {
+            unique: vec![],
+            names: vec![],
+            refs: vec![],
+            read_only: vec![],
+            one_of: None,
+            native_only: true,
+            name: "steps".into(),
+            max: ceiling,
+            fields: vec![
+                FieldData::required("step", FieldType::Text),
+                text("answer"),
+                text("outcome"),
+                text("actor"),
+                text("acting"),
+                FieldData::required("ended", FieldType::Text),
+            ],
+        }],
+        refs: vec![],
+        read_only: vec!["state".into()],
+        sees: Sees::Owner,
+        sets: vec![
+            WordSet::Records,
+            WordSet::Trash,
+            WordSet::Versions,
+            WordSet::Read,
+        ],
+        ai_access: AiAccess::No,
+        extends: vec![],
+        forms: vec![],
+        member: None,
+        ordered_in: None,
+        word_written: vec!["state".into()],
+    }
+}
+
+pub fn spec() -> RunLogSpec {
+    RunLogSpec::new(
+        "steps",
+        "state",
+        &["running", "waiting", "done", "refused"],
+        2,
+        "refused",
+    )
+}
+
+pub async fn setup(ceiling: u32) -> (ObjectHost, ModuleKey) {
+    let h = ObjectHost::new(
+        Store::open(":memory:", 0).await.unwrap(),
+        Vec::<KindData>::new(),
+    )
+    .unwrap();
+    let key = h
+        .register_module_with("flows", &[runs(ceiling)], &[("WorkflowRun", spec())], 0)
+        .await
+        .unwrap();
+    (h, key)
+}
+
+/// A run of person 1 made by the module's seat (a run that person 1 started, caller person 4).
+pub async fn begin(h: &ObjectHost, key: &ModuleKey) -> ObjectId {
+    let seat = run_call(4, Acting::Person, 1);
+    h.module_create(
+        "WorkflowRun",
+        key,
+        &given(&[("workflow", "new-task"), ("state", "running")]),
+        &seat.write().unwrap(),
+        T0,
+    )
+    .await
+    .unwrap()
+    .id
+}
+
+pub fn step(name: &str, outcome: Option<&str>) -> StepRow {
+    StepRow {
+        step: name.to_owned(),
+        answer: None,
+        outcome: outcome.map(str::to_owned),
+        ended: "2026-12-28T10:00:00Z".to_owned(),
+    }
+}
+
+pub async fn done(
+    h: &ObjectHost,
+    key: &ModuleKey,
+    run: ObjectId,
+    row: &StepRow,
+    state: Option<&str>,
+) -> Result<(u64, bool), String> {
+    let seat = run_call(4, Acting::Person, 1);
+    h.run_step_done(
+        "WorkflowRun",
+        key,
+        run,
+        row,
+        state,
+        &seat.write().unwrap(),
+        T0 + 5,
+    )
+    .await
+    .map(|d| (d.revision, d.ceiling))
+    .map_err(|e: Refusal| e.code().to_owned())
+}
+
+pub async fn attempt(
+    h: &ObjectHost,
+    run: ObjectId,
+    row: &StepRow,
+    who: fs_core_door_client::Verified,
+    key: &ModuleKey,
+) -> Result<(), String> {
+    h.run_step_done(
+        "WorkflowRun",
+        key,
+        run,
+        row,
+        None,
+        &who.write().unwrap(),
+        T0 + 6,
+    )
+    .await
+    .map(|_| ())
+    .map_err(|e: Refusal| e.code().to_owned())
+}
