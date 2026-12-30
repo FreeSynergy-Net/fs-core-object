@@ -46,7 +46,7 @@ fn the_owner_reads_the_create_of_a_record_as_a_changes_page() {
     let item = items.get(0);
     assert_eq!(item.get_object().unwrap().to_str().unwrap(), id);
     assert_eq!(item.get_kind().unwrap(), ChangeKind::Create);
-    assert!(page.get_next().unwrap().get_opaque().unwrap().is_empty());
+    assert_eq!(page.get_next().unwrap().get_opaque().unwrap().len(), 0);
 }
 
 #[test]
