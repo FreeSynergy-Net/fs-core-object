@@ -35,6 +35,13 @@ impl ObjectHost {
     ) -> Result<(), Refusal> {
         let limits = self.limits;
         let prefix = snake(module, limits.max_name)?;
+        // A kind with no table is registered with its module sheet (owner-only and no-AI checked there), never added afterwards.
+        if let Some(k) = kinds
+            .iter()
+            .find(|k| !matches!(k.store, fs_format_fsp::Store::Host))
+        {
+            return Err(Refusal::ServedKindWrong(k.kind.clone()));
+        }
         let mut builds = self.builds.lock().await;
         // `extends` is resolved against the added kinds and the base kinds of the host (not against kinds registered earlier).
         let resolved = crate::extends::resolve(kinds)?;

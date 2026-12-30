@@ -134,3 +134,55 @@ async fn a_second_kind_of_the_same_name_is_refused() {
         .unwrap_err();
     assert_eq!(e.code(), "kind-exists");
 }
+
+#[tokio::test]
+async fn a_table_less_kind_is_never_added_to_a_registered_module() {
+    let h = host().await;
+    h.register_plain("feedmod", &[base("note")], T0)
+        .await
+        .unwrap();
+    let e = h
+        .add_kinds("feedmod", &[served("activity")], &[], T0)
+        .await
+        .unwrap_err();
+    assert_eq!(e.code(), "served-kind-wrong");
+}
+
+#[tokio::test]
+async fn a_served_name_cannot_be_taken_by_a_kind_with_a_table() {
+    let h = host().await;
+    h.register_plain("feedmod", &[served("activity")], T0)
+        .await
+        .unwrap();
+    let e = h
+        .register_plain("other", &[base("activity")], T0)
+        .await
+        .unwrap_err();
+    assert_eq!(e.code(), "kind-exists");
+    h.register_plain("third", &[base("note")], T0)
+        .await
+        .unwrap();
+    let e = h
+        .add_kinds("third", &[base("activity")], &[], T0)
+        .await
+        .unwrap_err();
+    assert_eq!(e.code(), "kind-exists");
+}
+
+#[tokio::test]
+async fn sheets_of_table_less_kinds_count_against_the_module_bound() {
+    let mut limits = fs_core_objects_host::Limits::default();
+    limits.max_modules = 2;
+    let h = host().await.with_limits(limits);
+    h.register_plain("one", &[served("one_kind")], T0)
+        .await
+        .unwrap();
+    h.register_plain("two", &[served("two_kind")], T0)
+        .await
+        .unwrap();
+    let e = h
+        .register_plain("three", &[served("three_kind")], T0)
+        .await
+        .unwrap_err();
+    assert_eq!(e.code(), "build-slots-used-up");
+}

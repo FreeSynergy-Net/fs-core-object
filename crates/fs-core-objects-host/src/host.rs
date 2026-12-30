@@ -91,6 +91,15 @@ impl ObjectHost {
         crate::kind_checks::check_kinds(std::slice::from_ref(&kind))?;
         crate::kind_checks::check_part_ceiling(std::slice::from_ref(&kind), &self.limits)?;
         let mut kinds = self.kinds.write().unwrap_or_else(PoisonError::into_inner);
+        if self
+            .served
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            .any(|s| s.kind == kind.kind)
+        {
+            return Err(Refusal::KindExists(kind.kind));
+        }
         if kinds.iter().any(|k| k.kind == kind.kind) {
             return Err(Refusal::KindExists(kind.kind));
         }

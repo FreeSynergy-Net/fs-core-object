@@ -51,6 +51,19 @@ impl ObjectHost {
             .kinds
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // A kind served without a table owns its name too.
+        {
+            let served = self
+                .served
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Some((kind, _, _)) = plans
+                .iter()
+                .find(|(k, _, _)| served.iter().any(|s| s.kind == k.kind))
+            {
+                return Err(Refusal::KindExists(kind.kind.clone()));
+            }
+        }
         let mut seen_kinds: Vec<&str> = Vec::new();
         let mut seen_tables: Vec<String> = have
             .iter()
@@ -146,6 +159,10 @@ impl ObjectHost {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             if modules.iter().any(|m| m.prefix == prefix) {
                 return Err(Refusal::ModuleExists(prefix));
+            }
+            // This path builds nothing, so the build counter does not bound it: the registered modules do.
+            if modules.len() >= limits.max_modules {
+                return Err(Refusal::BuildSlotsUsedUp);
             }
             modules.push(Registered {
                 prefix: prefix.clone(),
