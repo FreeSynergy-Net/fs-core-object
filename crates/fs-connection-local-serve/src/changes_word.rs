@@ -5,6 +5,11 @@
 //! sight is the caller's, decided inside the host query: an entry of a record the caller may not see is not in the page. A kind of change
 //! with no word in `ChangeKind` (a move, an invite, ...) is shown as `update`; the revision numbers wait for the host feed to carry them.
 //!
+//! A parameter given twice never reaches this word: the command itself refuses it (`DuplicateParam`, answered `command-malformed`).
+//!
+//! A malformed activity id in the host's page fails the whole page (`answer-unencodable`): closed on purpose, a page is never cut or
+//! shown with a hole.
+//!
 //! Pattern: Adapter - the parameters of the word become the host feed call and its page becomes the contract's shape.
 
 use fs_connection_local_contract::change_capnp::{ChangeKind, changes_page};
