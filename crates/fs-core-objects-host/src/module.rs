@@ -164,13 +164,13 @@ impl ObjectHost {
             if modules.len() >= limits.max_modules {
                 return Err(Refusal::BuildSlotsUsedUp);
             }
+            crate::served::note(self, served)?;
             modules.push(Registered {
                 prefix: prefix.clone(),
                 tables: Vec::new(),
                 steps: Vec::new(),
             });
             drop(modules);
-            crate::served::note(self, served);
             return Ok(crate::module_key::ModuleKey::new(&prefix));
         }
         // 1. check everything, build nothing
@@ -205,7 +205,7 @@ impl ObjectHost {
         let steps: Vec<Step> = kind_steps.into_iter().flatten().collect();
         self.register_built(&prefix, tables, steps, data, now)
             .await?;
-        crate::served::note(self, served);
+        crate::served::note(self, served)?;
         Ok(crate::module_key::ModuleKey::new(&prefix))
     }
 

@@ -67,12 +67,25 @@ pub(crate) fn check(
     Ok(out)
 }
 
-/// Notes the kinds after the module was registered.
-pub(crate) fn note(host: &ObjectHost, served: Vec<ServedKind>) {
-    host.served
+/// Notes the kinds after the module was registered. The name is checked once more under the locks (a code kind may have been
+/// registered since [`check`] ran: `register_kind` takes no build guard), and a taken name is refused, never doubled.
+pub(crate) fn note(host: &ObjectHost, served: Vec<ServedKind>) -> Result<(), Refusal> {
+    let kinds = host
+        .kinds
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut noted = host
+        .served
         .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .extend(served);
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(s) = served
+        .iter()
+        .find(|s| kinds.iter().any(|k| k.kind == s.kind) || noted.iter().any(|n| n.kind == s.kind))
+    {
+        return Err(Refusal::KindExists(s.kind.clone()));
+    }
+    noted.extend(served);
+    Ok(())
 }
 
 impl ObjectHost {
