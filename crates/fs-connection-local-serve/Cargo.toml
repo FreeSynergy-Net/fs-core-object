@@ -24,3 +24,4 @@ tokio = { version = "1", features = ["rt"] }
 fs-core-objects-kit = { path = "../fs-core-objects-kit" }
 tokio = { version = "1", features = ["full"] }
 ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
+fs-format-fsp = { version = "0.1.0", registry = "freesynergy" }

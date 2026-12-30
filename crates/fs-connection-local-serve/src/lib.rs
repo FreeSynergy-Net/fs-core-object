@@ -17,6 +17,7 @@ mod changes_word;
 mod changing;
 mod encode;
 mod param_text;
+mod served_list;
 mod serving;
 
 pub use serving::{Decide, Served, Serving};

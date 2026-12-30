@@ -111,6 +111,17 @@ pub(crate) async fn register_all(
 }
 
 impl ObjectHost {
+    /// Whether `kind` of `module` is a table-less kind read through a host word (the serving layer answers its `list` with
+    /// [`ObjectHost::served_read`]).
+    #[must_use]
+    pub fn is_served(&self, module: &str, kind: &str) -> bool {
+        self.served
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+            .any(|s| s.module == module && s.kind == kind)
+    }
+
     /// Reads the table-less kind `kind` of `module` for the asker: the page of the host word that serves it, `limit` at most (cut to the
     /// page bound; the cursor of the next page comes back), after `after`.
     ///

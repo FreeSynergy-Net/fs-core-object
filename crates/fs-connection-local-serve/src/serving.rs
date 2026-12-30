@@ -140,6 +140,9 @@ impl Serving {
         command: &Command,
     ) -> Result<Vec<u8>, &'static str> {
         self.allowed(caller, served, "list")?;
+        if self.host.is_served(served.module, served.kind) {
+            return self.served_list(caller, served, command);
+        }
         let mut limit = LIST_DEFAULT;
         let mut after = None;
         for (name, value) in command.params() {

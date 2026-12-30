@@ -832,6 +832,7 @@ dependencies = [
  "fs-core-time",
  "fs-core-value",
  "fs-door-client",
+ "fs-format-fsp",
  "tokio",
 ]
 
