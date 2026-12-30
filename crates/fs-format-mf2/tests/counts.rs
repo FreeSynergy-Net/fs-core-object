@@ -6,7 +6,7 @@
 
 use fs_core_objects_text::Words;
 use fs_format_mf2::{Source, check_counts};
-use fs_object_language_tag::Language;
+use fs_core_objects_text::Language;
 
 const EN_GOOD: &str = "pages =\n  .input {$count :number}\n  .match $count one {{{$count} page}} * {{{$count} pages}}\n";
 const DE_GOOD: &str = "pages =\n  .input {$count :number}\n  .match $count one {{{$count} Seite}} * {{{$count} Seiten}}\n";

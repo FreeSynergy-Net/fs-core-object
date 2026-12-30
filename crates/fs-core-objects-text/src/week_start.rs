@@ -5,7 +5,7 @@
 //! `fs.shell.week-start` = `auto|mon|tue|wed|thu|fri|sat|sun`; `auto` removes the keyword, so the CLDR week of the region
 //! decides. Other keywords of the extension (`-u-ca-…`, `-u-nu-…`) are kept, in the order BCP 47 asks for (by key).
 
-use fs_object_language_tag::Language;
+use crate::Language;
 
 /// The values the setting `fs.shell.week-start` may hold: `auto` first, then the weekdays from Monday.
 pub const WEEK_START_CHOICES: [&str; 8] = ["auto", "mon", "tue", "wed", "thu", "fri", "sat", "sun"];

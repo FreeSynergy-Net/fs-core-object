@@ -1,10 +1,10 @@
 //! `Translated<V>`: one value in every language it carries, and the told answer of asking for one.
 //!
-//! Pattern: Value object with a told lookup. The keys are `Language` of `fs-object-language-tag` (no second tag type). A lookup never
+//! Pattern: Value object with a told lookup. The keys are `Language` of this crate (no second tag type). A lookup never
 //! falls back in silence: [`Told`] says whether the value is the exact one, a fallback (and from which language), the untagged one, or
 //! missing. Input is bounded (count of tags, bytes of a text) and refused with a code, never cut.
 
-use fs_object_language_tag::Language;
+use crate::Language;
 
 use crate::{chain, english};
 

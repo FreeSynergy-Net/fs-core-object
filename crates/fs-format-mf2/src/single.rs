@@ -8,7 +8,7 @@ use std::fmt;
 use std::sync::Mutex;
 
 use fs_core_objects_text::{TEXT_MAX_BYTES, TextId};
-use fs_object_language_tag::Language as Tag;
+use fs_core_objects_text::Language as Tag;
 
 use crate::Mf2Texts;
 use crate::backend::Compiled;

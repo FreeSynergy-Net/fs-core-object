@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock, PoisonError};
 
 use fs_core_objects_text::{Args, chain, english};
-use fs_object_language_tag::Language as Tag;
+use fs_core_objects_text::Language as Tag;
 
 use crate::backend::Compiled;
 use crate::date_data::registry_for;

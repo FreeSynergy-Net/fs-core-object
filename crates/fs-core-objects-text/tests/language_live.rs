@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use fs_core_objects_text::{Follower, LanguageChoice, LanguageOwner, LanguageWindow, english};
 use fs_core_registry::live::{Applied, Owner, Refusal, Revision, Update, ViewEventKind};
-use fs_object_language_tag::Language;
+use fs_core_objects_text::Language;
 
 fn choice(tag: &str, week: &str) -> LanguageChoice {
     LanguageChoice::new(Language::parse(tag).unwrap(), week)

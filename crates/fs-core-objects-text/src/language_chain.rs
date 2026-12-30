@@ -1,9 +1,9 @@
 //! The language tag of the texts: English as the last stage, the chain from the long tag to the language, and the tag out of the
-//! environment (`LANG`). The tag itself is `Language` of `fs-object-language-tag`: the ONE BCP 47 parse.
+//! environment (`LANG`). The tag itself is `Language` of this crate: the ONE BCP 47 parse.
 //!
 //! Pattern: none (plain functions over the value `Language`).
 
-use fs_object_language_tag::Language;
+use crate::Language;
 
 /// English, the last stage of every chain.
 ///

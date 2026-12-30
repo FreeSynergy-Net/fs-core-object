@@ -3,7 +3,7 @@
 
 use fs_core_objects_text::{Args, TextId, Words, english};
 use fs_format_mf2::{Mf2Texts, Source, check_pairs};
-use fs_object_language_tag::Language;
+use fs_core_objects_text::Language;
 
 const EN: &str = "\
 # English

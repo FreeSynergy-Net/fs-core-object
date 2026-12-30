@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use fs_core_objects_text::{Args, TextId, Words};
 use fs_format_mf2::{DateData, DateDir, LoadError, Mf2Texts, NoDates};
-use fs_object_language_tag::Language;
+use fs_core_objects_text::Language;
 
 const THEN: i64 = 1_795_694_700; // 2026-11-26 12:05 UTC
 

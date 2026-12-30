@@ -12,7 +12,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use fs_object_language_tag::Language;
+use fs_core_objects_text::Language;
 use mf2::fn_datetime::{DateTimeFunction, Neutral};
 use mf2::{Function, Registry};
 

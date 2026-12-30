@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::Source;
-use fs_object_language_tag::Language;
+use fs_core_objects_text::Language;
 
 use crate::source::entries;
 

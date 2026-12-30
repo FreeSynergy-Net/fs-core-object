@@ -1,7 +1,7 @@
 //! Tests of `Translated`: the told lookup, the bounds, the refusals.
 
 use fs_core_objects_text::{MAX_TAGS, Refused, TEXT_MAX_BYTES, Told, Translated};
-use fs_object_language_tag::Language;
+use fs_core_objects_text::Language;
 
 fn tag(s: &str) -> Language {
     Language::parse(s).unwrap()

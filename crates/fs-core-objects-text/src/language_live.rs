@@ -17,7 +17,7 @@ use fs_core_registry::live::{
     Applied, LiveView, Owner, Position, Refusal, Revision, Update, ViewEvent,
 };
 
-use fs_object_language_tag::Language;
+use crate::Language;
 
 use crate::language_chain::english;
 use crate::week_start::{WEEK_START_CHOICES, with_week_start};

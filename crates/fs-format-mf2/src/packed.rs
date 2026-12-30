@@ -13,7 +13,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use fs_core_objects_text::{chain, english};
-use fs_object_language_tag::Language;
+use fs_core_objects_text::Language;
 use mf2_catalog::{Catalog, Manifest};
 
 use crate::backend::Packed;

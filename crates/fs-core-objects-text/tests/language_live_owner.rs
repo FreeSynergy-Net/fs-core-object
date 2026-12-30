@@ -9,7 +9,7 @@ use std::thread;
 
 use fs_core_objects_text::{Follower, LanguageChoice, LanguageOwner, LanguageWindow};
 use fs_core_registry::live::{Applied, Owner, Revision, Update};
-use fs_object_language_tag::Language;
+use fs_core_objects_text::Language;
 
 /// What the door client hands to a window: the sender it verified, never one the message names itself.
 struct Delivered {
