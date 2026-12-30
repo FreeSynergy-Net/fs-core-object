@@ -90,6 +90,8 @@ pub(crate) fn note(host: &ObjectHost, served: Vec<ServedKind>) -> Result<(), Ref
 
 /// Registers a mixed sheet all or nothing: the names of its table-less kinds are taken first (under the locks, before anything is written;
 /// from then `register_kind` refuses them), then the tables and the code kinds are registered; when that fails the names are given back.
+/// Between the taking of the names and the end of the build [`ObjectHost::served_read`] already answers for such a kind: it gives the
+/// asker's own feed only, so nothing leaks while the rest of the sheet is still being built.
 pub(crate) async fn register_all(
     host: &ObjectHost,
     prefix: &str,
