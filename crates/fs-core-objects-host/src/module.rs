@@ -203,9 +203,7 @@ impl ObjectHost {
         crate::absent::apply(&mut data, absent)?;
         let tables: Vec<Table> = groups.iter().flatten().copied().collect();
         let steps: Vec<Step> = kind_steps.into_iter().flatten().collect();
-        self.register_built(&prefix, tables, steps, data, now)
-            .await?;
-        crate::served::note(self, served)?;
+        crate::served::register_all(self, &prefix, tables, steps, data, served, now).await?;
         Ok(crate::module_key::ModuleKey::new(&prefix))
     }
 

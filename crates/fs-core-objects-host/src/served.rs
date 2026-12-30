@@ -67,7 +67,7 @@ pub(crate) fn check(
     Ok(out)
 }
 
-/// Notes the kinds after the module was registered. The name is checked once more under the locks (a code kind may have been
+/// Takes the names of the kinds before anything is written. The name is checked once more under the locks (a code kind may have been
 /// registered since [`check`] ran: `register_kind` takes no build guard), and a taken name is refused, never doubled.
 pub(crate) fn note(host: &ObjectHost, served: Vec<ServedKind>) -> Result<(), Refusal> {
     let kinds = host
@@ -85,6 +85,28 @@ pub(crate) fn note(host: &ObjectHost, served: Vec<ServedKind>) -> Result<(), Ref
         return Err(Refusal::KindExists(s.kind.clone()));
     }
     noted.extend(served);
+    Ok(())
+}
+
+/// Registers a mixed sheet all or nothing: the names of its table-less kinds are taken first (under the locks, before anything is written;
+/// from then `register_kind` refuses them), then the tables and the code kinds are registered; when that fails the names are given back.
+pub(crate) async fn register_all(
+    host: &ObjectHost,
+    prefix: &str,
+    tables: Vec<fs_core_objects_store::Table>,
+    steps: Vec<fs_core_objects_store::Step>,
+    data: Vec<crate::KindData>,
+    served: Vec<ServedKind>,
+    now: i64,
+) -> Result<(), Refusal> {
+    note(host, served.clone())?;
+    if let Err(refused) = host.register_built(prefix, tables, steps, data, now).await {
+        host.served
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .retain(|n| !served.iter().any(|s| s.kind == n.kind));
+        return Err(refused);
+    }
     Ok(())
 }
 
