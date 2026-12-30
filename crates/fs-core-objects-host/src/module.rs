@@ -130,6 +130,14 @@ impl ObjectHost {
         }
         // One registration at a time over the whole call; the guard counts the builds.
         let mut builds = self.builds.lock().await;
+        // A kind with no table is checked and noted aside; only the kinds with a table are planned and built.
+        let hosted: Vec<KindSource> = kinds
+            .iter()
+            .filter(|k| matches!(k.store, fs_format_fsp::Store::Host))
+            .cloned()
+            .collect();
+        let served = crate::served::check(&prefix, kinds, &hosted, self, &limits)?;
+        let kinds = &hosted[..];
         // 1. check everything, build nothing
         let resolved = crate::extends::resolve(kinds)?;
         let plans = plan_module(&prefix, module, &resolved, &limits)?;
@@ -162,6 +170,7 @@ impl ObjectHost {
         let steps: Vec<Step> = kind_steps.into_iter().flatten().collect();
         self.register_built(&prefix, tables, steps, data, now)
             .await?;
+        crate::served::note(self, served);
         Ok(crate::module_key::ModuleKey::new(&prefix))
     }
 

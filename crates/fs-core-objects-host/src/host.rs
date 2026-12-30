@@ -24,6 +24,8 @@ pub struct ObjectHost {
     pub(crate) kinds: RwLock<Vec<Arc<KindData>>>,
     /// The modules registered from a sheet, with the tables and steps they hold so far (a kind added later appends one step).
     pub(crate) modules: std::sync::Mutex<Vec<crate::module::Registered>>,
+    /// The kinds of the sheets that have no table (`store = "none"`), each read through the host word that serves it.
+    pub(crate) served: std::sync::Mutex<Vec<crate::served::ServedKind>>,
     /// The bounds of what a sheet may ask for (the host setting; never above the compiled numbers).
     pub(crate) limits: crate::Limits,
     /// One module registration at a time over the whole call; holds how many table sets were built (leaked) so far.
@@ -65,6 +67,7 @@ impl ObjectHost {
             store,
             kinds: RwLock::new(kinds),
             modules: std::sync::Mutex::new(Vec::new()),
+            served: std::sync::Mutex::new(Vec::new()),
             limits: crate::Limits::default(),
             builds: tokio::sync::Mutex::new(0),
             member_tables: tokio::sync::OnceCell::new(),

@@ -104,6 +104,8 @@ pub enum Refusal {
     WordNotOffered(String),
     /// A kind's `run_log` names a state column that is not one or that a generic word could write, states that do not fit, or a part that is not native-only and append-only with the columns of a step.
     RunLogSpecWrong(String),
+    /// A kind with no table of its own (`store = "none"`) must be seen by its owner only and closed to every AI seat, and its name must be a kind name.
+    ServedKindWrong(String),
     /// A word policy `absent` names a function the host does not know, or a kind that is not in the registered sheet.
     AbsentUnknown(String),
     /// A computed column is not one of the kind's `word_written` columns.

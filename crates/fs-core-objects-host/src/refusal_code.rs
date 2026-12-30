@@ -64,6 +64,7 @@ impl Refusal {
             Self::BuildSlotsUsedUp => "build-slots-used-up",
             Self::ReferenceTargetUnknown(_) => "reference-target-unknown",
             Self::WordNotOffered(_) => "word-not-offered",
+            Self::ServedKindWrong(_) => "served-kind-wrong",
             Self::RunLogSpecWrong(_) => "run-log-spec-wrong",
             Self::AbsentUnknown(_) => "absent-unknown",
             Self::ComputedInvalid(_) => "computed-invalid",
