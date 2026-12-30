@@ -12,6 +12,8 @@ const T0: i64 = 1_794_823_200_000;
 
 fn kind(name: &str, fields: Vec<FieldData>) -> KindSource {
     KindSource {
+        store: fs_format_fsp::Store::Host,
+        in_timeline: true,
         kind: name.into(),
         key: String::new(),
         version: 1,
@@ -206,4 +208,39 @@ async fn a_unique_field_of_an_owner_kind_is_unique_per_owner_and_tells_nobody_an
         )
         .await;
     assert_eq!(owner.unwrap_err().code(), "computed-column-given");
+}
+
+/// A kind that declares no sight is OWNER-seen (the closed default), and its unique index runs over (owner, value): the same person's second
+/// record with the value is `value-taken`, another person's record with the same value does not collide and learns nothing about the first.
+#[tokio::test]
+async fn a_kind_with_no_sight_declared_has_a_unique_value_per_owner_never_a_global_oracle() {
+    let h = ObjectHost::new(
+        Store::open(":memory:", 0).await.unwrap(),
+        Vec::<KindData>::new(),
+    )
+    .unwrap();
+    let mut layout = kind(
+        "Layout",
+        vec![
+            FieldData::required("title", FieldType::Text),
+            FieldData::optional("email", FieldType::Text),
+        ],
+    );
+    layout.unique = vec!["email".into()];
+    assert_eq!(layout.sees, Sees::Owner, "the default sight is the owner");
+    h.register_module("settings", &[layout], &[], &[], 0)
+        .await
+        .unwrap();
+    let (a, b) = (me(1), me(2));
+    h.create("Layout", &row("a", "k"), &a.write().unwrap(), T0)
+        .await
+        .unwrap();
+    let again = h
+        .create("Layout", &row("a2", "k"), &a.write().unwrap(), T0 + 1)
+        .await;
+    assert_eq!(again.err().map(|e| e.code()), Some("value-taken"));
+    let stranger = h
+        .create("Layout", &row("b", "k"), &b.write().unwrap(), T0 + 2)
+        .await;
+    assert!(stranger.is_ok(), "no collision across owners, so no oracle");
 }

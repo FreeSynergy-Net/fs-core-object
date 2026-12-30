@@ -43,6 +43,8 @@ fn memo() -> KindSource {
         one_per_owner: false,
         on_gone: vec![],
         follows: None,
+        in_timeline: true,
+        store: fs_format_fsp::Store::Host,
         unique: Vec::new(),
     }
 }

@@ -20,6 +20,8 @@ use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, PartSource, Sees
 pub fn runs(ceiling: u32) -> KindSource {
     let text = |n: &str| FieldData::optional(n, FieldType::Text);
     KindSource {
+        store: fs_format_fsp::Store::Host,
+        in_timeline: true,
         kind: "WorkflowRun".into(),
         key: String::new(),
         version: 1,

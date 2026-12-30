@@ -27,6 +27,8 @@ fn part(name: &str, native_only: bool) -> PartSource {
 
 fn plan() -> KindSource {
     KindSource {
+        store: fs_format_fsp::Store::Host,
+        in_timeline: true,
         kind: "Plan".into(),
         key: String::new(),
         version: 1,

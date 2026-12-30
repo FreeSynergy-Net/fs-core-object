@@ -165,3 +165,16 @@ async fn a_damaged_cycle_in_the_tree_ends_the_walk_and_repeats_no_entry() {
     let page = h.feed(top, &v, None, 50).await.unwrap();
     assert_eq!(page.entries.len(), 2, "one Create each, none twice");
 }
+
+#[tokio::test]
+async fn the_actor_of_an_entry_shows_only_for_the_asker_never_for_anybody_else() {
+    let h = host().await;
+    let top = make_kind(&h, "Note", 1, "top").await;
+    let tag = make_kind(&h, "Tag", 2, "tag").await;
+    place(&h, top, &[tag]).await;
+    let v = me(1);
+    let page = h.feed(top, &v, None, 50).await.unwrap();
+    let of = |id: ObjectId| page.entries.iter().find(|e| e.object == id).unwrap();
+    assert_eq!(of(tag).actor, "", "a stranger's change shows no actor");
+    assert_eq!(of(top).actor, v.stamp().caller().canonical());
+}

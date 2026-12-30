@@ -91,6 +91,7 @@ mod one_per_owner;
 mod part_append;
 mod part_rules;
 mod parts;
+mod person_feed;
 mod purge;
 mod purge_sweep;
 #[cfg(test)]
@@ -140,6 +141,8 @@ mod module_trash_tests;
 mod module_write_tests;
 #[cfg(test)]
 mod one_per_owner_tests;
+#[cfg(test)]
+mod person_feed_tests;
 #[cfg(test)]
 mod race_tests;
 mod ref_spec;

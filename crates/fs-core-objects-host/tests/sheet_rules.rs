@@ -36,6 +36,8 @@ fn kind(name: &str, offered: &[WordSet], shape: Sees, refers_to: Option<&str>) -
         refs.push(("other".to_owned(), target.to_owned()));
     }
     KindSource {
+        store: fs_format_fsp::Store::Host,
+        in_timeline: true,
         kind: name.into(),
         key: name.to_lowercase(),
         version: 1,

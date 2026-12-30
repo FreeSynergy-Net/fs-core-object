@@ -14,6 +14,8 @@ const T0: i64 = 1_794_823_200_000;
 
 fn kind(version: u32, fields: Vec<FieldData>) -> KindSource {
     KindSource {
+        store: fs_format_fsp::Store::Host,
+        in_timeline: true,
         kind: "Note".into(),
         key: String::new(),
         version,

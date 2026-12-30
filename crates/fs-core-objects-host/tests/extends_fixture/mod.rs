@@ -14,6 +14,8 @@ pub fn kind(name: &str, parents: &[&str], own: &[&str]) -> KindSource {
     };
     fields.extend(own.iter().map(|n| FieldData::optional(n, FieldType::Text)));
     KindSource {
+        store: fs_format_fsp::Store::Host,
+        in_timeline: true,
         kind: name.into(),
         key: name.to_lowercase(),
         version: 1,

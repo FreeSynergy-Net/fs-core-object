@@ -13,6 +13,8 @@ use fs_format_fsp::{
 
 fn sheet(max: u32) -> KindSource {
     KindSource {
+        store: fs_format_fsp::Store::Host,
+        in_timeline: true,
         kind: "Doc".into(),
         key: String::new(),
         version: 1,

@@ -11,6 +11,8 @@ use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, PartSource, Sees
 /// The parts of a sheet kind that most rows do not care about: the owner sees it, every generic set is offered, no AI act.
 fn base() -> KindSource {
     KindSource {
+        store: fs_format_fsp::Store::Host,
+        in_timeline: true,
         kind: String::new(),
         key: String::new(),
         version: 1,

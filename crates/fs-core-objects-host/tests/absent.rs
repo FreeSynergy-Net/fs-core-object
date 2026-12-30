@@ -13,6 +13,8 @@ const T0: i64 = 1_794_823_200_000;
 
 fn note(name: &str) -> KindSource {
     KindSource {
+        store: fs_format_fsp::Store::Host,
+        in_timeline: true,
         kind: name.into(),
         key: String::new(),
         version: 1,

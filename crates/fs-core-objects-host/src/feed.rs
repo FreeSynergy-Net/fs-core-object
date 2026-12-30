@@ -26,7 +26,7 @@ use turso::Value;
 use crate::{KindData, ObjectHost, Refusal, caller};
 
 /// The most entries one page holds.
-const PAGE_MAX: usize = 200;
+pub(crate) const PAGE_MAX: usize = 200;
 /// The most objects one scope holds (a wider subtree is refused, not cut: the cost of a read is bounded).
 const SCOPE_MAX: usize = 100_000;
 /// The ids one `IN` list takes at once.
@@ -36,7 +36,22 @@ const CHUNK: usize = 200;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FeedCursor(String);
 
+/// The actor an asker may see: their own id, nobody else's.
+pub(crate) fn shown_actor(by: String, asker: &str) -> String {
+    if by == asker { by } else { String::new() }
+}
+
 impl FeedCursor {
+    /// The cursor of an activity id (the last entry of a page).
+    pub(crate) fn of(activity: &str) -> Self {
+        Self(activity.to_owned())
+    }
+
+    /// The activity id the cursor names.
+    pub(crate) fn as_text(&self) -> String {
+        self.0.clone()
+    }
+
     /// The cursor as bytes for a caller that keeps it.
     #[must_use]
     pub fn to_bytes(&self) -> Vec<u8> {
@@ -60,7 +75,8 @@ pub struct FeedEntry {
     pub object: ObjectId,
     /// The kind of the activity as its word (`Create`, `Update`, `Move`, ...).
     pub kind: String,
-    /// Who acted, as the person's canonical id.
+    /// Who acted, as the person's canonical id: the asker's own id when the asker did it, EMPTY for anybody else (in a shared record the
+    /// feed must not tell who changed it; the id shows only when that person released it, a word that does not exist yet).
     pub actor: String,
     /// When, in milliseconds.
     pub at: i64,
@@ -68,7 +84,7 @@ pub struct FeedEntry {
     pub changes: Vec<FieldChange>,
 }
 
-/// A page of a feed, oldest first.
+/// A page of a feed: oldest first for the feed of a container, newest first for the timeline of a person.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FeedPage {
     /// The entries.
@@ -88,7 +104,8 @@ impl ObjectHost {
         limit: usize,
     ) -> Result<FeedPage, Refusal> {
         let actor = caller::person(call)?;
-        let owner = text(&actor.id.canonical());
+        let asker = actor.id.canonical();
+        let owner = text(&asker);
         let specs: Vec<KindData> = self
             .kinds
             .read()
@@ -166,7 +183,7 @@ impl ObjectHost {
                 activity,
                 object,
                 kind,
-                actor: by,
+                actor: shown_actor(by, &asker),
                 at,
                 changes,
             });

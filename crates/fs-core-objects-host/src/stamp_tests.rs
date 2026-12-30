@@ -100,6 +100,8 @@ async fn a_runs_update_carries_the_run_in_its_stamp() {
 fn module_kind() -> fs_format_fsp::KindSource {
     use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, Sees, WordSet};
     KindSource {
+        store: fs_format_fsp::Store::Host,
+        in_timeline: true,
         kind: "Entry".into(),
         key: String::new(),
         version: 1,

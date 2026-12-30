@@ -11,6 +11,8 @@ const T0: i64 = 1_794_823_200_000;
 
 fn kind(name: &str, fields: Vec<FieldData>, refs: Vec<(String, String)>) -> KindSource {
     KindSource {
+        store: fs_format_fsp::Store::Host,
+        in_timeline: true,
         kind: name.into(),
         key: String::new(),
         version: 1,

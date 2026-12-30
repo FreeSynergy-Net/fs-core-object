@@ -14,6 +14,8 @@ pub const T0: i64 = 1_794_823_200_000;
 
 pub fn clock_kind() -> KindSource {
     KindSource {
+        store: fs_format_fsp::Store::Host,
+        in_timeline: true,
         kind: "Clock".into(),
         key: String::new(),
         version: 1,

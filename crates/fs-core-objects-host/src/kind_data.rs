@@ -80,6 +80,9 @@ pub struct KindData {
     /// The record FOLLOWS its parent (`follows = true` on a required, read-only reference of the same module): it is absent from every read
     /// while its parent is trashed, purged or not seen, and no word writes it meanwhile (see `follows.rs`).
     pub follows: Option<crate::follows::Follows>,
+    /// Whether the records of this kind may show in a person's timeline (`person_feed`); a kind of relationships, survey answers or
+    /// sensitive data says `false` in its own sheet (`in_timeline = false`). The default is `true`.
+    pub in_timeline: bool,
 }
 
 impl KindData {
@@ -120,7 +123,15 @@ impl KindData {
             unique_owner: None,
             on_gone_clear: Vec::new(),
             follows: None,
+            in_timeline: true,
         }
+    }
+
+    /// The records of this kind never show in a person's timeline (`person_feed` leaves them out, also in pages read before).
+    #[must_use]
+    pub fn never_in_timeline(mut self) -> Self {
+        self.in_timeline = false;
+        self
     }
 
     /// The records of this kind are members of a tree; the three columns of `spec` are written only by the member words.

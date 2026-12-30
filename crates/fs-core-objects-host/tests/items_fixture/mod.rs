@@ -13,6 +13,8 @@ pub const T0: i64 = 1_794_823_200_000;
 
 pub fn document(max: u32) -> KindSource {
     KindSource {
+        store: fs_format_fsp::Store::Host,
+        in_timeline: true,
         kind: "Document".into(),
         key: String::new(),
         version: 1,

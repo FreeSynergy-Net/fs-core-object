@@ -14,6 +14,8 @@ const REFUSED: &str = "add all alter and as autoincrement between case cast chec
 
 fn source(column: &str) -> KindSource {
     KindSource {
+        store: fs_format_fsp::Store::Host,
+        in_timeline: true,
         kind: "Thing".into(),
         key: String::new(),
         version: 1,

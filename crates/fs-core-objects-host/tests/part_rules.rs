@@ -70,6 +70,8 @@ fn workflow() -> KindSource {
         ..none()
     };
     KindSource {
+        store: fs_format_fsp::Store::Host,
+        in_timeline: true,
         kind: "Workflow".into(),
         key: String::new(),
         version: 1,

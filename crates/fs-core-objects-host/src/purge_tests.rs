@@ -18,6 +18,8 @@ const T0: i64 = 1_794_823_200_000;
 
 pub(crate) fn kind(name: &str, fields: Vec<FieldData>, sees: Sees) -> KindSource {
     KindSource {
+        store: fs_format_fsp::Store::Host,
+        in_timeline: true,
         kind: name.into(),
         key: String::new(),
         version: 1,
