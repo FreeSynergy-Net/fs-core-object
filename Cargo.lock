@@ -951,7 +951,8 @@ name = "fs-core-objects-text"
 version = "0.11.0"
 dependencies = [
  "fs-core-registry",
- "fs-object-language-tag",
+ "oxilangtag",
+ "toml 1.2.3+spec-1.1.0",
 ]
 
 [[package]]
@@ -1022,7 +1023,6 @@ version = "0.11.0"
 dependencies = [
  "fs-core-objects-text",
  "fs-core-registry",
- "fs-object-language-tag",
  "icu_calendar",
  "icu_datetime",
  "icu_locale",
@@ -1050,26 +1050,6 @@ source = "git+https://github.com/FreeSynergy-Net/fs-format-toml?rev=96e52608aed4
 dependencies = [
  "serde",
  "toml 0.9.12+spec-1.1.0",
-]
-
-[[package]]
-name = "fs-object"
-version = "0.9.0"
-source = "git+https://github.com/FreeSynergy-Net/fs-core-object?rev=71533087961cc5b29aabd64cf99446f0a594735a#71533087961cc5b29aabd64cf99446f0a594735a"
-dependencies = [
- "fs-core-time",
- "fs-core-value",
- "serde",
- "sha2 0.11.3",
-]
-
-[[package]]
-name = "fs-object-language-tag"
-version = "0.1.0"
-source = "git+https://github.com/FreeSynergy-Net/fs-object-language-tag?rev=2cc85c6bb946c27a2e6cbf3b6485195e7a1d4946#2cc85c6bb946c27a2e6cbf3b6485195e7a1d4946"
-dependencies = [
- "fs-object",
- "oxilangtag",
 ]
 
 [[package]]
@@ -4062,6 +4042,16 @@ source = "git+https://github.com/FreeSynergy-Net/fs-module-formats?rev=daab137f2
 name = "fs-formats-finding"
 version = "0.1.0"
 source = "git+https://github.com/FreeSynergy-Net/fs-module-formats?rev=daab137f26487b74ad8bd3abd59ad957e6304ac6#daab137f26487b74ad8bd3abd59ad957e6304ac6"
+
+[[patch.unused]]
+name = "fs-object"
+version = "0.9.0"
+source = "git+https://github.com/FreeSynergy-Net/fs-core-object?rev=71533087961cc5b29aabd64cf99446f0a594735a#71533087961cc5b29aabd64cf99446f0a594735a"
+
+[[patch.unused]]
+name = "fs-object-language-tag"
+version = "0.1.0"
+source = "git+https://github.com/FreeSynergy-Net/fs-object-language-tag?rev=2cc85c6bb946c27a2e6cbf3b6485195e7a1d4946#2cc85c6bb946c27a2e6cbf3b6485195e7a1d4946"
 
 [[patch.unused]]
 name = "fs-object-shortcut"
