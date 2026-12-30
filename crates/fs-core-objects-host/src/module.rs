@@ -138,6 +138,24 @@ impl ObjectHost {
             .collect();
         let served = crate::served::check(&prefix, kinds, &hosted, self, &limits)?;
         let kinds = &hosted[..];
+        if hosted.is_empty() && !served.is_empty() {
+            // A sheet of table-less kinds only: nothing to build, the module is noted so its name is taken.
+            let mut modules = self
+                .modules
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if modules.iter().any(|m| m.prefix == prefix) {
+                return Err(Refusal::ModuleExists(prefix));
+            }
+            modules.push(Registered {
+                prefix: prefix.clone(),
+                tables: Vec::new(),
+                steps: Vec::new(),
+            });
+            drop(modules);
+            crate::served::note(self, served);
+            return Ok(crate::module_key::ModuleKey::new(&prefix));
+        }
         // 1. check everything, build nothing
         let resolved = crate::extends::resolve(kinds)?;
         let plans = plan_module(&prefix, module, &resolved, &limits)?;
