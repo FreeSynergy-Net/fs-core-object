@@ -4,8 +4,8 @@
 //!
 //! Pattern: Oracle test (shared accept/refuse cases as data).
 
-use crate::language_problem::LanguageProblem;
 use crate::Language;
+use crate::language_problem::LanguageProblem;
 
 struct Case {
     input: String,

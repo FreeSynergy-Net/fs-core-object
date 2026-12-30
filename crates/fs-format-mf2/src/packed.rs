@@ -12,8 +12,8 @@ use std::fmt;
 use std::path::Path;
 use std::sync::Arc;
 
-use fs_core_objects_text::{chain, english};
 use fs_core_objects_text::Language;
+use fs_core_objects_text::{chain, english};
 use mf2_catalog::{Catalog, Manifest};
 
 use crate::backend::Packed;

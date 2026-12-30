@@ -1,8 +1,8 @@
 //! One single `MessageFormat` 2 message as `Words` (feature `compile`).
 
+use fs_core_objects_text::Language;
 use fs_core_objects_text::{Args, TextId, Words};
 use fs_format_mf2::{MESSAGE_MAX_BYTES, MessageRefused, Mf2Texts};
-use fs_core_objects_text::Language;
 
 const FILES: &str = ".input {$n :number} .match $n one {{{$n} Datei}} * {{{$n} Dateien}}";
 

@@ -1,9 +1,9 @@
 //! Tests of `Mf2Texts` (messages, plural, numbers, fallback chain) and `check_pairs` (each rule once, each with its
 //! counter-probe). The MF2 spec examples at the top are spot checks of the library, not the official conformance suite.
 
+use fs_core_objects_text::Language;
 use fs_core_objects_text::{Args, TextId, Words, english};
 use fs_format_mf2::{Mf2Texts, Source, check_pairs};
-use fs_core_objects_text::Language;
 
 const EN: &str = "\
 # English

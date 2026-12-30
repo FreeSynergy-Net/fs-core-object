@@ -6,12 +6,12 @@
 
 use std::sync::Arc;
 
+use fs_core_objects_text::Language;
 use fs_core_objects_text::{
     Args, Follower, LanguageChoice, LanguageOwner, LanguageWindow, TextId, Words,
 };
 use fs_core_registry::live::{Applied, Owner, Revision};
 use fs_format_mf2::{Mf2Texts, Source};
-use fs_core_objects_text::Language;
 
 /// The texts of the clock window: the label and the line that shows the instant (the instant is an argument, never part of the text).
 const SOURCES: &[Source] = &[

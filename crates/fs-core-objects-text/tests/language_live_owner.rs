@@ -7,9 +7,9 @@
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 
+use fs_core_objects_text::Language;
 use fs_core_objects_text::{Follower, LanguageChoice, LanguageOwner, LanguageWindow};
 use fs_core_registry::live::{Applied, Owner, Revision, Update};
-use fs_core_objects_text::Language;
 
 /// What the door client hands to a window: the sender it verified, never one the message names itself.
 struct Delivered {

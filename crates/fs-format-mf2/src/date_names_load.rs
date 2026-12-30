@@ -7,8 +7,8 @@
 
 use std::sync::Arc;
 
-use fs_core_objects_text::{DateNames, chain};
 use fs_core_objects_text::Language;
+use fs_core_objects_text::{DateNames, chain};
 use icu_locale::Locale as IcuLocale;
 use icu_provider_blob::BlobDataProvider;
 

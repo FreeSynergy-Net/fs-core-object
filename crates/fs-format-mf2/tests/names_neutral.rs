@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
+use fs_core_objects_text::Language;
 use fs_core_objects_text::{DateNames, Weekday, Width};
 use fs_format_mf2::{DateData, DateDir, NeutralDateNames, NoDates, date_names};
-use fs_core_objects_text::Language;
 
 fn loc(tag: &str) -> Language {
     Language::parse(tag).unwrap()

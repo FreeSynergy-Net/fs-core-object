@@ -14,9 +14,9 @@ mod date_names;
 mod language;
 mod language_chain;
 mod language_live;
-mod language_problem;
 #[cfg(test)]
 mod language_oracle_tests;
+mod language_problem;
 #[cfg(test)]
 mod language_subtag_tests;
 mod said;

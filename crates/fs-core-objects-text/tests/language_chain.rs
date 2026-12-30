@@ -1,7 +1,7 @@
 //! Tests of `Language`: the BCP 47 parser, the normal form, the POSIX form and the chain.
 
-use fs_core_objects_text::{chain, english, from_posix, wider};
 use fs_core_objects_text::Language;
+use fs_core_objects_text::{chain, english, from_posix, wider};
 
 fn tag(s: &str) -> String {
     Language::parse(s).unwrap().as_str().to_owned()
