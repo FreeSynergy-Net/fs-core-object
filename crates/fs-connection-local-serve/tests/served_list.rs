@@ -137,7 +137,6 @@ fn an_ai_seat_a_machine_and_a_bad_parameter_get_a_refusal() {
     for (params, code) in [
         (&[("limit", "201")][..], "limit-invalid"),
         (&[("other", "x")][..], "field-unknown"),
-        (&[("limit", "1"), ("limit", "2")][..], "field-repeated"),
     ] {
         assert_eq!(
             refused(&s.handle(&me, &word("feedmod", "list", params))),

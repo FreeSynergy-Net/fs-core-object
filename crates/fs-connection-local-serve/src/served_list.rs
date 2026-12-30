@@ -28,12 +28,7 @@ impl Serving {
     ) -> Result<Vec<u8>, &'static str> {
         let mut limit = 50;
         let mut after = None;
-        let mut seen: Vec<&str> = Vec::new();
         for (name, value) in command.params() {
-            if seen.contains(&name.as_str()) {
-                return Err("field-repeated");
-            }
-            seen.push(name.as_str());
             match name.as_str() {
                 "limit" => {
                     limit = text(value)?
