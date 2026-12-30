@@ -83,6 +83,7 @@ impl Serving {
         match word.to_string().as_str() {
             "create" => self.create(caller, served, &command),
             "list" => self.list(caller, served, &command),
+            "changes" => self.changes(caller, served, &command),
             "update" | "delete" | "restore" => {
                 self.change(word.to_string().as_str(), caller, served, &command)
             }

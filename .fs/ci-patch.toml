@@ -3,8 +3,8 @@
 
 # The renamed neighbours by git rev (C1 table 29.12.; each waits for the tag named after it).
 # waits: C8 landing + tag, stamp word
-fs-connection-local = { git = "https://github.com/FreeSynergy-Net/fs-connection-local", rev = "60895be74b96b728b1ce46c27df7dd5731e7c828" }
-fs-connection-local-contract = { git = "https://github.com/FreeSynergy-Net/fs-connection-local", rev = "60895be74b96b728b1ce46c27df7dd5731e7c828" }
+fs-connection-local = { git = "https://github.com/FreeSynergy-Net/fs-connection-local", rev = "a302578692fff4e4d61b985f494d21978b0caf2c" }
+fs-connection-local-contract = { git = "https://github.com/FreeSynergy-Net/fs-connection-local", rev = "a302578692fff4e4d61b985f494d21978b0caf2c" }
 # waits: fs-core-os tag (C8)
 fs-core-os = { git = "https://github.com/FreeSynergy-Net/fs-core-os", rev = "0625693613ad67fd8a416515570df125bea55cf9" }
 # waits: C8 move onto fs-os-root, then tag
