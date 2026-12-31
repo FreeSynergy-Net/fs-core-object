@@ -53,6 +53,9 @@ pub(crate) fn resolve(kind: &KindData, serves: &[&KindData]) -> Result<Vec<ViaRu
     let wrong = || Refusal::SeesViaWrong(kind.kind.clone());
     let mut out = Vec::new();
     for entry in &kind.sees {
+        if matches!(entry, Sees::Flag(field) if !has(kind.table, &column(field), &Logical::Bool)) {
+            return Err(wrong());
+        }
         let Sees::Via {
             module,
             membership,
@@ -69,11 +72,15 @@ pub(crate) fn resolve(kind: &KindData, serves: &[&KindData]) -> Result<Vec<ViaRu
             continue;
         };
         let home = module.clone().or_else(|| kind.module.clone());
+        // A membership row grants sight, so it must not be forgeable by a person: the kind is another kind than this one, and it offers no
+        // generic create (`Records`); its rows come only from the words of its own module.
         let found = serves
             .iter()
-            .chain(std::iter::once(&kind))
-            .find(|k| k.kind == *membership && k.module == home)
+            .find(|k| k.kind == *membership && k.module == home && k.kind != kind.kind)
             .ok_or_else(wrong)?;
+        if found.sets.contains(&fs_format_fsp::WordSet::Records) {
+            return Err(wrong());
+        }
         // The container match: what the membership's `link` points at is what the record points at with `on`, or the record's own kind.
         let target_of = |k: &KindData, field: &str| {
             k.refs
@@ -103,7 +110,9 @@ pub(crate) fn resolve(kind: &KindData, serves: &[&KindData]) -> Result<Vec<ViaRu
                 }
                 Some((f, u))
             }
-            _ => None,
+            (None, None) => None,
+            // A window is both ends or none: one end alone would leave the stay without the other test.
+            _ => return Err(wrong()),
         };
         let on = on.as_deref().map(column);
         if on
@@ -164,7 +173,8 @@ impl ViaRule {
                 own = self.own
             ),
         };
-        // A person reference is `urn:uuid:<id>`; a reference column holds the bare id of the person's object.
+        // The asker arrives as `urn:uuid:<id>` (the spelling `attributed_to_id` holds); a reference column holds the bare id of the person's
+        // object, so the prefix is cut before the comparison.
         let who = asker.strip_prefix("urn:uuid:").unwrap_or(asker);
         let mut values = vec![text(who)];
         let window = if let Some((from, until)) = &self.stay {

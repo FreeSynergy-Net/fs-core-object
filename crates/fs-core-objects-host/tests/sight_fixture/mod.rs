@@ -58,6 +58,8 @@ pub fn groups_sheet() -> Vec<KindSource> {
             FieldData::optional("until", FieldType::Utc),
         ],
     );
+    // the rows come only from the words of the groups module: no generic create
+    membership.sets = vec![WordSet::Read, WordSet::Trash];
     membership.refs = vec![
         ("in-group".into(), "Group".into()),
         ("member".into(), "Person".into()),
@@ -110,21 +112,28 @@ pub fn row(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
 }
 
 /// A host with the groups sheet registered and the clock at `NOW`.
-pub async fn host(sees: Vec<Sees>) -> (ObjectHost, fs_core_objects_host::ModuleKey) {
+pub async fn host(
+    sees: Vec<Sees>,
+) -> (
+    ObjectHost,
+    fs_core_objects_host::ModuleKey,
+    fs_core_objects_host::ModuleKey,
+) {
     let h = ObjectHost::new(
         Store::open(":memory:", 0).await.unwrap(),
         Vec::<KindData>::new(),
     )
     .unwrap()
     .with_clock(|| NOW);
-    h.register_module("groups", &groups_sheet(), &[], &[], 0)
+    let gkey = h
+        .register_module("groups", &groups_sheet(), &[], &[], 0)
         .await
         .unwrap();
     let key = h
         .register_module("vault", &shelf_sheet(sees), &[], &[], 0)
         .await
         .unwrap();
-    (h, key)
+    (h, key, gkey)
 }
 
 /// A caller whose person id is the id of a `Person` object that person 9 made.
@@ -148,6 +157,7 @@ pub async fn seen(h: &ObjectHost, kind: &str, by: &fs_door_client::Verified) -> 
 /// A host with the groups and the vault sheet, the owner's group, shelf (named by the group) and photo, and two persons without a membership.
 pub struct World {
     pub h: ObjectHost,
+    pub gkey: fs_core_objects_host::ModuleKey,
     pub g: fs_door_client::Verified,
     pub group: fs_core_objects_host::Created,
     pub shelf: fs_core_objects_host::Created,
@@ -158,7 +168,7 @@ pub struct World {
 }
 
 pub async fn world(sees: Vec<Sees>) -> World {
-    let (h, key) = host(sees).await;
+    let (h, key, gkey) = host(sees).await;
     let g = crate::support::me(1);
     let w = g.write().unwrap();
     let group = h
@@ -184,6 +194,7 @@ pub async fn world(sees: Vec<Sees>) -> World {
     let (_bob_id, bob) = person(&h, "bob", T0 + 4).await;
     World {
         h,
+        gkey,
         g,
         group,
         shelf,

@@ -5,13 +5,13 @@ mod support;
 
 use fs_core_objects_host::{KindData, ObjectHost};
 use fs_core_objects_store::Store;
-use fs_format_fsp::Sees;
+use fs_format_fsp::{FieldData, FieldType, Sees, WordSet};
 use sight_fixture::*;
 use support::As;
 
 #[tokio::test]
 async fn the_owner_only_default_and_the_flag_entry() {
-    let (h, _) = host(vec![Sees::Flag("open".into())]).await;
+    let (h, _, _) = host(vec![Sees::Flag("open".into())]).await;
     let shut = h
         .create_as("Shelf", &row(&[("title", "s")]), 1, T0)
         .await
@@ -45,6 +45,7 @@ async fn the_owner_only_default_and_the_flag_entry() {
 #[tokio::test]
 async fn a_member_in_force_sees_the_shelf_and_only_then() {
     let World {
+        gkey,
         h,
         g,
         group,
@@ -58,7 +59,9 @@ async fn a_member_in_force_sees_the_shelf_and_only_then() {
     let on = group.id.to_string();
     assert_eq!(seen(&h, "Shelf", &ann).await, 0, "no membership yet");
     let row = member_row(&on, &ann_id.to_string(), T0, None);
-    h.create("Membership", &row, &w, T0 + 5).await.unwrap();
+    h.module_write_create("Membership", &gkey, &row, &w, T0 + 5)
+        .await
+        .unwrap();
     assert_eq!(seen(&h, "Shelf", &ann).await, 1, "an open stay");
     // `follows` only NARROWS: until the format has a `Parent` entry (card) a member does not see the owner's photo yet.
     assert_eq!(seen(&h, "Photo", &ann).await, 0);
@@ -79,6 +82,7 @@ async fn a_member_in_force_sees_the_shelf_and_only_then() {
 #[tokio::test]
 async fn a_stay_that_ended_begins_later_or_is_trashed_gives_no_sight() {
     let World {
+        gkey,
         h,
         g,
         group,
@@ -89,16 +93,24 @@ async fn a_stay_that_ended_begins_later_or_is_trashed_gives_no_sight() {
     let w = g.write().unwrap();
     let (on, who) = (group.id.to_string(), ann_id.to_string());
     let ended = member_row(&on, &who, T0, Some(NOW - 1));
-    h.create("Membership", &ended, &w, T0 + 5).await.unwrap();
+    h.module_write_create("Membership", &gkey, &ended, &w, T0 + 5)
+        .await
+        .unwrap();
     assert_eq!(seen(&h, "Shelf", &ann).await, 0, "the stay ended");
     let later = member_row(&on, &who, NOW + 10, None);
-    let later = h.create("Membership", &later, &w, T0 + 6).await.unwrap();
+    let later = h
+        .module_write_create("Membership", &gkey, &later, &w, T0 + 6)
+        .await
+        .unwrap();
     assert_eq!(seen(&h, "Shelf", &ann).await, 0, "the stay begins later");
     h.delete("Membership", later.id, later.revision, &w, T0 + 7)
         .await
         .unwrap();
     let live = member_row(&on, &who, T0, Some(NOW + 10));
-    let live = h.create("Membership", &live, &w, T0 + 8).await.unwrap();
+    let live = h
+        .module_write_create("Membership", &gkey, &live, &w, T0 + 8)
+        .await
+        .unwrap();
     assert_eq!(
         seen(&h, "Shelf", &ann).await,
         1,
@@ -137,4 +149,86 @@ async fn a_via_whose_membership_kind_is_not_served_is_refused() {
         )
         .await;
     assert_eq!(r.unwrap_err().code(), "sees-via-wrong");
+}
+
+/// A host with the groups sheet (membership kind `sets` as given) and the vault sheet naming `via`.
+async fn refuses(membership_sets: Vec<WordSet>, via: Sees, shelf_flag: &str) -> String {
+    let h = ObjectHost::new(
+        Store::open(":memory:", 0).await.unwrap(),
+        Vec::<KindData>::new(),
+    )
+    .unwrap();
+    let mut groups = groups_sheet();
+    groups[2].sets = membership_sets;
+    h.register_module("groups", &groups, &[], &[], 0)
+        .await
+        .unwrap();
+    let mut vault = shelf_sheet(vec![via, Sees::Flag(shelf_flag.into())]);
+    vault[0]
+        .fields
+        .push(FieldData::optional("note", FieldType::Text));
+    let r = h.register_module("vault", &vault, &[], &[], 0).await;
+    r.err().map_or_else(String::new, |e| e.code().to_owned())
+}
+
+fn lone(end: &str) -> Sees {
+    let Sees::Via {
+        module,
+        membership,
+        link,
+        who,
+        on,
+        holder,
+        ..
+    } = via(Some("groups"))
+    else {
+        unreachable!()
+    };
+    let (from, until) = if end == "from" {
+        (Some("since".to_owned()), None)
+    } else {
+        (None, Some("until".to_owned()))
+    };
+    Sees::Via {
+        module,
+        membership,
+        link,
+        who,
+        on,
+        at: None,
+        from,
+        until,
+        unless: None,
+        holder,
+    }
+}
+
+#[tokio::test]
+async fn a_via_with_one_end_of_the_stay_alone_is_refused() {
+    let sets = vec![WordSet::Read];
+    assert_eq!(
+        refuses(sets.clone(), lone("until"), "open").await,
+        "sees-via-wrong"
+    );
+    assert_eq!(refuses(sets, lone("from"), "open").await, "sees-via-wrong");
+}
+
+#[tokio::test]
+async fn a_membership_kind_a_person_can_write_grants_nothing() {
+    // `Records` lets any person create a row: such a kind never counts as a membership
+    let sets = vec![WordSet::Records, WordSet::Read];
+    assert_eq!(
+        refuses(sets, via(Some("groups")), "open").await,
+        "sees-via-wrong"
+    );
+}
+
+#[tokio::test]
+async fn a_flag_column_that_is_not_a_flag_is_refused() {
+    // a sheet is planned first: its Flag field must be a bool field (the registration of a kind built in code checks the column again)
+    let sets = vec![WordSet::Read];
+    assert_eq!(
+        refuses(sets, via(Some("groups")), "note").await,
+        "sheet-entry-unknown"
+    );
 }
