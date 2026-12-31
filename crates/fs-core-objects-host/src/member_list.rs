@@ -52,7 +52,8 @@ impl ObjectHost {
             self.walk_with(&spec, &m, p, true, &actor, true).await?;
         }
         let n = limit.clamp(1, PAGE_MAX);
-        let (seen, seen_values) = crate::sight::Seen::of_kind(&spec, &actor, self.now_ms()).clause();
+        let (seen, seen_values) =
+            crate::sight::Seen::of_kind(&spec, &actor, self.now_ms()).clause();
         let mut params = vec![text(&spec.kind)];
         params.extend(seen_values);
         let under = if let Some(p) = parent {

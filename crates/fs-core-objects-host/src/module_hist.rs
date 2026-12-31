@@ -55,7 +55,10 @@ pub(crate) fn check_drops(
 ) -> Result<(), Refusal> {
     let refused = |n: &str| Refusal::ColumnDropRefused(n.to_owned());
     for h in top.hist.iter().filter(|h| h.retired_in.is_some()) {
-        let flag = kind.sees.iter().any(|s| matches!(s, Sees::Flag(f) if *f == h.kebab));
+        let flag = kind
+            .sees
+            .iter()
+            .any(|s| matches!(s, Sees::Flag(f) if *f == h.kebab));
         if h.kebab == kind.title || flag {
             return Err(refused(&h.kebab));
         }

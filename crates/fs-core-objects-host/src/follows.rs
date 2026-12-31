@@ -71,7 +71,13 @@ impl ObjectHost {
         let Some(f) = &spec.follows else {
             return Ok(());
         };
-        let (clause, values) = f.clause("o", &spec.kind, spec.table.name, &actor.id.canonical(), self.now_ms());
+        let (clause, values) = f.clause(
+            "o",
+            &spec.kind,
+            spec.table.name,
+            &actor.id.canonical(),
+            self.now_ms(),
+        );
         let sql = format!("SELECT 1 FROM objects o WHERE o.id = ? AND o.type = ?{clause}");
         let mut params = vec![id_value(id), text(&spec.kind)];
         params.extend(values);

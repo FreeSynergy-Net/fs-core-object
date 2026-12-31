@@ -17,6 +17,7 @@
 mod absent;
 mod caller;
 mod change_rows;
+mod clock;
 mod column_history;
 mod content;
 #[cfg(test)]
@@ -31,7 +32,6 @@ mod extends;
 mod extra;
 mod feed;
 mod fields;
-mod clock;
 mod follows;
 mod group_last_owner;
 mod group_lists;
@@ -58,8 +58,8 @@ mod item_words;
 mod items;
 mod kind_checks;
 mod kind_data;
-mod kind_register;
 mod kind_offers;
+mod kind_register;
 mod layer;
 mod layer_read;
 mod layer_write;

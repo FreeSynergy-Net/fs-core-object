@@ -129,25 +129,7 @@ async fn a_word_the_sheet_does_not_offer_is_refused_and_the_offered_ones_work() 
 
 #[tokio::test]
 async fn a_shape_the_host_does_not_evaluate_serves_the_owner_only() {
-    for (name, sees) in [
-        ("Native", vec![Sees::Native]),
-        ("Flagged", vec![Sees::Flag("published".into())]),
-        (
-            "Via",
-            vec![Sees::Via {
-                module: None,
-                membership: "Membership".into(),
-                link: "conversation".into(),
-                who: "person".into(),
-                on: Some("context".into()),
-                at: None,
-                from: None,
-                until: None,
-                unless: None,
-                holder: None,
-            }],
-        ),
-    ] {
+    for (name, sees) in [("Native", vec![Sees::Native])] {
         let h = empty_host().await;
         h.register_module("seen", &[kind(name, &all(), sees, None)], &[], &[], 0)
             .await

@@ -41,7 +41,11 @@ impl Seen {
         Self {
             asker: person.id.canonical(),
             now,
-            kinds: specs.iter().filter(|k| !k.sees.is_empty()).cloned().collect(),
+            kinds: specs
+                .iter()
+                .filter(|k| !k.sees.is_empty())
+                .cloned()
+                .collect(),
             followers: specs
                 .iter()
                 .filter_map(|k| {

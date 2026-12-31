@@ -68,7 +68,10 @@ fn a_list_is_an_or_of_its_entries_and_an_entry_the_host_does_not_read_adds_nothi
         fs_format_fsp::Sees::Flag("open".into()),
     ];
     let (clause, values) = Seen::of_kind(&list, &who(), 0).clause();
-    assert!(clause.contains("(1 = 1) OR EXISTS") || clause.contains("1 = 1 OR EXISTS"), "{clause}");
+    assert!(
+        clause.contains("(1 = 1) OR EXISTS") || clause.contains("1 = 1 OR EXISTS"),
+        "{clause}"
+    );
     assert!(clause.contains("t.open = 1"), "{clause}");
     assert_eq!(values.len(), 2);
     let mut native = KindData::new("Plan", &TABLE, "title");

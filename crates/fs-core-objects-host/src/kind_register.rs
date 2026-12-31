@@ -20,7 +20,11 @@ impl ObjectHost {
         let mut kinds = self.kinds.write().unwrap_or_else(PoisonError::into_inner);
         let serves: Vec<&KindData> = kinds.iter().map(AsRef::as_ref).collect();
         kind.via = crate::sight_rules::resolve(&kind, &serves)?;
-        if let Some(parent) = kind.follows.as_mut().and_then(|f| f.parent_spec.as_deref_mut()) {
+        if let Some(parent) = kind
+            .follows
+            .as_mut()
+            .and_then(|f| f.parent_spec.as_deref_mut())
+        {
             parent.via = crate::sight_rules::resolve(parent, &serves)?;
         }
         if self

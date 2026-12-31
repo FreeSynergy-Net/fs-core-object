@@ -12,8 +12,8 @@ use fs_core_objects_store::spec::Logical;
 use fs_format_fsp::Sees;
 use turso::Value;
 
-use crate::kind_data::KindData;
 use crate::Refusal;
+use crate::kind_data::KindData;
 
 /// A `via` entry resolved against the membership kind it names (the tables and the columns).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -40,10 +40,9 @@ fn column(field: &str) -> String {
 }
 
 fn has(table: &fs_core_objects_store::Table, name: &str, logical: &Logical) -> bool {
-    table
-        .cols
-        .iter()
-        .any(|c| c.name == name && std::mem::discriminant(&c.logical) == std::mem::discriminant(logical))
+    table.cols.iter().any(|c| {
+        c.name == name && std::mem::discriminant(&c.logical) == std::mem::discriminant(logical)
+    })
 }
 
 /// The `via` entries of `kind` resolved against `serves` (the kinds already served).
@@ -75,6 +74,23 @@ pub(crate) fn resolve(kind: &KindData, serves: &[&KindData]) -> Result<Vec<ViaRu
             .chain(std::iter::once(&kind))
             .find(|k| k.kind == *membership && k.module == home)
             .ok_or_else(wrong)?;
+        // The container match: what the membership's `link` points at is what the record points at with `on`, or the record's own kind.
+        let target_of = |k: &KindData, field: &str| {
+            k.refs
+                .iter()
+                .find(|r| r.field == field)
+                .map(|r| r.target.clone())
+        };
+        let container = match on {
+            Some(c) => target_of(kind, c),
+            None => Some(kind.kind.clone()),
+        };
+        if container.is_none()
+            || target_of(found, link) != container
+            || target_of(found, who).is_none()
+        {
+            return Err(wrong());
+        }
         let (link, who) = (column(link), column(who));
         if !has(found.table, &link, &Logical::Ref) || !has(found.table, &who, &Logical::Ref) {
             return Err(wrong());
@@ -90,7 +106,10 @@ pub(crate) fn resolve(kind: &KindData, serves: &[&KindData]) -> Result<Vec<ViaRu
             _ => None,
         };
         let on = on.as_deref().map(column);
-        if on.as_ref().is_some_and(|c| !has(kind.table, c, &Logical::Ref)) {
+        if on
+            .as_ref()
+            .is_some_and(|c| !has(kind.table, c, &Logical::Ref))
+        {
             return Err(wrong());
         }
         out.push(ViaRule {
@@ -129,7 +148,8 @@ pub(crate) fn entry_sql(
         Sees::Via { .. } => {
             let rule = kind.via.get(*via_index);
             *via_index += 1;
-            rule.filter(|r| r.evaluated).map(|r| r.sql(alias, asker, now))
+            rule.filter(|r| r.evaluated)
+                .map(|r| r.sql(alias, asker, now))
         }
         Sees::FlagThrough { .. } | Sees::Native => None,
     }
@@ -144,7 +164,9 @@ impl ViaRule {
                 own = self.own
             ),
         };
-        let mut values = vec![text(asker)];
+        // A person reference is `urn:uuid:<id>`; a reference column holds the bare id of the person's object.
+        let who = asker.strip_prefix("urn:uuid:").unwrap_or(asker);
+        let mut values = vec![text(who)];
         let window = if let Some((from, until)) = &self.stay {
             values.push(Value::Integer(now));
             values.push(Value::Integer(now));
