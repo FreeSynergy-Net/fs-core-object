@@ -64,8 +64,9 @@ pub(crate) fn eligible(
     asker: &PersonRef,
     t: &str,
     o: &str,
+    now: i64,
 ) -> (String, Vec<Value>) {
-    let (seen, mut values) = Seen::of_kind(spec, asker).clause_on(o);
+    let (seen, mut values) = Seen::of_kind(spec, asker, now).clause_on(o);
     let sql = format!(
         "({t}.{layer} IN ('shipped','installation') OR ({t}.{layer} = 'own' AND {t}.{holder} = ?{seen}))",
         layer = l.layer,
@@ -101,8 +102,8 @@ impl ObjectHost {
         spec.offers("list")?;
         let asker = caller::person(call)?;
         let n = limit.clamp(1, self.limits.max_page);
-        let (outer, mut params) = eligible(&spec, &l, &asker, "t", "o");
-        let (inner, inner_values) = eligible(&spec, &l, &asker, "t2", "o2");
+        let (outer, mut params) = eligible(&spec, &l, &asker, "t", "o", self.now_ms());
+        let (inner, inner_values) = eligible(&spec, &l, &asker, "t2", "o2", self.now_ms());
         let rank = |a: &str| RANK.replace("{a}", a);
         let mut sql = format!(
             "SELECT o.id, o.name_sort, t.{title} FROM objects o JOIN {table} t ON t.object = o.id \
@@ -221,7 +222,7 @@ impl ObjectHost {
         asker: &PersonRef,
         slot: &str,
     ) -> Result<Vec<(LayerRef, Option<String>)>, Refusal> {
-        let (cond, values) = eligible(spec, l, asker, "t", "o");
+        let (cond, values) = eligible(spec, l, asker, "t", "o", self.now_ms());
         let sql = format!(
             "SELECT o.id, t.{layer}, o.rev, t.{base} FROM objects o JOIN {table} t ON t.object = o.id \
              WHERE o.type = ? AND o.deleted IS NULL AND t.{title} = ? AND {cond} ORDER BY {rank} DESC",

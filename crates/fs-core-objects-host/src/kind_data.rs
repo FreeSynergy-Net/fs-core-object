@@ -83,6 +83,8 @@ pub struct KindData {
     /// Whether the records of this kind may show in a person's timeline (`person_feed`); a kind of relationships, survey answers or
     /// sensitive data says `false` in its own sheet (`in_timeline = false`). The default is `true`.
     pub in_timeline: bool,
+    /// The `via` entries of `sees`, resolved against the membership kinds they name (set when the kind is registered), in list order.
+    pub(crate) via: Vec<crate::sight_rules::ViaRule>,
 }
 
 impl KindData {
@@ -124,6 +126,7 @@ impl KindData {
             on_gone_clear: Vec::new(),
             follows: None,
             in_timeline: true,
+            via: Vec::new(),
         }
     }
 

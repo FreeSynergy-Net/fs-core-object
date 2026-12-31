@@ -83,7 +83,7 @@ impl ObjectHost {
             }
             ids.push(at);
             let seen_by = if reading {
-                crate::sight::Seen::of_kind(&kind, actor)
+                crate::sight::Seen::of_kind(&kind, actor, self.now_ms())
             } else {
                 crate::sight::Seen::own(actor)
             };

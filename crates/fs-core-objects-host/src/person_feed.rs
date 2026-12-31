@@ -48,7 +48,7 @@ impl ObjectHost {
                 next: None,
             });
         }
-        let (clause, seen_values) = crate::sight::Seen::of_kinds(&specs, &actor).clause();
+        let (clause, seen_values) = crate::sight::Seen::of_kinds(&specs, &actor, self.now_ms()).clause();
         let n = limit.clamp(1, PAGE_MAX);
         let marks = vec!["?"; shown.len()].join(",");
         let bound = if after.is_some() { " AND a.id < ?" } else { "" };

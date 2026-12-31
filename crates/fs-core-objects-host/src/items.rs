@@ -166,7 +166,7 @@ impl ObjectHost {
         }
         let c = self.store.read().await;
         let seen_by = if reading {
-            crate::sight::Seen::of_kind(spec, who)
+            crate::sight::Seen::of_kind(spec, who, self.now_ms())
         } else {
             crate::sight::Seen::own(who)
         };

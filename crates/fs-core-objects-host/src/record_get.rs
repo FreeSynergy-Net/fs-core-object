@@ -21,7 +21,7 @@ impl ObjectHost {
         let spec = self.kind(kind)?;
         spec.offers("get")?;
         let person = caller::person_or_run(call)?;
-        let (clause, values) = crate::sight::Seen::of_kind(&spec, &person).clause();
+        let (clause, values) = crate::sight::Seen::of_kind(&spec, &person, self.now_ms()).clause();
         let c = self.store.read().await;
         let sql = format!(
             "SELECT o.name, o.rev FROM objects o WHERE o.id = ? AND o.type = ? AND o.deleted IS NULL{clause}"

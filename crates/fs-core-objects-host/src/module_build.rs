@@ -160,7 +160,7 @@ pub(crate) fn build_module(
                 .find(|(f, _)| f == field)
                 .map(|(_, target)| target.clone())
                 .unwrap_or_default(),
-            parent_shared: false,
+            parent_spec: None,
         });
         if kind.one_per_owner {
             d = d.one_per_owner(crate::module_sheet_keys::OWNER_COLUMN);
@@ -226,17 +226,16 @@ pub(crate) fn build_module(
     (tables, steps, data)
 }
 
-/// A follower of a SHARED parent kind of the same sheet needs only a live parent; a parent outside the sheet is judged as owner-only
-/// (narrower, fail closed).
+/// A follower takes the sight of its parent kind when the parent is a kind of the same sheet (its `sees` list decides who else sees the
+/// follower); a parent outside the sheet is judged as owner-only (narrower, fail closed).
 fn mark_parent_sight(data: &mut [KindData]) {
-    let shared: Vec<String> = data
-        .iter()
-        .filter(|d| d.is_shared())
-        .map(|d| d.kind.clone())
-        .collect();
+    let parents: Vec<KindData> = data.to_vec();
     for d in data.iter_mut() {
         if let Some(f) = &mut d.follows {
-            f.parent_shared = shared.contains(&f.parent);
+            f.parent_spec = parents
+                .iter()
+                .find(|p| p.kind == f.parent)
+                .map(|p| Box::new(p.clone()));
         }
     }
 }

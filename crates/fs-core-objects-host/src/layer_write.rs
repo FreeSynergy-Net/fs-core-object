@@ -124,7 +124,7 @@ impl ObjectHost {
         asker: &PersonRef,
         id: ObjectId,
     ) -> Result<Option<(String, i64)>, Refusal> {
-        let (cond, values) = crate::layer_read::eligible(spec, l, asker, "t", "o");
+        let (cond, values) = crate::layer_read::eligible(spec, l, asker, "t", "o", self.now_ms());
         let sql = format!(
             "SELECT t.{title}, o.rev FROM objects o JOIN {table} t ON t.object = o.id \
              WHERE o.id = ? AND o.type = ? AND o.deleted IS NULL AND {cond}",

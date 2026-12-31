@@ -30,7 +30,7 @@ impl ObjectHost {
             return self.get(kind, found.entry.id, call).await;
         }
         let person = caller::person_or_run(call)?;
-        let (clause, values) = crate::sight::Seen::of_kind(&spec, &person).clause();
+        let (clause, values) = crate::sight::Seen::of_kind(&spec, &person, self.now_ms()).clause();
         let ids = {
             let c = self.store.read().await;
             let sql = format!(

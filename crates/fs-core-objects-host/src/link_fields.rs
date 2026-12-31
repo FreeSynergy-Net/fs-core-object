@@ -90,7 +90,7 @@ impl ObjectHost {
         let Ok(target) = self.kind(target_name) else {
             return Ok(false);
         };
-        let (clause, params) = crate::sight::Seen::of_kind(&target, asker).clause();
+        let (clause, params) = crate::sight::Seen::of_kind(&target, asker, self.now_ms()).clause();
         let sql = format!(
             "SELECT 1 FROM objects o WHERE o.id = ? AND o.type = ? AND o.deleted IS NULL{clause}"
         );

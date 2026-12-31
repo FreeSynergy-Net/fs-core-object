@@ -31,6 +31,7 @@ mod extends;
 mod extra;
 mod feed;
 mod fields;
+mod clock;
 mod follows;
 mod group_last_owner;
 mod group_lists;
@@ -57,6 +58,7 @@ mod item_words;
 mod items;
 mod kind_checks;
 mod kind_data;
+mod kind_register;
 mod kind_offers;
 mod layer;
 mod layer_read;
@@ -155,6 +157,7 @@ mod requirements;
 #[cfg(feature = "samples")]
 mod samples;
 mod sight;
+mod sight_rules;
 #[cfg(test)]
 mod sight_tests;
 mod sql_words;

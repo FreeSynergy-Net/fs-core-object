@@ -113,7 +113,7 @@ impl ObjectHost {
             .iter()
             .map(|k| (**k).clone())
             .collect();
-        let (clause, seen_values) = crate::sight::Seen::of_kinds(&specs, &actor).clause();
+        let (clause, seen_values) = crate::sight::Seen::of_kinds(&specs, &actor, self.now_ms()).clause();
         // The kinds whose records are members of a tree: their rows below a container are part of its scope.
         let under: Vec<(String, String)> = self
             .kinds

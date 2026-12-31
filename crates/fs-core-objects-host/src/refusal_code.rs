@@ -73,6 +73,7 @@ impl Refusal {
             Self::OnePerOwnerWrong(_) => "one-per-owner-wrong",
             Self::OnePerOwnerTaken => "one-per-owner-taken",
             Self::FollowsKindWrong(_) => "follows-kind-wrong",
+            Self::SeesViaWrong(_) => "sees-via-wrong",
             Self::RunStateUnknown => "run-state-unknown",
             Self::RunStateBackward => "run-state-backward",
             Self::NameAmbiguous => "name-ambiguous",

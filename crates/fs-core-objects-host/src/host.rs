@@ -44,6 +44,8 @@ pub struct ObjectHost {
     pub(crate) live: crate::live_fields::LiveFields,
     /// The content seam (store, media finder, ceiling), wired while the host is built.
     pub(crate) content: crate::content::Content,
+    /// The host clock (milliseconds), read where a rule of sight depends on the time.
+    pub(crate) clock: crate::clock::Clock,
 }
 
 impl ObjectHost {
@@ -78,39 +80,8 @@ impl ObjectHost {
             module_creates: std::sync::Mutex::default(),
             live: crate::live_fields::LiveFields::default(),
             content: crate::content::Content::default(),
+            clock: crate::clock::Clock::default(),
         })
-    }
-
-    /// Adds a kind to a running host: the kind comes from a module's sheet, with no change to the host. The kind key must be new (a second
-    /// description of the same kind is refused, `kind-exists`) and its columns must have a wire spelling. The tables of the kind are
-    /// registered with the store by its program, as for the kinds the host started with.
-    ///
-    /// # Errors
-    /// [`Refusal::KindExists`] or [`Refusal::ColumnName`].
-    pub fn register_kind(&self, kind: KindData) -> Result<(), Refusal> {
-        crate::kind_checks::check_kinds(std::slice::from_ref(&kind))?;
-        crate::kind_checks::check_part_ceiling(std::slice::from_ref(&kind), &self.limits)?;
-        let mut kinds = self.kinds.write().unwrap_or_else(PoisonError::into_inner);
-        if self
-            .served
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .iter()
-            .any(|s| s.kind == kind.kind)
-        {
-            return Err(Refusal::KindExists(kind.kind));
-        }
-        if kinds.iter().any(|k| k.kind == kind.kind) {
-            return Err(Refusal::KindExists(kind.kind));
-        }
-        crate::kind_checks::check_tables(
-            kinds
-                .iter()
-                .map(AsRef::as_ref)
-                .chain(std::iter::once(&kind)),
-        )?;
-        kinds.push(Arc::new(kind));
-        Ok(())
     }
 
     /// The version of the description of `kind`; `None` when the host serves no such kind.
@@ -284,7 +255,7 @@ impl ObjectHost {
         let spec = self.kind(kind)?;
         spec.offers("list")?;
         let person = caller::person_or_run(call)?;
-        let seen = crate::sight::Seen::of_kind(&spec, &person).clause();
+        let seen = crate::sight::Seen::of_kind(&spec, &person, self.now_ms()).clause();
         self.list_page(&spec, &person, seen, after, limit).await
     }
 }

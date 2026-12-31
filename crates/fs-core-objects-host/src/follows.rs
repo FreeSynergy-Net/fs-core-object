@@ -15,28 +15,36 @@ use crate::kind_data::KindData;
 use crate::{ObjectHost, Refusal};
 
 /// How a kind follows its parent.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct Follows {
     /// The column of the follower's table that holds the parent (a required reference).
     pub column: String,
     /// The kind of the parent.
     pub parent: String,
-    /// Every person sees the records of the parent kind (a shared kind); else only their owner does.
-    pub parent_shared: bool,
+    /// The parent kind of the same sheet, with its `sees` list: the follower is seen exactly when the parent is (its owner always, and
+    /// whoever the list admits). `None` = the parent is outside the sheet: judged as owner-only (narrower, fail closed).
+    pub(crate) parent_spec: Option<Box<KindData>>,
 }
 
 impl Follows {
     /// The `AND ...` condition for the envelope aliased `alias` of a record of `kind`: any other kind passes, a follower needs a live parent
-    /// that the asker sees. The values come in the order of the marks.
+    /// that the asker sees (the sight of the PARENT's kind, the same rule as a direct read of it). The values come in the order of the marks.
     pub(crate) fn clause(
         &self,
         alias: &str,
         kind: &str,
         table: &str,
         asker: &str,
+        now: i64,
     ) -> (String, Vec<Value>) {
-        let parent_sight = if self.parent_shared {
-            String::new()
+        let mut tail = vec![text(asker)];
+        let admitted = self
+            .parent_spec
+            .as_deref()
+            .and_then(|p| crate::sight::Seen::admits(p, "p", asker, now));
+        let parent_sight = if let Some((sql, more)) = admitted {
+            tail.extend(more);
+            format!(" AND (p.attributed_to_id = ? OR {sql})")
         } else {
             " AND p.attributed_to_id = ?".to_owned()
         };
@@ -46,9 +54,7 @@ impl Follows {
             col = self.column
         );
         let mut values = vec![text(kind), text(&self.parent)];
-        if !self.parent_shared {
-            values.push(text(asker));
-        }
+        values.extend(tail);
         (sql, values)
     }
 }
@@ -65,7 +71,7 @@ impl ObjectHost {
         let Some(f) = &spec.follows else {
             return Ok(());
         };
-        let (clause, values) = f.clause("o", &spec.kind, spec.table.name, &actor.id.canonical());
+        let (clause, values) = f.clause("o", &spec.kind, spec.table.name, &actor.id.canonical(), self.now_ms());
         let sql = format!("SELECT 1 FROM objects o WHERE o.id = ? AND o.type = ?{clause}");
         let mut params = vec![id_value(id), text(&spec.kind)];
         params.extend(values);
@@ -131,17 +137,18 @@ mod tests {
         Follows {
             column: "group_ref".to_owned(),
             parent: "Group".to_owned(),
-            parent_shared: shared,
+            parent_spec: shared.then(|| Box::new(KindData::new("Group", &T, "title").shared())),
         }
     }
 
     #[test]
-    fn the_condition_names_the_asker_unless_the_parent_kind_is_shared() {
-        let (owner_only, values) = rule(false).clause("o", "Membership", "t", "me");
+    fn the_condition_names_the_asker_and_adds_what_the_parent_kind_admits() {
+        let (owner_only, values) = rule(false).clause("o", "Membership", "t", "me", 0);
         assert!(owner_only.contains("p.attributed_to_id = ?"));
+        assert!(!owner_only.contains("1 = 1"));
         assert_eq!(values.len(), 3);
-        let (shared, values) = rule(true).clause("o", "Membership", "t", "me");
-        assert!(!shared.contains("attributed_to_id"));
-        assert_eq!(values.len(), 2);
+        let (shared, values) = rule(true).clause("o", "Membership", "t", "me", 0);
+        assert!(shared.contains("p.attributed_to_id = ? OR (p.type = ? AND (1 = 1))"));
+        assert_eq!(values.len(), 4);
     }
 }

@@ -120,6 +120,9 @@ pub enum Refusal {
     OnePerOwnerTaken,
     /// A kind that follows its parent is also members, a group, layered or the header of a run (their writers do not pass the write guard).
     FollowsKindWrong(String),
+    /// A `via` entry of `sees` names a membership kind the host does not serve (register the module that holds it first), or a field of it
+    /// that is missing or of the wrong type: the sight would be guessed, so the kind is refused.
+    SeesViaWrong(String),
     /// The state a run was asked to take is not one of its states.
     RunStateUnknown,
     /// The state of a run never goes back.
