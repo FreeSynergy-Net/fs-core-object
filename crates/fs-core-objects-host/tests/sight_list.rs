@@ -230,6 +230,13 @@ async fn a_membership_kind_with_the_trash_is_refused_too() {
 }
 
 #[tokio::test]
+async fn a_membership_kind_passes_only_with_the_reads_and_the_versions() {
+    // the check is an allow-list: `records.read` and `records.versions` pass, anything else is refused
+    let sets = vec![WordSet::Read, WordSet::Versions];
+    assert_eq!(refuses(sets, via(Some("groups")), "open").await, "");
+}
+
+#[tokio::test]
 async fn a_membership_kind_a_person_can_write_grants_nothing() {
     // `Records` lets any person create a row: such a kind never counts as a membership
     let sets = vec![WordSet::Records, WordSet::Read];

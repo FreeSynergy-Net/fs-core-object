@@ -78,12 +78,13 @@ pub(crate) fn resolve(kind: &KindData, serves: &[&KindData]) -> Result<Vec<ViaRu
             .iter()
             .find(|k| k.kind == *membership && k.module == home && k.kind != kind.kind)
             .ok_or_else(wrong)?;
-        // Only the reads: `records.trash` would let the member RESTORE a row the module ended by trashing it, so an end goes by the stay's end
-        // field or by the module's own words, never by the trash.
+        // Only the reads, as an allow-list: `records.read` and `records.versions` pass, every other set (trash, which would let the member
+        // RESTORE a row the module ended, records, and any set a later format adds) is refused. An end goes by the stay's end field or by
+        // the module's own words, never by the trash.
         if found.sets.iter().any(|w| {
-            matches!(
+            !matches!(
                 w,
-                fs_format_fsp::WordSet::Records | fs_format_fsp::WordSet::Trash
+                fs_format_fsp::WordSet::Read | fs_format_fsp::WordSet::Versions
             )
         }) {
             return Err(wrong());
