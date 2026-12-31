@@ -59,7 +59,7 @@ pub fn groups_sheet() -> Vec<KindSource> {
         ],
     );
     // the rows come only from the words of the groups module: no generic create
-    membership.sets = vec![WordSet::Read, WordSet::Trash];
+    membership.sets = vec![WordSet::Read];
     membership.refs = vec![
         ("in-group".into(), "Group".into()),
         ("member".into(), "Person".into()),

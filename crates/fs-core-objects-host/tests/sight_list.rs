@@ -98,14 +98,10 @@ async fn a_stay_that_ended_begins_later_or_is_trashed_gives_no_sight() {
         .unwrap();
     assert_eq!(seen(&h, "Shelf", &ann).await, 0, "the stay ended");
     let later = member_row(&on, &who, NOW + 10, None);
-    let later = h
-        .module_write_create("Membership", &gkey, &later, &w, T0 + 6)
+    h.module_write_create("Membership", &gkey, &later, &w, T0 + 6)
         .await
         .unwrap();
     assert_eq!(seen(&h, "Shelf", &ann).await, 0, "the stay begins later");
-    h.delete("Membership", later.id, later.revision, &w, T0 + 7)
-        .await
-        .unwrap();
     let live = member_row(&on, &who, T0, Some(NOW + 10));
     let live = h
         .module_write_create("Membership", &gkey, &live, &w, T0 + 8)
@@ -116,13 +112,23 @@ async fn a_stay_that_ended_begins_later_or_is_trashed_gives_no_sight() {
         1,
         "an end in the future still counts"
     );
-    h.delete("Membership", live.id, live.revision, &w, T0 + 9)
-        .await
-        .unwrap();
+    // the module ends a stay by its end field: no sight after it (a membership kind has no trash: nobody restores it)
+    let end = [("until".to_owned(), (NOW - 1).to_string())];
+    h.module_write_update(
+        "Membership",
+        live.id,
+        &gkey,
+        live.revision,
+        &end,
+        &w,
+        T0 + 9,
+    )
+    .await
+    .unwrap();
     assert_eq!(
         seen(&h, "Shelf", &ann).await,
         0,
-        "a membership in the trash gives no sight"
+        "a stay the module ended gives no sight"
     );
 }
 
@@ -211,6 +217,16 @@ async fn a_via_with_one_end_of_the_stay_alone_is_refused() {
         "sees-via-wrong"
     );
     assert_eq!(refuses(sets, lone("from"), "open").await, "sees-via-wrong");
+}
+
+#[tokio::test]
+async fn a_membership_kind_with_the_trash_is_refused_too() {
+    // `records.trash` includes restore: a member could bring back a row the module ended by trashing it
+    let sets = vec![WordSet::Read, WordSet::Trash];
+    assert_eq!(
+        refuses(sets, via(Some("groups")), "open").await,
+        "sees-via-wrong"
+    );
 }
 
 #[tokio::test]

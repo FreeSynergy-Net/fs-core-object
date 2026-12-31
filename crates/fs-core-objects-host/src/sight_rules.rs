@@ -78,7 +78,14 @@ pub(crate) fn resolve(kind: &KindData, serves: &[&KindData]) -> Result<Vec<ViaRu
             .iter()
             .find(|k| k.kind == *membership && k.module == home && k.kind != kind.kind)
             .ok_or_else(wrong)?;
-        if found.sets.contains(&fs_format_fsp::WordSet::Records) {
+        // Only the reads: `records.trash` would let the member RESTORE a row the module ended by trashing it, so an end goes by the stay's end
+        // field or by the module's own words, never by the trash.
+        if found.sets.iter().any(|w| {
+            matches!(
+                w,
+                fs_format_fsp::WordSet::Records | fs_format_fsp::WordSet::Trash
+            )
+        }) {
             return Err(wrong());
         }
         // The container match: what the membership's `link` points at is what the record points at with `on`, or the record's own kind.
