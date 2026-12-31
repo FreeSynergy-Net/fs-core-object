@@ -52,14 +52,14 @@ pub fn groups_sheet() -> Vec<KindSource> {
         "Membership",
         vec![
             title(),
-            FieldData::required("circle", FieldType::Ref),
+            FieldData::required("in-group", FieldType::Ref),
             FieldData::required("member", FieldType::Ref),
-            FieldData::required("joined", FieldType::Utc),
+            FieldData::required("since", FieldType::Utc),
             FieldData::optional("until", FieldType::Utc),
         ],
     );
     membership.refs = vec![
-        ("circle".into(), "Group".into()),
+        ("in-group".into(), "Group".into()),
         ("member".into(), "Person".into()),
     ];
     vec![group, person, membership]
@@ -69,11 +69,11 @@ pub fn via(module: Option<&str>) -> Sees {
     Sees::Via {
         module: module.map(str::to_owned),
         membership: "Membership".into(),
-        link: "circle".into(),
+        link: "in-group".into(),
         who: "member".into(),
         on: Some("circle".into()),
         at: None,
-        from: Some("joined".into()),
+        from: Some("since".into()),
         until: Some("until".into()),
         unless: None,
         holder: Some(fs_format_fsp::Holder::Human),
@@ -198,9 +198,9 @@ pub async fn world(sees: Vec<Sees>) -> World {
 pub fn member_row(group: &str, who: &str, from: i64, until: Option<i64>) -> Vec<(String, String)> {
     let mut r = row(&[
         ("title", "m"),
-        ("circle", group),
+        ("in-group", group),
         ("member", who),
-        ("joined", &from.to_string()),
+        ("since", &from.to_string()),
     ]);
     if let Some(u) = until {
         r.push(("until".into(), u.to_string()));
