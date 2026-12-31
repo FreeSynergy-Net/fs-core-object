@@ -2,7 +2,7 @@
 
 #![allow(dead_code)]
 
-use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, Sees, WordSet};
+use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, WordSet};
 
 /// A kind offering the generic records words, owner-only, extending `parents`. A kind without a parent declares the title field itself;
 /// a kind with a parent takes it from there.

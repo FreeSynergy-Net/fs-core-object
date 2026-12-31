@@ -8,7 +8,7 @@ use fs_core_objects_host::{KindData, Limits, ObjectHost, PartSpec};
 use fs_core_objects_store::spec::Logical::{Ref, Text};
 use fs_core_objects_store::{Col, Store, Table};
 use fs_format_fsp::{
-    AiAccess, FieldData, FieldType, KindSource, MAX_PART_ROWS, PartSource, Sees, WordSet,
+    AiAccess, FieldData, FieldType, KindSource, MAX_PART_ROWS, PartSource, WordSet,
 };
 
 fn sheet(max: u32) -> KindSource {

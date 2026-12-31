@@ -6,7 +6,7 @@ mod support;
 
 use fs_core_objects_host::{KindData, ObjectHost};
 use fs_core_objects_store::Store;
-use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, PartSource, Sees, WordSet};
+use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, PartSource, WordSet};
 
 /// The parts of a sheet kind that most rows do not care about: the owner sees it, every generic set is offered, no AI act.
 fn base() -> KindSource {

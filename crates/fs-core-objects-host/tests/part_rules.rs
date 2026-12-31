@@ -6,7 +6,7 @@ use fs_core_objects_host::{KindData, ObjectHost};
 use fs_core_objects_store::Store;
 use fs_core_value::ObjectId;
 use fs_format_fsp::{
-    AiAccess, ColumnNames, FieldData, FieldType, KindSource, OneOf, PartSource, Sees, WordSet,
+    AiAccess, ColumnNames, FieldData, FieldType, KindSource, OneOf, PartSource, WordSet,
 };
 use support::{As, me};
 const T0: i64 = 1_794_823_200_000;

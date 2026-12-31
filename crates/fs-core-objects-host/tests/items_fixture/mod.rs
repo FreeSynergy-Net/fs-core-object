@@ -7,7 +7,7 @@ use fs_core_objects::{PageLimit, Place};
 use fs_core_objects_host::{Item, KindData, ObjectHost};
 use fs_core_objects_store::Store;
 use fs_core_value::ObjectId;
-use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, PartSource, Sees, WordSet};
+use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, PartSource, WordSet};
 
 pub const T0: i64 = 1_794_823_200_000;
 

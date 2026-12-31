@@ -6,7 +6,7 @@ mod support;
 use fs_core_objects_host::{KindData, ObjectHost};
 use fs_core_objects_store::Store;
 use fs_format_fsp::{
-    AiAccess, CompareKey, ComputedWord, FieldData, FieldType, KindSource, Member, Sees, WordSet,
+    AiAccess, CompareKey, ComputedWord, FieldData, FieldType, KindSource, Member, WordSet,
 };
 use fs_object_path::PathFormat::Portable;
 use support::me;

@@ -41,7 +41,7 @@ fn kind(name: &str, title: &str, fields: Vec<FieldData>, sees: Vec<Sees>) -> Kin
     }
 }
 
-fn actor(name: &str, sees: Sees) -> KindSource {
+fn actor(name: &str, sees: Vec<Sees>) -> KindSource {
     let mut k = kind(name, "name", vec![], sees);
     k.extends = vec!["Actor".into()];
     k

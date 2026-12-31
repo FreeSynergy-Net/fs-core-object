@@ -22,7 +22,7 @@ async fn host() -> ObjectHost {
     let group = kind(
         "Group",
         vec![FieldData::required("title", FieldType::Text)],
-        Sees::Shared,
+        vec![Sees::Shared],
     );
     h.register_module("groups", &[group], &[], &[], 0)
         .await
@@ -96,7 +96,7 @@ async fn a_row_of_a_kind_not_registered_yet_stays_until_the_kind_is() {
     let later = kind(
         "Later",
         vec![FieldData::required("title", FieldType::Text)],
-        Sees::Shared,
+        vec![Sees::Shared],
     );
     h.register_module("more", &[later], &[], &[], 0)
         .await

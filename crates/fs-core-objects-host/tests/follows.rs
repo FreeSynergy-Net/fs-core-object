@@ -5,7 +5,7 @@ mod support;
 
 use fs_core_objects_host::{KindData, ObjectHost};
 use fs_core_objects_store::Store;
-use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, Sees, WordSet};
+use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, WordSet};
 use support::{As, me};
 
 const T0: i64 = 1_794_823_200_000;

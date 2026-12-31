@@ -16,7 +16,7 @@ use fs_connection_local_contract::Acting;
 use fs_core_objects_store::log::Kind;
 use fs_core_objects_store::{Put, Stamp, Unit, put_and_log};
 use fs_core_value::ObjectId;
-use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, Sees, WordSet};
+use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, WordSet};
 
 const T0: i64 = 1_794_823_200_000;
 

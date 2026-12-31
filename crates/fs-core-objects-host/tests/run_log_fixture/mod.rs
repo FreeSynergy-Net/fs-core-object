@@ -15,7 +15,7 @@ use fs_core_objects_host::{KindData, ModuleKey, ObjectHost, Refusal, RunLogSpec,
 use fs_core_objects_store::Store;
 use fs_core_value::ObjectId;
 use fs_core_value::Reference;
-use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, PartSource, Sees, WordSet};
+use fs_format_fsp::{AiAccess, FieldData, FieldType, KindSource, PartSource, WordSet};
 
 pub fn runs(ceiling: u32) -> KindSource {
     let text = |n: &str| FieldData::optional(n, FieldType::Text);

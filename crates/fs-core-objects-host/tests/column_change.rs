@@ -6,7 +6,7 @@ mod support;
 use fs_core_objects_host::{KindData, ObjectHost};
 use fs_core_objects_store::Store;
 use fs_format_fsp::{
-    AiAccess, FieldData, FieldHistory, FieldType, KindSource, Renamed, Scalar, Sees, WordSet,
+    AiAccess, FieldData, FieldHistory, FieldType, KindSource, Renamed, Scalar, WordSet,
 };
 use support::As;
 
