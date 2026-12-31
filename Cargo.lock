@@ -1017,11 +1017,13 @@ dependencies = [
 name = "fs-core-objects-local"
 version = "0.11.0"
 dependencies = [
+ "fs-core-objects 0.11.0",
  "fs-core-objects-host",
  "fs-core-objects-kit",
  "fs-core-value",
  "fs-door-client",
  "tokio",
+ "toml 0.9.12+spec-1.1.0",
 ]
 
 [[package]]

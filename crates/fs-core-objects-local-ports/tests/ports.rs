@@ -83,7 +83,7 @@ async fn add_save_delete_and_a_second_start_show_in_the_pages() {
     let sink = LocalSink::new(Arc::clone(&local));
     let actor = Actor::starter();
     assert_eq!(
-        sink.hand_off(&subject(), &actor, request("people.add", None, &[("name", "Ada")]))
+        sink.hand_off(&subject(), &actor, request("people.add", None, &[("name", "Ada"), ("emails", "ada@x.org\nada@y.org")]))
             .unwrap(),
         ActionAnswer::Done
     );
@@ -94,13 +94,15 @@ async fn add_save_delete_and_a_second_start_show_in_the_pages() {
         .find_map(|l| l.strip_prefix("id = \"").and_then(|r| r.strip_suffix('"')))
         .unwrap()
         .to_owned();
+    assert!(page.contains("emails = [\"ada@x.org\", \"ada@y.org\"]"), "{page}");
     sink.hand_off(
         &subject(),
         &actor,
-        request("people.save", Some(&id), &[("name", "Ada Lovelace")]),
+        request("people.save", Some(&id), &[("name", "Ada Lovelace"), ("emails", "ada@z.org")]),
     )
     .unwrap();
-    assert!(read(&link, form).contains("name = \"Ada Lovelace\""));
+    let saved = read(&link, form);
+    assert!(saved.contains("name = \"Ada Lovelace\"") && saved.contains("emails = [\"ada@z.org\"]"), "{saved}");
     drop((link, sink, local));
     // a second start of the store
     let again = Arc::new(Local::open(dir(), &file, 1).await.unwrap());

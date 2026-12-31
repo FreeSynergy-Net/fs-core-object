@@ -88,6 +88,10 @@ fn page_of(rows: &[Row]) -> Vec<u8> {
             let key = if bare { field.clone() } else { toml_text(field) };
             let _ = writeln!(out, "{key} = {}", toml_text(value));
         }
+        for (part, values) in &row.lists {
+            let items: Vec<String> = values.iter().map(|v| toml_text(v)).collect();
+            let _ = writeln!(out, "{part} = [{}]", items.join(", "));
+        }
         out.push('\n');
     }
     out.into_bytes()
@@ -233,16 +237,39 @@ impl ActionSink for LocalSink {
         _actor: &Actor,
         request: ActionRequest,
     ) -> Result<ActionAnswer, EngineRefusal> {
-        let fields = Self::fields(&request.params);
+        let all = Self::fields(&request.params);
+        let parts = self.local.parts_of(DEFAULT_KIND);
+        let (lists, fields): (Vec<_>, Vec<_>) = all.into_iter().partition(|(k, _)| parts.contains(k));
         let given: Vec<(&str, &str)> = fields
             .iter()
             .map(|(k, v)| (k.as_str(), v.as_str()))
             .collect();
+        // a list parameter is its values one per line
+        let lists: Vec<(String, Vec<String>)> = lists
+            .into_iter()
+            .map(|(k, v)| {
+                let items = v.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_owned).collect();
+                (k, items)
+            })
+            .collect();
+        let set_lists = |id: String| {
+            let lists = lists.clone();
+            async move {
+                for (part, values) in &lists {
+                    let refs: Vec<&str> = values.iter().map(String::as_str).collect();
+                    self.local.set_list(DEFAULT_KIND, &id, part, &refs).await?;
+                }
+                Ok::<(), String>(())
+            }
+        };
         let refused = |_code: String| refuse_engine(EngineCode::SampleUnroutable);
         match request.word().as_str() {
-            "people.add" => block(self.local.create_contact(&given))
-                .map(|_| ActionAnswer::Done)
-                .map_err(refused),
+            "people.add" => block(async {
+                let row = self.local.create_contact(&given).await?;
+                set_lists(row.id).await
+            })
+            .map(|()| ActionAnswer::Done)
+            .map_err(refused),
             "people.save" | "people.delete" => {
                 let Some(record) = &request.record else {
                     return Err(refuse_engine(EngineCode::SampleUnroutable));
@@ -254,10 +281,12 @@ impl ActionSink for LocalSink {
                     if delete {
                         self.local.delete(DEFAULT_KIND, &id, row.revision).await
                     } else {
-                        self.local
-                            .update(DEFAULT_KIND, &id, row.revision, &given)
-                            .await
-                            .map(|_| ())
+                        if !given.is_empty() {
+                            self.local
+                                .update(DEFAULT_KIND, &id, row.revision, &given)
+                                .await?;
+                        }
+                        set_lists(id.clone()).await
                     }
                 })
                 .map(|()| ActionAnswer::Done)

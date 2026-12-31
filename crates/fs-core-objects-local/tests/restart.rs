@@ -63,3 +63,25 @@ async fn the_anchor_is_made_once_and_a_stale_revision_is_refused() {
         .unwrap_err();
     assert_eq!(stale, "changed");
 }
+
+#[tokio::test]
+async fn the_sample_people_fill_an_empty_store_once_and_their_lists_read_back() {
+    let store = file("samples");
+    let text = std::fs::read_to_string(dir().join("samples.toml")).unwrap();
+    let local = Local::open(dir(), &store, 1).await.unwrap();
+    assert_eq!(local.seed_samples(&text).await.unwrap(), 5);
+    assert_eq!(local.seed_samples(&text).await.unwrap(), 0);
+    let rows = local.list("ContactProfile").await.unwrap();
+    assert_eq!(rows.len(), 5);
+    let amara = rows
+        .iter()
+        .find(|r| r.values.iter().any(|(k, v)| k == "name" && v == "Amara Zolenko"))
+        .unwrap();
+    let emails = &amara.lists.iter().find(|(n, _)| n == "emails").unwrap().1;
+    assert_eq!(emails, &vec!["amara@example.org".to_owned(), "amara.zolenko@example.net".to_owned()]);
+    local.set_list("ContactProfile", &amara.id, "emails", &["a@x.org"]).await.unwrap();
+    drop(local);
+    let again = Local::open(dir(), &store, 1).await.unwrap();
+    let back = again.get("ContactProfile", &amara.id).await.unwrap();
+    assert_eq!(back.lists.iter().find(|(n, _)| n == "emails").unwrap().1, vec!["a@x.org".to_owned()]);
+}

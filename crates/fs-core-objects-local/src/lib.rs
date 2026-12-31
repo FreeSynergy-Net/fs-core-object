@@ -9,6 +9,7 @@
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use fs_core_objects::{PageLimit, Place};
 use fs_core_objects_host::{Created, RecordRow, Refusal};
 use fs_core_objects_kit::{Rig, RigFault, me};
 use fs_core_value::ObjectId;
@@ -25,6 +26,8 @@ pub struct Row {
     pub revision: u64,
     /// The fields in column order.
     pub values: Vec<(String, String)>,
+    /// The fields the sheet marks `multiple` (a part of the record, for example `emails`): the name and the values in order.
+    pub lists: Vec<(String, Vec<String>)>,
 }
 
 impl From<RecordRow> for Row {
@@ -34,6 +37,7 @@ impl From<RecordRow> for Row {
             name: r.name,
             revision: r.revision,
             values: r.values,
+            lists: Vec::new(),
         }
     }
 }
@@ -104,7 +108,11 @@ impl Local {
                 .list(kind, &self.caller, after.as_ref(), 200)
                 .await
                 .map_err(|e| say(&e))?;
-            rows.extend(page.records.into_iter().map(Row::from));
+            for record in page.records {
+                let mut row = Row::from(record);
+                row.lists = self.lists_of(kind, &row.id).await?;
+                rows.push(row);
+            }
             match page.next {
                 Some(next) => after = Some(next),
                 None => return Ok(rows),
@@ -117,12 +125,110 @@ impl Local {
     /// # Errors
     /// The refusal code (`record-unseen` for a record the person may not see).
     pub async fn get(&self, kind: &str, id: &str) -> Result<Row, String> {
-        self.rig
+        let mut row: Row = self
+            .rig
             .host
             .get(kind, parse_id(id)?, &self.caller)
             .await
             .map(Row::from)
-            .map_err(|e| say(&e))
+            .map_err(|e| say(&e))?;
+        row.lists = self.lists_of(kind, id).await?;
+        Ok(row)
+    }
+
+    /// The names of the parts (the `multiple` fields) of `kind`.
+    pub fn parts_of(&self, kind: &str) -> Vec<String> {
+        self.rig
+            .sheet
+            .kinds
+            .iter()
+            .find(|k| k.kind == kind)
+            .map(|k| k.parts.iter().map(|p| p.name.clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// The values of every part of the record, in order.
+    async fn lists_of(&self, kind: &str, id: &str) -> Result<Vec<(String, Vec<String>)>, String> {
+        let container = parse_id(id)?;
+        let mut lists = Vec::new();
+        for part in self.parts_of(kind) {
+            let items = self.items_of(kind, container, &part).await?;
+            lists.push((
+                part,
+                items
+                    .into_iter()
+                    .filter_map(|i| i.values.into_iter().next().map(|(_, v)| v))
+                    .collect(),
+            ));
+        }
+        Ok(lists)
+    }
+
+    async fn items_of(
+        &self,
+        kind: &str,
+        container: ObjectId,
+        part: &str,
+    ) -> Result<Vec<fs_core_objects_host::Item>, String> {
+        let limit = PageLimit::cut(200, 200).map_err(|e| format!("{e:?}"))?;
+        let mut all = Vec::new();
+        let mut after = None;
+        loop {
+            let page = self
+                .rig
+                .host
+                .items(kind, container, part, &self.caller, after.as_ref(), limit)
+                .await
+                .map_err(|e| say(&e))?;
+            all.extend(page.items);
+            match page.next {
+                Some(next) => after = Some(next),
+                None => return Ok(all),
+            }
+        }
+    }
+
+    /// Replaces the values of the part `part` (a `multiple` field) of a record by `values`, in order.
+    ///
+    /// # Errors
+    /// The refusal code (`part-unknown`, `part-full`, `value-invalid`, ...).
+    pub async fn set_list(&self, kind: &str, id: &str, part: &str, values: &[&str]) -> Result<(), String> {
+        let container = parse_id(id)?;
+        let grant = self.caller.write().map_err(|e| format!("{e:?}"))?;
+        for old in self.items_of(kind, container, part).await? {
+            self.rig
+                .host
+                .item_remove(kind, container, part, (old.id, old.etag.as_str()), &grant, now())
+                .await
+                .map_err(|e| say(&e))?;
+        }
+        let column = self
+            .rig
+            .sheet
+            .kinds
+            .iter()
+            .find(|k| k.kind == kind)
+            .and_then(|k| k.parts.iter().find(|p| p.name == part))
+            .and_then(|p| p.fields.first())
+            .map(|f| f.name.clone())
+            .ok_or_else(|| "part-unknown".to_owned())?;
+        for value in values {
+            self.rig
+                .host
+                .item_put(
+                    kind,
+                    container,
+                    part,
+                    None,
+                    Place::Last,
+                    &[(column.clone(), (*value).to_owned())],
+                    &grant,
+                    now(),
+                )
+                .await
+                .map_err(|e| say(&e))?;
+        }
+        Ok(())
     }
 
     /// `me.create`: the anchor of the person (kind `Person`, human) and the profile that describes it, with the fields `given`.
@@ -200,4 +306,67 @@ impl Local {
             .map(|_| ())
             .map_err(|e| say(&e))
     }
+
+    /// Fills an EMPTY store with the sample people of `text` (the `samples.toml` of the people module: `[[profile]]` tables; the first one
+    /// is the person of this installation, made with `create_me`, the others are contacts). A store that already holds a profile is left as
+    /// it is. Names of the sheet in camelCase are read as they are; only the fields of the profile kind are used (ids are ignored).
+    ///
+    /// # Errors
+    /// The refusal code, or `samples-unreadable`.
+    pub async fn seed_samples(&self, text: &str) -> Result<usize, String> {
+        if !self.list("ContactProfile").await?.is_empty() {
+            return Ok(0);
+        }
+        let doc: toml::Table = text.parse().map_err(|_| "samples-unreadable".to_owned())?;
+        let profiles = doc
+            .get("profile")
+            .and_then(toml::Value::as_array)
+            .ok_or_else(|| "samples-unreadable".to_owned())?;
+        let lists = self.parts_of("ContactProfile");
+        let mut made = 0;
+        for (n, profile) in profiles.iter().filter_map(toml::Value::as_table).enumerate() {
+            let mut fields: Vec<(String, String)> = Vec::new();
+            let mut parts: Vec<(String, Vec<String>)> = Vec::new();
+            for (key, value) in profile {
+                let kebab = kebab(key);
+                if lists.contains(&kebab) {
+                    let items = value
+                        .as_array()
+                        .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())
+                        .unwrap_or_default();
+                    parts.push((kebab, items));
+                } else if (kebab == "name" || kebab == "notes")
+                    && let Some(text) = value.as_str()
+                {
+                    fields.push((kebab, text.to_owned()));
+                }
+            }
+            let given: Vec<(&str, &str)> = fields.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+            let row = if n == 0 {
+                self.create_me(&given).await?
+            } else {
+                self.create_contact(&given).await?
+            };
+            for (part, values) in &parts {
+                let refs: Vec<&str> = values.iter().map(String::as_str).collect();
+                self.set_list("ContactProfile", &row.id, part, &refs).await?;
+            }
+            made += 1;
+        }
+        Ok(made)
+    }
+}
+
+/// `actorKind` -> `actor-kind`.
+fn kebab(name: &str) -> String {
+    let mut out = String::with_capacity(name.len() + 2);
+    for c in name.chars() {
+        if c.is_ascii_uppercase() {
+            out.push('-');
+            out.push(c.to_ascii_lowercase());
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }

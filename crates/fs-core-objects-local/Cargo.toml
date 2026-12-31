@@ -11,8 +11,11 @@ publish = false
 [dependencies]
 fs-core-value = { version = "0.4.0", registry = "freesynergy" }
 fs-door-client = { version = "0.1.0", registry = "freesynergy" }
+fs-core-objects = { path = "../fs-core-objects", version = "0.11.0", registry = "freesynergy" }
 fs-core-objects-host = { path = "../fs-core-objects-host", version = "0.11.0", registry = "freesynergy" }
 fs-core-objects-kit = { path = "../fs-core-objects-kit", version = "0.11.0", registry = "freesynergy" }
+
+toml = "0.9"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["full"] }
