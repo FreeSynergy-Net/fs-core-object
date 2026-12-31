@@ -292,6 +292,22 @@ impl Local {
         self.get(kind, &done.id.to_string()).await
     }
 
+    /// The module's own update (the words that write the `word_written` columns, for example `actor.kind.change`: `actor-kind` and
+    /// `actor-kind-reason`): the person's own hand, under the revision the caller saw.
+    ///
+    /// # Errors
+    /// The refusal code (`field-read-only` for a column the module does not write, `changed` for a stale revision).
+    pub async fn module_update(&self, kind: &str, id: &str, revision: u64, given: &[(&str, &str)]) -> Result<Row, String> {
+        let grant = self.caller.write().map_err(|e| format!("{e:?}"))?;
+        let done = self
+            .rig
+            .host
+            .module_write_update(kind, parse_id(id)?, &self.rig.key, revision, &pairs(given), &grant, now())
+            .await
+            .map_err(|e| say(&e))?;
+        self.get(kind, &done.id.to_string()).await
+    }
+
     /// Moves a record to the trash (it leaves every list): the module's own trash word, because the sheet makes the generic `delete`
     /// absent (the module's `person.delete` is the one way).
     ///

@@ -85,3 +85,30 @@ async fn the_sample_people_fill_an_empty_store_once_and_their_lists_read_back() 
     let back = again.get("ContactProfile", &amara.id).await.unwrap();
     assert_eq!(back.lists.iter().find(|(n, _)| n == "emails").unwrap().1, vec!["a@x.org".to_owned()]);
 }
+
+#[tokio::test]
+async fn the_modules_own_update_writes_the_kind_of_the_actor_and_the_generic_update_does_not() {
+    let store = file("module-update");
+    let local = Local::open(dir(), &store, 1).await.unwrap();
+    let me = local.create_me(&[("name", "Ann")]).await.unwrap();
+    // the generic update may not write a column only the module's words write
+    assert_eq!(
+        local
+            .update("ContactProfile", &me.id, me.revision, &[("actor-kind", "ai")])
+            .await
+            .unwrap_err(),
+        "field-read-only"
+    );
+    // the module's own hand (actor.kind.change) may
+    let changed = local
+        .module_update("ContactProfile", &me.id, me.revision, &[("actor-kind", "ai"), ("actor-kind-reason", "a script")])
+        .await
+        .unwrap();
+    assert!(changed.values.iter().any(|(k, v)| k == "actor-kind" && v == "ai"));
+    // and still not a column that is not written by a word (describes was set by me.create: it is word-written too: re-pointing is the module's)
+    let stale = local
+        .module_update("ContactProfile", &me.id, me.revision, &[("actor-kind", "human")])
+        .await
+        .unwrap_err();
+    assert_eq!(stale, "changed");
+}
