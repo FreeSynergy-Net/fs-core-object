@@ -22,8 +22,8 @@ fs-object-language-tag = { git = "https://github.com/FreeSynergy-Net/fs-object-l
 # The format crates (C10 patch table of 28.12.2026, heads CI-green).
 fs-core-format         = { git = "https://github.com/FreeSynergy-Net/fs-core-format",         rev = "74103ef53ca4f15b2ce5c81836598cde84639eaa" }
 fs-format-synonyms     = { git = "https://github.com/FreeSynergy-Net/fs-format-synonyms",     rev = "18c4ef1d9f38ad4137c69c9537b7f0294a3165f6" }
-fs-format-target       = { git = "https://github.com/FreeSynergy-Net/fs-format-target",       rev = "525685df4ca48509a1301a08003c2961ac065fd2" }
-fs-format-command-line = { git = "https://github.com/FreeSynergy-Net/fs-format-command-line", rev = "bb4f68af0a7de8f7c1485561868f0d33cd22bc62" }
+fs-format-target       = { git = "https://github.com/FreeSynergy-Net/fs-format-target",       rev = "239c7857fbf0381cb66c9ba21f90bdd8466a99e0" }
+fs-format-command-line = { git = "https://github.com/FreeSynergy-Net/fs-format-command-line", rev = "e21aa18ce5527522eea431abe8e73cb537d3ad16" }
 fs-format-mcp          = { git = "https://github.com/FreeSynergy-Net/fs-format-mcp",          rev = "fc582f85f410a2da16de0158743c664e06a399f3" }
 fs-format-html         = { git = "https://github.com/FreeSynergy-Net/fs-format-html",         rev = "b31628ea923bb469df078029a7ca2285e03ac617" }
 fs-format-commonmark-links = { git = "https://github.com/FreeSynergy-Net/fs-format-commonmark", rev = "53377fd32e97dfe0f2cc0a54da3752dd07daa605" }
