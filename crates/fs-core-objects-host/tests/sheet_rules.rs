@@ -25,7 +25,7 @@ async fn empty_host() -> ObjectHost {
 }
 
 /// A kind with a title and an optional reference, offering `sets`, seen as `sees`.
-fn kind(name: &str, offered: &[WordSet], shape: Sees, refers_to: Option<&str>) -> KindSource {
+fn kind(name: &str, offered: &[WordSet], shape: Vec<Sees>, refers_to: Option<&str>) -> KindSource {
     let mut fields = vec![
         FieldData::required("title", FieldType::Text),
         FieldData::optional("published", FieldType::Bool),
@@ -77,7 +77,7 @@ async fn a_word_the_sheet_does_not_offer_is_refused_and_the_offered_ones_work() 
     let h = empty_host().await;
     h.register_module(
         "reading",
-        &[kind("Reading", &[WordSet::Read], Sees::Owner, None)],
+        &[kind("Reading", &[WordSet::Read], Vec::new(), None)],
         &[],
         &[],
         0,
@@ -86,7 +86,7 @@ async fn a_word_the_sheet_does_not_offer_is_refused_and_the_offered_ones_work() 
     .unwrap();
     h.register_module(
         "writing",
-        &[kind("Writing", &[WordSet::Records], Sees::Owner, None)],
+        &[kind("Writing", &[WordSet::Records], Vec::new(), None)],
         &[],
         &[],
         0,
@@ -130,11 +130,12 @@ async fn a_word_the_sheet_does_not_offer_is_refused_and_the_offered_ones_work() 
 #[tokio::test]
 async fn a_shape_the_host_does_not_evaluate_serves_the_owner_only() {
     for (name, sees) in [
-        ("Native", Sees::Native),
-        ("Flagged", Sees::Flag("published".into())),
+        ("Native", vec![Sees::Native]),
+        ("Flagged", vec![Sees::Flag("published".into())]),
         (
             "Via",
-            Sees::Via {
+            vec![Sees::Via {
+                module: None,
                 membership: "Membership".into(),
                 link: "conversation".into(),
                 who: "person".into(),
@@ -143,7 +144,8 @@ async fn a_shape_the_host_does_not_evaluate_serves_the_owner_only() {
                 from: None,
                 until: None,
                 unless: None,
-            },
+                holder: None,
+            }],
         ),
     ] {
         let h = empty_host().await;
@@ -172,7 +174,7 @@ async fn a_shape_the_host_does_not_evaluate_serves_the_owner_only() {
         // and another person cannot refer to it
         h.register_module(
             "pointing",
-            &[kind("Pointing", &all(), Sees::Owner, Some(name))],
+            &[kind("Pointing", &all(), Vec::new(), Some(name))],
             &[],
             &[],
             0,

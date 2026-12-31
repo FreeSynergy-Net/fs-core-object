@@ -16,7 +16,7 @@ pub(crate) static FAIL: std::sync::Mutex<Vec<fs_core_value::ObjectId>> =
 
 const T0: i64 = 1_794_823_200_000;
 
-pub(crate) fn kind(name: &str, fields: Vec<FieldData>, sees: Sees) -> KindSource {
+pub(crate) fn kind(name: &str, fields: Vec<FieldData>, sees: Vec<Sees>) -> KindSource {
     KindSource {
         store: fs_format_fsp::Store::Host,
         in_timeline: true,
@@ -59,7 +59,7 @@ async fn a_sweep_left_on_record_by_a_committed_purge_is_finished_by_the_next_res
     let group = kind(
         "Group",
         vec![FieldData::required("title", FieldType::Text)],
-        Sees::Shared,
+        vec![Sees::Shared],
     );
     let mut member = kind(
         "Membership",
@@ -67,7 +67,7 @@ async fn a_sweep_left_on_record_by_a_committed_purge_is_finished_by_the_next_res
             FieldData::required("title", FieldType::Text),
             FieldData::required("parent", FieldType::Ref),
         ],
-        Sees::Owner,
+        Vec::new(),
     );
     member.refs = vec![("parent".into(), "Group".into())];
     member.read_only = vec!["parent".into()];
@@ -114,7 +114,7 @@ async fn two_resumes_at_once_both_finish_and_the_follower_is_swept_once() {
     let group = kind(
         "Group",
         vec![FieldData::required("title", FieldType::Text)],
-        Sees::Shared,
+        vec![Sees::Shared],
     );
     let mut member = kind(
         "Membership",
@@ -122,7 +122,7 @@ async fn two_resumes_at_once_both_finish_and_the_follower_is_swept_once() {
             FieldData::required("title", FieldType::Text),
             FieldData::required("parent", FieldType::Ref),
         ],
-        Sees::Owner,
+        Vec::new(),
     );
     member.refs = vec![("parent".into(), "Group".into())];
     member.read_only = vec!["parent".into()];

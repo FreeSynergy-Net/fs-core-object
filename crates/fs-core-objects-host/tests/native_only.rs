@@ -38,7 +38,7 @@ fn plan() -> KindSource {
         parts: vec![part("steps", true), part("notes", false)],
         refs: vec![],
         read_only: vec![],
-        sees: Sees::Owner,
+        sees: Vec::new(),
         sets: vec![
             WordSet::Records,
             WordSet::Trash,

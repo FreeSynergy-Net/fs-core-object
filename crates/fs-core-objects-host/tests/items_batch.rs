@@ -81,7 +81,7 @@ fn workflow() -> KindSource {
         parts: vec![step, argument],
         refs: vec![],
         read_only: vec![],
-        sees: Sees::Owner,
+        sees: Vec::new(),
         sets: vec![
             WordSet::Records,
             WordSet::Trash,

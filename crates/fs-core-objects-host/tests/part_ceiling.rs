@@ -34,7 +34,7 @@ fn sheet(max: u32) -> KindSource {
         }],
         refs: vec![],
         read_only: vec![],
-        sees: Sees::Owner,
+        sees: Vec::new(),
         sets: vec![
             WordSet::Records,
             WordSet::Trash,

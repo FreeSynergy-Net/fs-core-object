@@ -111,7 +111,7 @@ fn module_kind() -> fs_format_fsp::KindSource {
         parts: vec![],
         refs: vec![],
         read_only: vec![],
-        sees: Sees::Owner,
+        sees: Vec::new(),
         sets: vec![WordSet::Records],
         ai_access: AiAccess::No,
         extends: vec![],

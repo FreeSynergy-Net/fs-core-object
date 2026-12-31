@@ -23,7 +23,7 @@ pub fn kind(name: &str, fields: Vec<FieldData>) -> KindSource {
         parts: vec![],
         refs: vec![],
         read_only: vec![],
-        sees: Sees::Owner,
+        sees: Vec::new(),
         sets: vec![WordSet::Records, WordSet::Trash, WordSet::Read],
         ai_access: AiAccess::No,
         extends: vec![],
@@ -62,7 +62,7 @@ pub fn guard_kinds() -> Vec<KindSource> {
         "Notice",
         vec![FieldData::required("title", FieldType::Text)],
     );
-    notice.sees = Sees::Shared;
+    notice.sees = vec![Sees::Shared];
     vec![decision, challenge, notice]
 }
 

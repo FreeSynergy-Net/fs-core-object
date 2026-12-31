@@ -8,7 +8,7 @@
 //! Pattern: Strategy over a closed list of host read words; the sheet only chooses one by its word.
 
 use fs_door_client::Verified;
-use fs_format_fsp::{AiAccess, KindSource, Sees, ServedBy, Store};
+use fs_format_fsp::{AiAccess, KindSource, ServedBy, Store};
 
 use crate::module_plan::snake_of_kind;
 use crate::{FeedCursor, FeedPage, Limits, ObjectHost, Refusal};
@@ -38,7 +38,7 @@ pub(crate) fn check(
             continue;
         };
         snake_of_kind(&k.kind, limits.max_name)?;
-        if k.sees != Sees::Owner || k.ai_access != AiAccess::No {
+        if !k.sees.is_empty() || k.ai_access != AiAccess::No {
             return Err(Refusal::ServedKindWrong(k.kind.clone()));
         }
         let known = host

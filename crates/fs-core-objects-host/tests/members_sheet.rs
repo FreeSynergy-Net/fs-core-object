@@ -30,7 +30,7 @@ fn member_kind(name: &str, of: &str, space: Option<&str>) -> KindSource {
         parts: vec![],
         refs: vec![("parent".into(), of.into())],
         read_only: vec!["parent".into(), "format".into()],
-        sees: Sees::Owner,
+        sees: Vec::new(),
         sets: vec![WordSet::Records, WordSet::Trash, WordSet::Read],
         ai_access: AiAccess::No,
         extends: vec![],

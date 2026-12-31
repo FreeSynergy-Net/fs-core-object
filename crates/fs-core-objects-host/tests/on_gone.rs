@@ -25,7 +25,7 @@ fn kind(name: &str, fields: Vec<FieldData>) -> KindSource {
         parts: vec![],
         refs: vec![],
         read_only: vec![],
-        sees: Sees::Owner,
+        sees: Vec::new(),
         sets: vec![WordSet::Records, WordSet::Trash, WordSet::Read],
         ai_access: AiAccess::No,
         extends: vec![],

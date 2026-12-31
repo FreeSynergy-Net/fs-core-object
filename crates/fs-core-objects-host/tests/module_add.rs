@@ -22,7 +22,7 @@ fn kind(name: &str, fields: Vec<FieldData>, refs: Vec<(String, String)>) -> Kind
         parts: vec![],
         refs,
         read_only: vec![],
-        sees: Sees::Owner,
+        sees: Vec::new(),
         sets: vec![
             WordSet::Records,
             WordSet::Trash,

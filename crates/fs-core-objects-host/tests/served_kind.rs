@@ -24,7 +24,7 @@ fn base(name: &str) -> KindSource {
         parts: vec![],
         refs: vec![],
         read_only: vec![],
-        sees: Sees::Owner,
+        sees: Vec::new(),
         sets: vec![
             WordSet::Records,
             WordSet::Trash,
@@ -108,7 +108,7 @@ async fn an_ai_seat_and_a_machine_get_nothing() {
 async fn a_wider_sight_or_an_ai_ceiling_refuses_the_sheet() {
     for bad in [
         KindSource {
-            sees: Sees::Shared,
+            sees: vec![Sees::Shared],
             ..served("activity")
         },
         KindSource {

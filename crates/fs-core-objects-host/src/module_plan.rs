@@ -248,7 +248,10 @@ fn check_entries(kind: &KindSource, limits: &Limits) -> Result<(), Refusal> {
             return Err(Refusal::SheetEntryUnknown(name.clone()));
         }
     }
-    if let Sees::Flag(field) = &kind.sees {
+    for field in kind.sees.iter().filter_map(|s| match s {
+        Sees::Flag(field) => Some(field),
+        _ => None,
+    }) {
         let is_bool = kind
             .fields
             .iter()

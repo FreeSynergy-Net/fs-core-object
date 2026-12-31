@@ -143,8 +143,8 @@ fn add_column(top: &mut Plan, name: &str, required: bool) {
 fn check_unique(kind: &KindSource, top: &mut Plan) -> Result<(), Refusal> {
     // `value-taken` over a global index tells anyone that a value exists: a kind everybody sees (public by design) has one global index; a
     // kind only its owner sees has an index per owner (the value is taken only by the same person's own records).
-    if !kind.unique.is_empty() && kind.sees != fs_format_fsp::Sees::Shared {
-        if kind.sees != fs_format_fsp::Sees::Owner {
+    if !kind.unique.is_empty() && kind.sees != [fs_format_fsp::Sees::Shared] {
+        if !kind.sees.is_empty() {
             return Err(Refusal::UniqueNotShared(kind.kind.clone()));
         }
         if !top.owner_slot {

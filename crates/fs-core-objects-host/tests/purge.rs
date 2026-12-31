@@ -23,7 +23,7 @@ fn kind(name: &str, fields: Vec<FieldData>) -> KindSource {
         parts: vec![],
         refs: vec![],
         read_only: vec![],
-        sees: Sees::Owner,
+        sees: Vec::new(),
         sets: vec![WordSet::Records, WordSet::Trash, WordSet::Read],
         ai_access: AiAccess::No,
         extends: vec![],
@@ -61,7 +61,7 @@ async fn setup() -> (ObjectHost, fs_core_objects_host::ModuleKey) {
     )
     .unwrap();
     let mut group = kind("Group", vec![FieldData::required("title", FieldType::Text)]);
-    group.sees = Sees::Shared;
+    group.sees = vec![Sees::Shared];
     let key = h
         .register_module("groups", &[group, membership()], &[], &[], 0)
         .await

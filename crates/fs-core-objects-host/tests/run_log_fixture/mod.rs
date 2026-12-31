@@ -59,7 +59,7 @@ pub fn runs(ceiling: u32) -> KindSource {
         }],
         refs: vec![],
         read_only: vec!["state".into()],
-        sees: Sees::Owner,
+        sees: Vec::new(),
         sets: vec![
             WordSet::Records,
             WordSet::Trash,

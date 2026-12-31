@@ -32,7 +32,7 @@ pub fn kind(name: &str, parents: &[&str], own: &[&str]) -> KindSource {
         on_gone: vec![],
         follows: None,
         unique: Vec::new(),
-        sees: Sees::Owner,
+        sees: Vec::new(),
         sets: vec![WordSet::Records],
         ai_access: AiAccess::No,
         extends: parents.iter().map(|p| (*p).to_owned()).collect(),

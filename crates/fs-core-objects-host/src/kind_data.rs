@@ -49,7 +49,7 @@ pub struct KindData {
     pub(crate) unique: Vec<String>,
     /// Who sees a record beyond its owner. `Sees::Shared` (a language, a theme): every person may refer to AND read its records; every
     /// other shape is read and referred to by the owner only until the host evaluates it (`Flag`, `Via` and `Native` fail closed, never wider).
-    pub sees: Sees,
+    pub sees: Vec<Sees>,
     /// The generic word sets the kind offers.
     pub sets: Vec<WordSet>,
     /// How far an AI-origin act may go on this kind.
@@ -105,7 +105,7 @@ impl KindData {
             content_fields: None,
             ancestry: Vec::new(),
             unique: Vec::new(),
-            sees: Sees::Owner,
+            sees: Vec::new(),
             sets: vec![
                 WordSet::Records,
                 WordSet::Trash,
@@ -213,13 +213,13 @@ impl KindData {
     /// Whether every person may refer to and read the records of this kind.
     #[must_use]
     pub fn is_shared(&self) -> bool {
-        self.sees == Sees::Shared
+        self.sees.contains(&Sees::Shared)
     }
 
     /// Every person may refer to and read the records of this kind.
     #[must_use]
     pub fn shared(mut self) -> Self {
-        self.sees = Sees::Shared;
+        self.sees = vec![Sees::Shared];
         self
     }
 

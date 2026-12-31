@@ -12,7 +12,7 @@ use support::{As, me};
 
 const T0: i64 = 1_794_823_200_000;
 
-fn kind(name: &str, title: &str, fields: Vec<FieldData>, sees: Sees) -> KindSource {
+fn kind(name: &str, title: &str, fields: Vec<FieldData>, sees: Vec<Sees>) -> KindSource {
     KindSource {
         store: fs_format_fsp::Store::Host,
         in_timeline: true,
@@ -59,7 +59,7 @@ async fn host() -> ObjectHost {
         "Thing",
         "title",
         vec![FieldData::required("title", FieldType::Text)],
-        Sees::Owner,
+        Vec::new(),
     );
     let mut note = kind(
         "Note",
@@ -69,7 +69,7 @@ async fn host() -> ObjectHost {
             FieldData::optional("by", FieldType::Ref),
             FieldData::optional("one", FieldType::Ref),
         ],
-        Sees::Shared,
+        vec![Sees::Shared],
     );
     note.on_gone = vec![("by".into(), GoneWord::Clear)];
     note.refs = vec![
@@ -79,8 +79,8 @@ async fn host() -> ObjectHost {
     h.register_module(
         "people",
         &[
-            actor("Person", Sees::Shared),
-            actor("Robot", Sees::Owner),
+            actor("Person", vec![Sees::Shared]),
+            actor("Robot", Vec::new()),
             thing,
             note,
         ],

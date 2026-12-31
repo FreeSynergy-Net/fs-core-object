@@ -21,7 +21,7 @@ fn base() -> KindSource {
         parts: vec![],
         refs: vec![],
         read_only: vec![],
-        sees: Sees::Owner,
+        sees: Vec::new(),
         sets: vec![
             WordSet::Records,
             WordSet::Trash,
@@ -263,7 +263,7 @@ async fn a_read_only_or_refs_entry_that_names_no_field_is_refused_and_nothing_is
 async fn a_flag_that_is_no_bool_field_of_the_kind_is_refused() {
     let h = empty_host().await;
     let mut kind = notes();
-    kind.sees = Sees::Flag("body".into());
+    kind.sees = vec![Sees::Flag("body".into())];
     assert_eq!(
         code(h.register_plain("notes", &[kind], 0).await),
         "sheet-entry-unknown"
@@ -271,7 +271,7 @@ async fn a_flag_that_is_no_bool_field_of_the_kind_is_refused() {
     let mut kind = notes();
     kind.fields
         .push(FieldData::optional("published", FieldType::Bool));
-    kind.sees = Sees::Flag("published".into());
+    kind.sees = vec![Sees::Flag("published".into())];
     assert!(h.register_plain("notes", &[kind], 0).await.is_ok());
 }
 

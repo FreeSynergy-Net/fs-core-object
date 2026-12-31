@@ -23,7 +23,7 @@ fn kind(name: &str, fields: Vec<FieldData>) -> KindSource {
         parts: vec![],
         refs: vec![],
         read_only: vec![],
-        sees: Sees::Owner,
+        sees: Vec::new(),
         sets: vec![WordSet::Records, WordSet::Trash, WordSet::Read],
         ai_access: AiAccess::No,
         extends: vec![],
@@ -48,7 +48,7 @@ fn profile() -> KindSource {
         ],
     );
     k.unique = vec!["email".into()];
-    k.sees = Sees::Shared;
+    k.sees = vec![Sees::Shared];
     k
 }
 
@@ -169,7 +169,7 @@ async fn a_unique_field_on_a_kind_that_is_neither_shared_nor_owner_only_is_refus
     )
     .unwrap();
     let mut private = profile();
-    private.sees = Sees::Native;
+    private.sees = vec![Sees::Native];
     let r = h.register_module("people", &[private], &[], &[], 0).await;
     assert_eq!(r.err().map(|e| e.code()), Some("unique-not-shared"));
 }
@@ -182,7 +182,7 @@ async fn a_unique_field_of_an_owner_kind_is_unique_per_owner_and_tells_nobody_an
     )
     .unwrap();
     let mut mine = profile();
-    mine.sees = Sees::Owner;
+    mine.sees = Vec::new();
     h.register_module("people", &[mine], &[], &[], 0)
         .await
         .unwrap();
@@ -227,7 +227,7 @@ async fn a_kind_with_no_sight_declared_has_a_unique_value_per_owner_never_a_glob
         ],
     );
     layout.unique = vec!["email".into()];
-    assert_eq!(layout.sees, Sees::Owner, "the default sight is the owner");
+    assert!(layout.sees.is_empty(), "the default sight is the owner");
     h.register_module("settings", &[layout], &[], &[], 0)
         .await
         .unwrap();

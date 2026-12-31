@@ -26,7 +26,7 @@ fn kind(name: &str, parts: Vec<PartSource>) -> KindSource {
         parts,
         refs: vec![],
         read_only: vec![],
-        sees: Sees::Owner,
+        sees: Vec::new(),
         sets: vec![
             WordSet::Records,
             WordSet::Trash,
