@@ -836,10 +836,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs-core-characters"
+version = "0.5.0"
+source = "git+https://github.com/FreeSynergy-Net/fs-core-registry?rev=c63f3e3b4cedf1109c5e34bdfa645d318db02b76#c63f3e3b4cedf1109c5e34bdfa645d318db02b76"
+
+[[package]]
 name = "fs-core-code"
 version = "0.4.0"
-source = "sparse+https://raw.githubusercontent.com/FreeSynergy-Net/Repository/main/crates/"
-checksum = "628189526e8adb6be1f9bb05376d7df9224056e7ac1c6e70ba7dc2a04533f9cd"
+source = "git+https://github.com/FreeSynergy-Net/fs-core-registry?rev=d17fbc62628d60e324f668cc704035f4ab375ca7#d17fbc62628d60e324f668cc704035f4ab375ca7"
 
 [[package]]
 name = "fs-core-command"
@@ -851,6 +855,72 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs-core-compositor"
+version = "0.1.0"
+source = "git+https://github.com/FreeSynergy-Net/fs-core-compositor?rev=1bcd680537e8e17c20479b4a7815311b2d9c5424#1bcd680537e8e17c20479b4a7815311b2d9c5424"
+dependencies = [
+ "fs-core-code",
+ "fs-core-compositor-component",
+ "fs-core-compositor-contract",
+ "fs-core-compositor-sources",
+ "fs-core-engine",
+ "fs-core-value",
+ "fs-door-keys",
+ "fs-object-grid-layout",
+ "fs-object-shortcut",
+ "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
+name = "fs-core-compositor-component"
+version = "0.1.0"
+source = "git+https://github.com/FreeSynergy-Net/fs-core-compositor?rev=1bcd680537e8e17c20479b4a7815311b2d9c5424#1bcd680537e8e17c20479b4a7815311b2d9c5424"
+dependencies = [
+ "fs-core-characters",
+ "fs-object-grid-layout",
+ "serde",
+ "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
+name = "fs-core-compositor-contract"
+version = "0.1.0"
+source = "git+https://github.com/FreeSynergy-Net/fs-core-compositor?rev=1bcd680537e8e17c20479b4a7815311b2d9c5424#1bcd680537e8e17c20479b4a7815311b2d9c5424"
+dependencies = [
+ "fs-core-code",
+ "fs-core-value",
+]
+
+[[package]]
+name = "fs-core-compositor-kit"
+version = "0.1.0"
+source = "git+https://github.com/FreeSynergy-Net/fs-core-compositor?rev=1bcd680537e8e17c20479b4a7815311b2d9c5424#1bcd680537e8e17c20479b4a7815311b2d9c5424"
+dependencies = [
+ "fs-core-compositor",
+ "fs-core-compositor-contract",
+ "fs-core-compositor-sources",
+ "fs-core-engine",
+ "fs-core-value",
+]
+
+[[package]]
+name = "fs-core-compositor-sources"
+version = "0.1.0"
+source = "git+https://github.com/FreeSynergy-Net/fs-core-compositor?rev=1bcd680537e8e17c20479b4a7815311b2d9c5424#1bcd680537e8e17c20479b4a7815311b2d9c5424"
+dependencies = [
+ "fs-core-code",
+ "fs-core-value",
+]
+
+[[package]]
+name = "fs-core-engine"
+version = "0.2.1"
+source = "git+https://github.com/FreeSynergy-Net/fs-core-engine?rev=6ee5e2cb8348052af534fb82a58ab6610ce2b9ca#6ee5e2cb8348052af534fb82a58ab6610ce2b9ca"
+dependencies = [
+ "fs-core-code",
+]
+
+[[package]]
 name = "fs-core-format"
 version = "0.1.0"
 source = "git+https://github.com/FreeSynergy-Net/fs-core-format?rev=74103ef53ca4f15b2ce5c81836598cde84639eaa#74103ef53ca4f15b2ce5c81836598cde84639eaa"
@@ -859,16 +929,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs-core-format-toml"
+version = "0.1.0"
+source = "git+https://github.com/FreeSynergy-Net/fs-core-format?rev=ea6e5d3e0df529cb744115d83204e9fc3f1d36a5#ea6e5d3e0df529cb744115d83204e9fc3f1d36a5"
+dependencies = [
+ "serde",
+ "toml 0.9.12+spec-1.1.0",
+]
+
+[[package]]
 name = "fs-core-objects"
 version = "0.11.0"
 dependencies = [
- "fs-core-objects",
+ "fs-core-objects 0.11.0",
  "fs-core-time",
  "fs-core-value",
  "serde",
  "serde_json",
  "sha2 0.11.3",
  "trybuild",
+]
+
+[[package]]
+name = "fs-core-objects"
+version = "0.11.0"
+source = "git+https://github.com/FreeSynergy-Net/fs-core-objects?rev=60ff53515cc961c8c46f6e1509fbf3a83ad20735#60ff53515cc961c8c46f6e1509fbf3a83ad20735"
+dependencies = [
+ "fs-core-time",
+ "fs-core-value",
+ "serde",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -890,7 +980,7 @@ dependencies = [
  "ed25519-dalek",
  "fs-connection-local",
  "fs-connection-local-contract",
- "fs-core-objects",
+ "fs-core-objects 0.11.0",
  "fs-core-objects-kit",
  "fs-core-objects-store",
  "fs-core-time",
@@ -931,6 +1021,19 @@ dependencies = [
  "fs-core-objects-kit",
  "fs-core-value",
  "fs-door-client",
+ "tokio",
+]
+
+[[package]]
+name = "fs-core-objects-local-ports"
+version = "0.11.0"
+dependencies = [
+ "fs-core-compositor",
+ "fs-core-compositor-contract",
+ "fs-core-compositor-kit",
+ "fs-core-compositor-sources",
+ "fs-core-objects-local",
+ "fs-core-value",
  "tokio",
 ]
 
@@ -986,14 +1089,12 @@ checksum = "0241c1b9b5470a8b550d880e5ebe55b28fd11f81d16049c1529364f7d545fe95"
 [[package]]
 name = "fs-core-time"
 version = "0.4.0"
-source = "sparse+https://raw.githubusercontent.com/FreeSynergy-Net/Repository/main/crates/"
-checksum = "7030449c278153e20515d7ee951f1f34d137c3f8b97ecebd810115bd0dd7af81"
+source = "git+https://github.com/FreeSynergy-Net/fs-core-registry?rev=d17fbc62628d60e324f668cc704035f4ab375ca7#d17fbc62628d60e324f668cc704035f4ab375ca7"
 
 [[package]]
 name = "fs-core-value"
 version = "0.4.0"
-source = "sparse+https://raw.githubusercontent.com/FreeSynergy-Net/Repository/main/crates/"
-checksum = "39139c3e8374d5a78a9c21ffea698f6005015eec60e91fa5fbbc01587477047d"
+source = "git+https://github.com/FreeSynergy-Net/fs-core-registry?rev=d17fbc62628d60e324f668cc704035f4ab375ca7#d17fbc62628d60e324f668cc704035f4ab375ca7"
 dependencies = [
  "fs-core-code",
  "iri-string",
@@ -1011,6 +1112,16 @@ dependencies = [
  "fs-connection-local-contract",
  "fs-core-time",
  "fs-core-value",
+]
+
+[[package]]
+name = "fs-door-keys"
+version = "0.1.0"
+source = "git+https://github.com/FreeSynergy-Net/fs-module-door?rev=9dda6caedb47b91d42b2db16995e73149cc89ec2#9dda6caedb47b91d42b2db16995e73149cc89ec2"
+dependencies = [
+ "fs-core-format-toml",
+ "fs-object-shortcut",
+ "serde",
 ]
 
 [[package]]
@@ -1075,6 +1186,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs-object-grid-layout"
+version = "0.1.0"
+source = "git+https://github.com/FreeSynergy-Net/fs-object-grid-layout?rev=be05023e2d6bd3066261678bbb98cc905ab9911f#be05023e2d6bd3066261678bbb98cc905ab9911f"
+dependencies = [
+ "fs-core-objects 0.11.0 (git+https://github.com/FreeSynergy-Net/fs-core-objects?rev=60ff53515cc961c8c46f6e1509fbf3a83ad20735)",
+]
+
+[[package]]
 name = "fs-object-language-tag"
 version = "0.1.0"
 source = "git+https://github.com/FreeSynergy-Net/fs-object-language-tag?rev=2cc85c6bb946c27a2e6cbf3b6485195e7a1d4946#2cc85c6bb946c27a2e6cbf3b6485195e7a1d4946"
@@ -1092,6 +1211,11 @@ dependencies = [
  "icu_normalizer",
  "icu_properties",
 ]
+
+[[package]]
+name = "fs-object-shortcut"
+version = "0.1.0"
+source = "git+https://github.com/FreeSynergy-Net/fs-object-shortcut?rev=c5ac1e7a73f57e9b2d65fe47eb2a9711e33b1bc0#c5ac1e7a73f57e9b2d65fe47eb2a9711e33b1bc0"
 
 [[package]]
 name = "fs-os-unix-peer"
@@ -4040,6 +4164,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[patch.unused]]
+name = "fs-core-engine-kit"
+version = "0.2.1"
+source = "git+https://github.com/FreeSynergy-Net/fs-core-engine?rev=6ee5e2cb8348052af534fb82a58ab6610ce2b9ca#6ee5e2cb8348052af534fb82a58ab6610ce2b9ca"
+
+[[patch.unused]]
 name = "fs-format-command-line"
 version = "0.1.0"
 source = "git+https://github.com/FreeSynergy-Net/fs-format-command-line?rev=e21aa18ce5527522eea431abe8e73cb537d3ad16#e21aa18ce5527522eea431abe8e73cb537d3ad16"
@@ -4073,11 +4202,6 @@ source = "git+https://github.com/FreeSynergy-Net/fs-module-formats?rev=daab137f2
 name = "fs-formats-finding"
 version = "0.1.0"
 source = "git+https://github.com/FreeSynergy-Net/fs-module-formats?rev=daab137f26487b74ad8bd3abd59ad957e6304ac6#daab137f26487b74ad8bd3abd59ad957e6304ac6"
-
-[[patch.unused]]
-name = "fs-object-shortcut"
-version = "0.1.0"
-source = "git+https://github.com/FreeSynergy-Net/fs-object-shortcut?rev=c5ac1e7a73f57e9b2d65fe47eb2a9711e33b1bc0#c5ac1e7a73f57e9b2d65fe47eb2a9711e33b1bc0"
 
 [[patch.unused]]
 name = "fs-packages-install-plan"

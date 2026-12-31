@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/fs-core-objects-kit", "crates/fs-core-objects", "crates/fs-core-objects-store", "crates/fs-core-objects-text", "crates/fs-format-mf2", "crates/fs-core-objects-host", "crates/fs-connection-local-serve", "crates/fs-core-objects-content-disk", "crates/fs-core-objects-local"]
+members = ["crates/fs-core-objects-kit", "crates/fs-core-objects", "crates/fs-core-objects-store", "crates/fs-core-objects-text", "crates/fs-format-mf2", "crates/fs-core-objects-host", "crates/fs-connection-local-serve", "crates/fs-core-objects-content-disk", "crates/fs-core-objects-local", "crates/fs-core-objects-local-ports"]
 
 [workspace.package]
 version = "0.11.0"
