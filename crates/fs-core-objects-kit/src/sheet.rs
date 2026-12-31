@@ -88,13 +88,28 @@ impl Rig {
         ceiling: u64,
         now: i64,
     ) -> Result<Self, RigFault> {
+        Self::open_at(dir, bases, ":memory:", ceiling, now).await
+    }
+
+    /// Like [`Rig::open_with`], but the store is the file `store_path` (created when missing), so a second start with the same path
+    /// reads back what the first one wrote. For a local test program only.
+    ///
+    /// # Errors
+    /// [`RigFault`] as [`Rig::open`], and when the file cannot be opened.
+    pub async fn open_at(
+        dir: &Path,
+        bases: &[&Path],
+        store_path: &str,
+        ceiling: u64,
+        now: i64,
+    ) -> Result<Self, RigFault> {
         let sheet = load_sheet(dir)?;
         let base_sheets = bases
             .iter()
             .map(|b| load_sheet(b))
             .collect::<Result<Vec<_>, _>>()?;
         let memory = Arc::new(Memory::default());
-        let store = Store::open(":memory:", 0)
+        let store = Store::open(store_path, 0)
             .await
             .map_err(|e| RigFault::Host(format!("{e:?}")))?;
         let host = ObjectHost::new(store, Vec::<KindData>::new())

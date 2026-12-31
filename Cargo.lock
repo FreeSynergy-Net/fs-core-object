@@ -924,6 +924,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs-core-objects-local"
+version = "0.11.0"
+dependencies = [
+ "fs-core-objects-host",
+ "fs-core-objects-kit",
+ "fs-core-value",
+ "fs-door-client",
+ "tokio",
+]
+
+[[package]]
 name = "fs-core-objects-store"
 version = "0.11.0"
 dependencies = [
@@ -4031,7 +4042,7 @@ checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 [[patch.unused]]
 name = "fs-format-command-line"
 version = "0.1.0"
-source = "git+https://github.com/FreeSynergy-Net/fs-format-command-line?rev=bb4f68af0a7de8f7c1485561868f0d33cd22bc62#bb4f68af0a7de8f7c1485561868f0d33cd22bc62"
+source = "git+https://github.com/FreeSynergy-Net/fs-format-command-line?rev=e21aa18ce5527522eea431abe8e73cb537d3ad16#e21aa18ce5527522eea431abe8e73cb537d3ad16"
 
 [[patch.unused]]
 name = "fs-format-commonmark-links"
@@ -4051,7 +4062,7 @@ source = "git+https://github.com/FreeSynergy-Net/fs-format-mcp?rev=fc582f85f410a
 [[patch.unused]]
 name = "fs-format-target"
 version = "0.1.0"
-source = "git+https://github.com/FreeSynergy-Net/fs-format-target?rev=525685df4ca48509a1301a08003c2961ac065fd2#525685df4ca48509a1301a08003c2961ac065fd2"
+source = "git+https://github.com/FreeSynergy-Net/fs-format-target?rev=239c7857fbf0381cb66c9ba21f90bdd8466a99e0#239c7857fbf0381cb66c9ba21f90bdd8466a99e0"
 
 [[patch.unused]]
 name = "fs-formats-embeds"

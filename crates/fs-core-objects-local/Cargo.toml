@@ -1,0 +1,18 @@
+[package]
+name = "fs-core-objects-local"
+description = "TEST ONLY, never landed, never published: a file-backed object host of one module sheet with a plain async list/get/create/update/delete, for the first local people window"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+fs-core-value = { version = "0.4.0", registry = "freesynergy" }
+fs-door-client = { version = "0.1.0", registry = "freesynergy" }
+fs-core-objects-host = { path = "../fs-core-objects-host", version = "0.11.0", registry = "freesynergy" }
+fs-core-objects-kit = { path = "../fs-core-objects-kit", version = "0.11.0", registry = "freesynergy" }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["full"] }
