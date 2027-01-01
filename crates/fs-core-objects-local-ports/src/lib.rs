@@ -89,8 +89,8 @@ fn page_of(rows: &[Row]) -> Vec<u8> {
             let _ = writeln!(out, "{key} = {}", toml_text(value));
         }
         for (part, values) in &row.lists {
-            let items: Vec<String> = values.iter().map(|v| toml_text(v)).collect();
-            let _ = writeln!(out, "{part} = [{}]", items.join(", "));
+            // the page reader of the compositor takes text, a whole number, a flag or a picture table per field: a list is ONE text
+            let _ = writeln!(out, "{part} = {}", toml_text(&values.join(", ")));
         }
         out.push('\n');
     }
@@ -244,11 +244,12 @@ impl ActionSink for LocalSink {
             .iter()
             .map(|(k, v)| (k.as_str(), v.as_str()))
             .collect();
-        // a list parameter is its values one per line
+        // a list parameter is its values separated by a new line, or by a comma when the text has no new line (the text of the form field, "a@x, b@y"; a value that holds a comma itself, like an address, needs the new line form)
         let lists: Vec<(String, Vec<String>)> = lists
             .into_iter()
             .map(|(k, v)| {
-                let items = v.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_owned).collect();
+                let separators: &[char] = if v.contains('\n') { &['\n'] } else { &['\n', ','] };
+                let items = v.split(separators).map(str::trim).filter(|l| !l.is_empty()).map(str::to_owned).collect();
                 (k, items)
             })
             .collect();
