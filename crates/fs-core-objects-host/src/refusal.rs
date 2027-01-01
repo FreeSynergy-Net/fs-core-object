@@ -60,6 +60,8 @@ pub enum Refusal {
     PrincipalNotPerson,
     /// A machine seat made too many records of this kind for one person in this hour.
     ModuleCreateCeiling,
+    /// A field of the basic `object` (a value object such as Place) is not served by this host yet: the kind is refused, never stored as text.
+    FieldTypeNotServed(String),
     /// A field marked unique sits on a kind that is not shared: its values would tell anyone that a value exists.
     UniqueNotShared(String),
     /// A field marked unique already holds this value in another record (live or in the trash).

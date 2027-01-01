@@ -10,7 +10,7 @@ use fs_connection_local::{ConnectionFacts, Signed};
 use fs_connection_local_contract::canonical::{DOMAIN_TAG, encode};
 use fs_connection_local_contract::names::HostName;
 use fs_connection_local_contract::{Acting, ConnectionId, Stamp, StampParts};
-use fs_core_os::PeerFacts;
+use fs_core_os::{PeerFacts, ProcessStart, UserId};
 use fs_core_time::{BootId, Ticks, TicksSource};
 use fs_core_value::{CheckedName, Reference};
 use fs_door_client::{DoorClient, EPOCH_DOMAIN_TAG, SignedEpoch, Verified, epoch_bytes};
@@ -29,9 +29,9 @@ fn ms(millis: u64) -> Ticks {
 
 fn peer() -> PeerFacts {
     PeerFacts {
-        uid: 1000,
+        user: UserId::from_unix_uid(1000),
         pid: 42,
-        started: ms(5),
+        started: ProcessStart::from_raw(5),
     }
 }
 

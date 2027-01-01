@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use fs_core_objects_host::{ContentFault, ContentRead, ContentStore, ContentWriter};
-use fs_core_os::{OsNode, PathFloor, PathTarget, PrivateFolder, Refusal};
+use fs_core_os::{FolderOwner, OsNode, PathFloor, PathTarget, PrivateFolder, Refusal};
 use fs_core_value::Digest;
 
 /// Why a root could not be opened.
@@ -38,7 +38,7 @@ impl DiskContent {
         let root = root.into();
         let private = node
             .private_folder()
-            .open_private(&root)
+            .open_private(&root, &FolderOwner::ThisUser)
             .map_err(|refusal: Refusal| OpenRefusal::Root(refusal.code()))?;
         // the root itself is private; the WAY to it is judged too (no link, nobody else can write a folder on the way), so no ancestor can
         // be used to swap the root after the check: every later operation names the root by its path

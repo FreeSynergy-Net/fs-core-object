@@ -42,6 +42,11 @@ pub(crate) fn snake_of_kind(kind: &str, max: usize) -> Result<String, Refusal> {
 
 /// A field type is allowed: the closed set, an enum with words that are safe inside a `CHECK`. Builds nothing.
 pub(crate) fn check_type(t: &FieldType, max: usize) -> Result<(), Refusal> {
+    // A value object field (`basic = "object"`) needs the typed object slots and the object's own check on write and read (card: field basic
+    // object, security class): until that is built the host refuses the kind instead of storing the value as text.
+    if let FieldType::Object(_) = t {
+        return Err(Refusal::FieldTypeNotServed("object".to_owned()));
+    }
     if let FieldType::Enum(words) = t {
         if words.is_empty() {
             return Err(Refusal::ColumnName("enum without words".to_owned()));

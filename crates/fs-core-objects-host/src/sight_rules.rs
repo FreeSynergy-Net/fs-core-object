@@ -168,7 +168,9 @@ pub(crate) fn entry_sql(
             rule.filter(|r| r.evaluated)
                 .map(|r| r.sql(alias, asker, now))
         }
-        Sees::FlagThrough { .. } | Sees::Native => None,
+        // `Parent` (seeing the parent by the parent kind's own list) is not served yet: no sight through the generic words, the owner only
+        // (fail closed) until the card of A1's ruling is built.
+        Sees::FlagThrough { .. } | Sees::Native | Sees::Parent => None,
     }
 }
 

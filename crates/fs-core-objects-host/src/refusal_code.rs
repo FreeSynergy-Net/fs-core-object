@@ -49,6 +49,7 @@ impl Refusal {
             Self::UnitTooBig => "unit-too-big",
             Self::ValueTaken(_) => "value-taken",
             Self::UniqueNotShared(_) => "unique-not-shared",
+            Self::FieldTypeNotServed(_) => "field-type-not-served",
             Self::PrincipalNotPerson => "principal-not-person",
             Self::WordWrittenInvalid(_) => "word-written-invalid",
             Self::TableShared(_) => "table-shared",

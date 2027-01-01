@@ -51,6 +51,8 @@ pub(crate) fn logical(t: &FieldType) -> Logical {
         FieldType::Real => Logical::Real,
         FieldType::Iri => Logical::Iri,
         FieldType::Ref => Logical::Ref,
+        // Never reached: `check_type` refuses a value object field when the kind is registered (`field-type-not-served`).
+        FieldType::Object(_) => Logical::Text,
         FieldType::Enum(words) => {
             let words: Vec<&'static str> = words
                 .iter()
