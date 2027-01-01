@@ -11,7 +11,7 @@ publish = ["freesynergy"]
 [dependencies]
 fs-core-value = { version = "0.4.0", registry = "freesynergy" }
 fs-core-os = { version = "0.2.0", registry = "freesynergy" }
-fs-os-unix-peer = { version = "0.1.0", registry = "freesynergy" }
+fs-os-unix-peer = { version = "0.2.0", registry = "freesynergy" }
 fs-core-objects-host = { path = "../fs-core-objects-host", version = "0.11.0", registry = "freesynergy" }
 
 [dev-dependencies]
