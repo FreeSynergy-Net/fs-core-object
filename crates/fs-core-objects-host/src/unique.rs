@@ -2,8 +2,10 @@
 //! `value-taken` (create and update), a record in the trash keeps its value until it is purged, and a lookup by value finds the record the
 //! asker sees.
 //!
-//! Only a SHARED kind (every person sees its records) may mark a field unique: `value-taken` over one global index tells anyone that a value
-//! exists, so the value must be public by design (`unique-not-shared` at registration otherwise). The lookup still follows the one sight rule.
+//! Two kinds may mark a field unique. A SHARED kind (every person sees its records) gets ONE global unique index: `value-taken` tells anyone
+//! that a value exists, so the value must be public by design. A kind with no sight beyond its owner (owner-only, the default) gets a unique
+//! index PER OWNER (the host fills the owner column with the creating actor's id), so one person's values never tell another person anything.
+//! Any other sight is refused at registration with `unique-not-shared`. The lookup still follows the one sight rule.
 //!
 //! Pattern: Specification (the store's unique index decides, never read-then-write), Finder over the one sight rule of `get`.
 
